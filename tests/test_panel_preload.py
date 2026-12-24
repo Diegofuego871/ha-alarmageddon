@@ -26,7 +26,8 @@ def test_every_module_of_the_panel_is_preloaded() -> None:
     # holt ihr Modul erst, wenn ein Dashboard sie zeigt
     # entry.js und frame.js sind der Einstieg selbst (2.0.0): sie laufen vor der Liste
     # plan3dworker.js (2.12.0) läuft als Worker in einem eigenen Kontext: ein Vorabladen im Dokument nützte ihm nichts
-    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard", "entry", "frame", "plan3dworker"}
+    # strings-<Sprache>.js (2.41.0) lädt nur, wer diese Sprache braucht (ensureLang in strings.js), nie alle vier vorab
+    files = {path.stem for path in PANEL.glob("*.js") if not path.stem.startswith("strings-")} - {"card", "plancard", "entry", "frame", "plan3dworker"}
     assert _preloaded() == files
 
 

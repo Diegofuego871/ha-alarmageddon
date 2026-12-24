@@ -3490,6 +3490,17 @@ MUTATIONS = [
     ('Start der Aktionen 2.40.0: das Deaktivieren schaltet eine Sirene ein, die ein gespeicherter Lauf gerade noch zurückstellt', 'workflow.py',
      '        self._stopping.append(old)\n', '',
      'tests/test_review_1_142_s.py -k during_a_slow_restore'),
+    # 2.41.0: weitere Sprachen
+    ("Sprachen: eine nicht übersetzte Sprache von Home Assistant hat keine Texte (jede Meldung im Alarm scheitert)", "notify.py",
+     '    return lang if lang in TEXTS else "en"', "    return lang", "tests/test_translations.py -k language_of_the_notifications"),
+    ("Sprachen: ein in der Übersetzung fehlender Text der Meldungen kommt nicht auf Englisch (die Meldung scheitert)", "notify.py",
+     '    return TEXTS["en"] | own', "    return dict(own)", "tests/test_translations.py -k missing_notification_text"),
+    ("Sprachen: eine Sprachdatei des Panels enthält Code statt nur Text (Übersetzungen kommen auch von aussen)", "panel/strings-fr.js",
+     "export const TEXTS = {\n", "export const TEXTS = {\n  extra: String(1),\n", "tests/test_translations.py -k holds_only_text"),
+    ("Sprachen: eine Übersetzung bringt eigenes HTML ins Panel", "panel/strings-fr.js",
+     '  cancel: "', '  cancel: "<img src=x>', "tests/test_translations.py -k fits_the_english"),
+    ("Sprachen: ein falscher Platzhalter in einer übersetzten Meldung (sie scheitert beim Senden)", "notify_langs.py",
+     '"🚨 Alarme\u00a0: {name}"', '"🚨 Alarme\u00a0: {nom}"', "tests/test_translations.py -k can_be_filled"),
 ]
 
 

@@ -3670,7 +3670,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rttable td.ag-rt-on { padding-right: 4px; }
 .ag-rttable .ag-settx .ag-rt-m { display: none; }
 .ag-rttable { table-layout: fixed; }
-.ag-rttable th.ag-rt-on { width: 60px; } .ag-rttable th.ag-rt-name { width: 190px; } .ag-rttable th.ag-rt-then { width: 180px; } .ag-rttable th.ag-rt-acts { width: 232px; } /* 880 px: Wann nimmt den Rest */
+.ag-rttable th.ag-rt-on { width: 68px; } .ag-rttable th.ag-rt-on .ag-sortbtn { padding-right: 0; } .ag-rttable th.ag-rt-name { width: 190px; } .ag-rttable th.ag-rt-then { width: 180px; } .ag-rttable th.ag-rt-acts { width: 232px; } /* 880 px: Wann nimmt den Rest */
 .ag-rttable td { overflow-wrap: break-word; } /* nur trennen, was allein nicht in die Zeile passt: "Ausgangsverzögerung" bleibt ganz */
 .ag-rttable .ag-rt-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ag-rttable tr.dim > td:not(.ag-rt-on):not(.ag-acts) { opacity: .55; }

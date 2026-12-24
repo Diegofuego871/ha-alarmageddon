@@ -131,7 +131,7 @@ Tastenfeld, Status und Plan als Karten für jedes Dashboard ("Karte hinzufügen"
 - **Modi nach Wahl:** "Anwesend", "Abwesend" und "Nacht", jeder einzeln schaltbar, mit eigenen Verzögerungen und Zonen.
 - **Eigene Töne** neben den mitgelieferten.
 - **Backups** von allem, was du eingerichtet hast, standardmässig wöchentlich, nie mit Codes.
-- **Deutsch und Englisch**, je nach Sprache von Home Assistant.
+- **Sechs Sprachen**, je nach Sprache von Home Assistant: Deutsch, Englisch und seit 2.41.0 Französisch, Italienisch, Spanisch und Russisch. Die vier neuen hat kein Muttersprachler durchgesehen; sie können kleine Mängel haben, in der Formulierung oder wo ein Text zu lang für seinen Platz ist. [Korrekturen sind willkommen](https://github.com/Diegofuego871/ha-alarmageddon/issues). Das Handbuch gibt es auf Deutsch und Englisch.
 
 ## Ehrliche Grenzen
 

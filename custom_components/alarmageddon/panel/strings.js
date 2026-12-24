@@ -1,5 +1,7 @@
 // Texte des Panels. Englisch ist Grundsprache und Rückfall, Deutsch für de und de-* (Vorgabe des Nutzers).
 // Beide Sprachen mit denselben Schlüsseln (tests/test_translations.py prüft das).
+// Weitere Sprachen (seit 2.41.0) stehen je in einer eigenen Datei strings-<Sprache>.js, die nur lädt, wer sie braucht; fehlt dort ein Text, erscheint
+// er auf Englisch. Zahlformen in diesen Dateien: "{count} {count|routine|routines}", auf Russisch drei (1, 2 bis 4, 5 und mehr).
 
 export const STRINGS = {
   en: {
@@ -1775,7 +1777,7 @@ export const STRINGS = {
     ntType_sound: "Sound sensor",
     ntType_sensor: "Sensor",
     fldNtDelivery: "Delivery",
-    fldNtCriticalHint: "A critical message sounds in silent mode and does not disturb. On iOS the volume applies; Android plays it on the alarm channel, set its volume on the phone.",
+    fldNtCriticalHint: "A critical message sounds in silent mode and with \"Do Not Disturb\" on. On iOS the volume applies; Android plays it on the alarm channel, set its volume on the phone.",
     fldNtButtons: "Actions of the push notification",
     chapNtContent: "Message",
     logRange: "Period",
@@ -2012,7 +2014,7 @@ export const STRINGS = {
     ntOwnValue: "Own value for this mode.",
     ntSameAsAll: "Basic value (as before switching on).",
     ntReset: "Back to the basic value",
-    ntChapAlarmHint: "For each kind: on or off, critical or not, and how loud. Critical messages sound even in silent mode and do not disturb. The volume applies to iOS; Android plays critical messages on the alarm channel, set its volume on the phone.",
+    ntChapAlarmHint: "For each kind: on or off, critical or not, and how loud. Critical messages sound even in silent mode and with \"Do Not Disturb\" on. The volume applies to iOS; Android plays critical messages on the alarm channel, set its volume on the phone.",
     ntTestHint: "Goes out with the saved settings.",
     ntPercent: "%",
     ntOfflineUnit: "minutes",
@@ -2257,7 +2259,7 @@ export const STRINGS = {
     stC_monitor_siren: "The step was saved before version 2.18.0, when monitoring could still switch sirens.",
     stC_system_not_loaded: "An error while loading (see the log).\nA damaged configuration of the alarm system.",
     stC_step_failed: "The device was unreachable at that moment.\nThe device does not support this command or value.\nAn error in the integration or in a script.",
-    stC_step_timeout: "The device or its network is slow or unreachable.\nA cloud service answers slowly.\nA script with \"Wait until the action has finished\" waits a long time (delay, wait).",
+    stC_step_timeout: "The device or its network is slow or unreachable.\nA cloud service answers slowly.\nA script with \"Until done\" waits a long time (delay, wait).",
     stC_step_hung: "A script waits for something (delay, wait for trigger) while the step waits for its end.\nHome Assistant was very busy, or its storage is slow (SD card).",
     stC_notify_failed: "The phone was logged out of the Companion app or has no internet.\nThe push service did not answer (for example a limit of the free push service).\nThe notification service reported an error.",
     stC_start_failed: "The stored data of this part could not be read.\nAn error in the integration (see the log).",
@@ -2279,8 +2281,8 @@ export const STRINGS = {
     stF_monitor_siren: "Open the rule and remove the step or choose another device, then save.\nFor an alarm with a siren use the alarm actions of the alarm system.",
     stF_system_not_loaded: "Under Settings › Devices & services › Alarmageddon, read the error and reload the alarm system.\nCheck the log (Settings › System › Logs, search for \"alarmageddon\").\nIf that does not help: restore a backup, or report the error together with the log.",
     stF_step_failed: "Try the step with Play: does it work now?\nCheck the device in Home Assistant.\nThe log shows the exact error (Settings › System › Logs).\nThe problem disappears as soon as the same call works again, or mark it as done.",
-    stF_step_timeout: "Try the step with Play.\nCheck the device and its network.\nFor scripts: switch off \"Wait until the action has finished\", or shorten the waiting in the script.\nThe problem disappears as soon as the same call works again, or mark it as done.",
-    stF_step_hung: "For scripts with \"Wait until the action has finished\": shorten the waiting in the script, or switch off \"Wait until the action has finished\".\nCheck the load of Home Assistant (Settings › System › Hardware).\nMark it as done once the cause is fixed.",
+    stF_step_timeout: "Try the step with Play.\nCheck the device and its network.\nFor scripts: choose \"In parallel\" instead of \"Until done\", or shorten the waiting in the script.\nThe problem disappears as soon as the same call works again, or mark it as done.",
+    stF_step_hung: "For scripts with \"Until done\": shorten the waiting in the script, or choose \"In parallel\".\nCheck the load of Home Assistant (Settings › System › Hardware).\nMark it as done once the cause is fixed.",
     stF_notify_failed: "Send a test notification under Configuration › Notifications.\nOpen the Companion app on the phone: is it logged in, are notifications allowed?\nThe problem disappears as soon as a notification goes out via this service again, or mark it as done.",
     stF_start_failed: "Reload the alarm system (Settings › Devices & services › Alarmageddon › Reload) or restart Home Assistant.\nThe log shows the cause.\nThe problem disappears as soon as the part starts.",
     stF_backup_failed: "Check the free storage of Home Assistant.\nCreate a backup by hand under Configuration › Alarm system › Backup to see the error.\nThe problem disappears with the next successful automatic backup, or mark it as done.",
@@ -2970,7 +2972,7 @@ export const STRINGS = {
     p3LegendSensor: "Sensor, belongs to the opening",
     pl3dScaleManual: "Scale set by hand: the plan is {m} m wide.",
     p3Q_noscale: "No door was found, so the scale is only a guess. Use \"Measure\" below to set it.",
-    p3Q_nowalls: "Hardly any walls were found. Try \"Thin lines too\", or draw the walls with \"Draw wall\".",
+    p3Q_nowalls: "Hardly any walls were found. Draw the walls with \"Draw wall\".",
     p3Q_noisy: "Very many small pieces (furniture, hatching?). Cut the edge away with \"Crop\" or remove an area with \"Remove\".",
     p3Q_noopenings: "No doors or windows were found. Insert them with the tool \"Insert\".",
     p3HintOp: "Drag along a wall where the opening is (door, window, passage). Start on the wall.",
@@ -5607,7 +5609,7 @@ export const STRINGS = {
     stC_monitor_siren: "Der Schritt wurde vor Version 2.18.0 gespeichert, als die Überwachung noch Sirenen schalten konnte.",
     stC_system_not_loaded: "Ein Fehler beim Laden (siehe Log).\nEine beschädigte Konfiguration der Anlage.",
     stC_step_failed: "Das Gerät war in diesem Moment nicht erreichbar.\nDas Gerät unterstützt diesen Befehl oder Wert nicht.\nEin Fehler in der Integration oder in einem Skript.",
-    stC_step_timeout: "Das Gerät oder sein Netz ist langsam oder nicht erreichbar.\nEin Cloud-Dienst antwortet langsam.\nEin Skript mit \"Warten, bis die Aktion beendet ist\" wartet lange (Verzögerung, Warten).",
+    stC_step_timeout: "Das Gerät oder sein Netz ist langsam oder nicht erreichbar.\nEin Cloud-Dienst antwortet langsam.\nEin Skript mit \"Bis ausgeführt\" wartet lange (Verzögerung, Warten).",
     stC_step_hung: "Ein Skript wartet auf etwas (Verzögerung, Warten auf einen Auslöser), während der Schritt auf sein Ende wartet.\nHome Assistant war stark ausgelastet, oder sein Speicher ist langsam (SD-Karte).",
     stC_notify_failed: "Das Handy ist in der Companion-App abgemeldet oder hat kein Internet.\nDer Push-Dienst hat nicht geantwortet (zum Beispiel eine Grenze des kostenlosen Push-Dienstes).\nDer Benachrichtigungsdienst hat einen Fehler gemeldet.",
     stC_start_failed: "Die gespeicherten Daten dieses Teils liessen sich nicht lesen.\nEin Fehler in der Integration (siehe Log).",
@@ -5629,8 +5631,8 @@ export const STRINGS = {
     stF_monitor_siren: "Die Regel öffnen und den Schritt entfernen oder ein anderes Gerät wählen, dann speichern.\nFür einen Alarm mit Sirene die Alarmaktionen der Anlage nutzen.",
     stF_system_not_loaded: "Unter Einstellungen › Geräte & Dienste › Alarmageddon den Fehler lesen und die Anlage neu laden.\nDas Log prüfen (Einstellungen › System › Protokolle, nach \"alarmageddon\" suchen).\nHilft das nicht: ein Backup zurückspielen oder den Fehler mit dem Log melden.",
     stF_step_failed: "Den Schritt mit Play ausprobieren: klappt er jetzt?\nDas Gerät in Home Assistant prüfen.\nDas Log zeigt den genauen Fehler (Einstellungen › System › Protokolle).\nDas Problem verschwindet, sobald derselbe Aufruf wieder klappt, oder als erledigt markieren.",
-    stF_step_timeout: "Den Schritt mit Play ausprobieren.\nDas Gerät und sein Netz prüfen.\nBei Skripten: \"Warten, bis die Aktion beendet ist\" ausschalten oder das Warten im Skript kürzen.\nDas Problem verschwindet, sobald derselbe Aufruf wieder klappt, oder als erledigt markieren.",
-    stF_step_hung: "Bei Skripten mit \"Warten, bis die Aktion beendet ist\": das Warten im Skript kürzen oder die Option ausschalten.\nDie Auslastung von Home Assistant prüfen (Einstellungen › System › Hardware).\nAls erledigt markieren, sobald die Ursache behoben ist.",
+    stF_step_timeout: "Den Schritt mit Play ausprobieren.\nDas Gerät und sein Netz prüfen.\nBei Skripten: \"Gleichzeitig\" statt \"Bis ausgeführt\" wählen oder das Warten im Skript kürzen.\nDas Problem verschwindet, sobald derselbe Aufruf wieder klappt, oder als erledigt markieren.",
+    stF_step_hung: "Bei Skripten mit \"Bis ausgeführt\": das Warten im Skript kürzen oder \"Gleichzeitig\" wählen.\nDie Auslastung von Home Assistant prüfen (Einstellungen › System › Hardware).\nAls erledigt markieren, sobald die Ursache behoben ist.",
     stF_notify_failed: "Unter Konfiguration › Benachrichtigungen eine Testmeldung senden.\nDie Companion-App auf dem Handy öffnen: ist sie angemeldet, sind Mitteilungen erlaubt?\nDas Problem verschwindet, sobald über diesen Dienst wieder eine Meldung hinausgeht, oder als erledigt markieren.",
     stF_start_failed: "Die Anlage neu laden (Einstellungen › Geräte & Dienste › Alarmageddon › Neu laden) oder Home Assistant neu starten.\nDas Log zeigt die Ursache.\nDas Problem verschwindet, sobald der Teil startet.",
     stF_backup_failed: "Den freien Speicher von Home Assistant prüfen.\nUnter Konfiguration › Anlage › Backup von Hand ein Backup erstellen, um den Fehler zu sehen.\nDas Problem verschwindet mit dem nächsten automatischen Backup, das klappt, oder als erledigt markieren.",
@@ -6320,7 +6322,7 @@ export const STRINGS = {
     p3LegendSensor: "Sensor, gehört zur Öffnung",
     pl3dScaleManual: "Massstab von Hand: der Plan ist {m} m breit.",
     p3Q_noscale: "Keine Tür gefunden, der Massstab ist darum nur geschätzt. Lege ihn unten mit \"Messen\" fest.",
-    p3Q_nowalls: "Kaum Wände gefunden. Versuch \"Auch dünne Linien\" oder zeichne die Wände mit \"Wand zeichnen\".",
+    p3Q_nowalls: "Kaum Wände gefunden. Zeichne die Wände mit \"Wand zeichnen\".",
     p3Q_noisy: "Sehr viele kleine Stücke (Möbel, Schraffur?). Schneide den Rand mit \"Zuschneiden\" weg oder entferne einen Bereich mit \"Entfernen\".",
     p3Q_noopenings: "Keine Türen oder Fenster gefunden. Setze sie mit dem Werkzeug \"Einsetzen\" ein.",
     p3HintOp: "Zieh entlang einer Wand, wo die Öffnung ist (Tür, Fenster, Durchgang). Beginne auf der Wand.",
@@ -6708,14 +6710,59 @@ export const STRINGS = {
   },
 };
 
-// Deutsch für "de" und "de-*", sonst Englisch ("dev" ist kein Deutsch). Nimmt hass oder ein Objekt mit language.
+// Sprachen mit eigener Datei (strings-<Sprache>.js); eine neue Sprache hier, in notify_langs.py und unter translations/ eintragen
+export const MORE_LANGS = ["es", "fr", "it", "ru"];
+const RETRY_MS = 30000; // so lange nach einem gescheiterten Laden fragt niemand noch einmal
+const V = new URL(import.meta.url).search;
+
+// Sprache von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" ist kein Deutsch), sonst Englisch. Nimmt hass oder ein Objekt mit language.
 export function pickLang(hass) {
-  const lang = String(hass?.locale?.language || hass?.language || "").toLowerCase();
-  return lang === "de" || lang.startsWith("de-") ? "de" : "en";
+  const lang = String(hass?.locale?.language || hass?.language || "").toLowerCase().split("-")[0];
+  return lang === "de" || MORE_LANGS.includes(lang) ? lang : "en";
+}
+
+// Sind die Texte einer Sprache da? Sonst laden; `done` läuft einmal, sobald sie da sind (bis dahin zeigt translate Englisch). Scheitert das Laden, bleibt
+// es bei Englisch: eine Übersetzung hält nie das Panel oder eine Karte auf. Ein neuer Versuch braucht eine eigene Adresse (LEARNINGS, import()).
+const waiting = new Map();
+let tries = 0;
+export function ensureLang(lang, done) {
+  if (STRINGS[lang] || !MORE_LANGS.includes(lang)) return true;
+  let set = waiting.get(lang);
+  if (!set) {
+    waiting.set(lang, (set = new Set()));
+    import(`./strings-${lang}.js${V}${tries ? `${V ? "&" : "?"}r=${tries}` : ""}`).then(({ TEXTS }) => {
+      STRINGS[lang] = TEXTS;
+      waiting.delete(lang);
+      for (const fn of set) fn();
+    }).catch(() => {
+      tries += 1;
+      setTimeout(() => waiting.delete(lang), RETRY_MS);
+    });
+  }
+  if (done) set.add(done);
+  return false;
+}
+
+// Die Sprache gleich mit den übrigen Modulen anfordern, nicht erst mit dem ersten hass: so erscheint das Panel ohne Umweg über Englisch
+if (typeof window !== "undefined") {
+  try {
+    const ha = window.document.querySelector("home-assistant") || window.parent.document.querySelector("home-assistant");
+    if (ha?.hass) ensureLang(pickLang(ha.hass));
+  } catch {
+    // Ohne Zugriff aufs Elternfenster lädt die Sprache mit dem ersten hass
+  }
+}
+
+// Wort passend zu einer Zahl: "{n|routine|routines}", auf Russisch "{n|датчик|датчика|датчиков}". Welche Form gilt, weiss die Sprache
+const RULES = {};
+function plural(lang, value, forms) {
+  const n = typeof value === "number" ? value : Number(String(value ?? "").replace(/\D/g, ""));
+  const kind = (RULES[lang] ??= new Intl.PluralRules(lang)).select(n);
+  return forms[kind === "one" ? 0 : kind === "few" && forms.length > 2 ? 1 : forms.length - 1];
 }
 
 // Text mit Platzhaltern {name}; fehlt ein Schlüssel, steht der Schlüssel selbst (fällt in Tests auf).
 export function translate(lang, key, vars = {}) {
   const text = STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
-  return text.replace(/\{(\w+)\}/g, (_m, name) => (vars[name] ?? `{${name}}`));
+  return text.replace(/\{(\w+)(?:\|([^{}]*))?\}/g, (_m, name, forms) => (forms === undefined ? vars[name] ?? `{${name}}` : plural(lang, vars[name], forms.split("|"))));
 }

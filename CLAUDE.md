@@ -70,6 +70,8 @@ Umsetzung:
 - Integration: Englisch ist die Grundsprache und der Rückfall. Deutsch, wenn
   HA auf `de`/`de-*` läuft (Panel: `hass.locale.language`; Server:
   `hass.config.language`). Jede andere Sprache bekommt Englisch.
+- **Seit 2.41.0 (Entscheid des Nutzers 2026-12-24)** gibt es dazu Französisch, Italienisch, Spanisch und Russisch in Panel, Karten, Meldungen und HA-Texten; ein dort
+  fehlender Text erscheint auf Englisch. README, Handbuch und CHANGELOG bleiben Englisch und Deutsch. Regeln und Fachwörter: `docs/rules/sprachen.md`.
 - README: `README.md` (Englisch) und `README.de.md` (Deutsch), gleicher
   Aufbau, gegenseitig verlinkt, immer beide im selben Commit. Die README ist seit 1.141.0 (Wunsch des Nutzers 2026-12-04) ein Schaufenster: frecher Einstieg, GIF eines Alarms auf dem Plan mit
   Wiedergabe (`tests/panel/readme-hero.mjs`), Raster aller Funktionen, Sicherheit im Fokus, Vergleich mit Automationen, drei Schritte mit dem GIF des
@@ -149,6 +151,7 @@ bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md d
 - `docs/rules/plan-3d.md` (3D-Modell): bei Arbeit am 3D-Modell.
 - `docs/rules/panel.md` (Panel): bei Arbeit am Rahmen des Panels, am Kopf, an der Übersicht, am Assistenten oder an der Akzentfarbe.
 - `docs/rules/design.md` (Design): vor jeder sichtbaren Änderung am Panel.
+- `docs/rules/sprachen.md` (Weitere Sprachen): bei jedem neuen oder geänderten Text und bei Beiträgen mit Übersetzungen.
 - `docs/rules/server.md` (Home Assistant und Geschwindigkeit): beim Lesen von Registry-Daten, bei `ws_data` und beim Anheben der Testumgebungen.
 - `docs/rules/hacs.md` (HACS und Quality Scale): bei Änderungen an Manifest, `hacs.json`, Workflows, Entitäten, Diensten oder Dialogen (Quality Scale).
 

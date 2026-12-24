@@ -57,6 +57,7 @@
  "healthcheck-e2e.mjs": 44.8,
  "icons-e2e.mjs": 29.0,
  "imagetf-e2e.mjs": 8.3,
+ "langs-e2e.mjs": 85.0,
  "layout-e2e.mjs": 69.8,
  "list-e2e.mjs": 14.8,
  "livestate-e2e.mjs": 4.9,

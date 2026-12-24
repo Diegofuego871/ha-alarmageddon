@@ -305,7 +305,7 @@ export class ReplayUi {
 
   _controlsHtml() {
     const t = (k) => esc(this._t(k));
-    const speeds = SPEEDS.map((v) => `<button type="button" role="tab" data-rp="speed" data-v="${v}" class="${this.speed === v ? "on" : ""}" aria-selected="${this.speed === v}"><span>${String(v).replace(".", this.host._lang === "de" ? "," : ".")}×</span></button>`).join("");
+    const speeds = SPEEDS.map((v) => `<button type="button" role="tab" data-rp="speed" data-v="${v}" class="${this.speed === v ? "on" : ""}" aria-selected="${this.speed === v}"><span>${String(v).replace(".", this.host._lang === "en" ? "." : ",")}×</span></button>`).join("");
     return `<div class="ag-rp-ctl"><div class="ag-rp-btns"><button type="button" class="ag-iconbtn" data-rp="prev" aria-label="${t("rpPrev")}" title="${t("rpPrev")}">${ic("chevLeft", 22)}</button>
       <span data-rp-part="play">${this._playBtn()}</span>
       <button type="button" class="ag-iconbtn" data-rp="next" aria-label="${t("rpNext")}" title="${t("rpNext")}">${ic("chevRight", 22)}</button></div>

@@ -5,7 +5,7 @@
 
 const V = new URL(import.meta.url).search;
 // Zugleich laden wie das Panel (Review PERF-20): nacheinander wartete jedes Modul eine ganze Anfrage auf das vorige
-const [{ pickLang, translate }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE, relFormat }, { installSeg }] = await Promise.all(
+const [{ pickLang, translate, ensureLang }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE, relFormat }, { installSeg }] = await Promise.all(
   ["strings", "styles", "common", "seg"].map((name) => import(`./${name}.js${V}`)),
 );
 
@@ -67,6 +67,7 @@ class AlarmageddonCardBase extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     this._lang = pickLang(hass);
+    ensureLang(this._lang, (this._onLang ||= () => this._render()));
     // Das Stylesheet des Panels kennt dunkel nur über das Attribut (Alarmband); Home Assistant meldet es im Thema
     this.toggleAttribute("dark", Boolean(hass.themes?.darkMode));
     const sig = this._signature(hass);
@@ -466,7 +467,11 @@ for (const [type, name, description] of [
   ["alarmageddon-status-card", "cardPickStatus", "cardPickStatusText"],
 ]) {
   if (!window.customCards.some((c) => c.type === type)) {
-    window.customCards.push({ type, name: translate(docLang(), name), description: translate(docLang(), description), preview: true, documentationURL: "https://github.com/Diegofuego871/ha-alarmageddon" });
+    const card = { type, preview: true, documentationURL: "https://github.com/Diegofuego871/ha-alarmageddon" };
+    const label = () => Object.assign(card, { name: translate(docLang(), name), description: translate(docLang(), description) });
+    label();
+    ensureLang(docLang(), label); // die Texte einer weiteren Sprache kommen kurz danach
+    window.customCards.push(card);
   }
 }
 

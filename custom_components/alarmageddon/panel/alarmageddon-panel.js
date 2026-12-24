@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // Alle Module zugleich laden statt eines nach dem anderen (1.58.0): jedes `await import` in Folge wartete auf das vorige, die Übersicht
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
-  { pickLang, translate }, { CSS },
+  { pickLang, translate, ensureLang }, { CSS },
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows"].map((name) => import(`./${name}.js${V}`)));
@@ -98,7 +98,10 @@ class AlarmageddonPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const was = this._lang;
     this._lang = pickLang(hass);
+    // Texte einer weiteren Sprache kommen in einer eigenen Datei (2.41.0): bis sie da ist, steht Englisch
+    if (ensureLang(this._lang, (this._onLang ||= () => this._relang())) && !first && was !== this._lang) this._relang();
     if (hass.themes !== this._themes) {
       // Design gewechselt (oder erster Aufruf): hell oder dunkel aus der Farbe, die wirklich gezeichnet wird
       this._themes = hass.themes;
@@ -130,6 +133,19 @@ class AlarmageddonPanel extends HTMLElement {
         }, SOFT_MS);
       }
     }
+  }
+
+  // Andere Sprache (Texte eben geladen oder in Home Assistant umgestellt): alles einmal neu zeichnen, Entwürfe bleiben
+  _relang() {
+    if (!this._content) return;
+    this._labelMenu();
+    this._render();
+  }
+
+  _labelMenu() {
+    const menu = this._root.querySelector(".ag-menubtn");
+    menu.setAttribute("aria-label", this._t("haMenu"));
+    menu.title = this._t("haMenu");
   }
 
   get hass() {
@@ -211,9 +227,7 @@ class AlarmageddonPanel extends HTMLElement {
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg" id="ag-pl3d"></dialog><dialog class="ag-dlg" id="ag-p3legend"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     this.toggleAttribute("own-head", this._ownHead);
-    const menu = this._root.querySelector(".ag-menubtn");
-    menu.setAttribute("aria-label", this._t("haMenu"));
-    menu.title = this._t("haMenu");
+    this._labelMenu();
     this._syncMenu();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { this._stickySync(); this._syncMini(true); }).observe(this._content);
     this._content.addEventListener("scroll", () => this._syncMini(), { passive: true });

@@ -7,6 +7,24 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.41.0] - 2026-12-24
+
+Alarmageddon speaks four more languages: French, Italian, Spanish and Russian.
+
+### Added
+
+- **French, Italian, Spanish and Russian:** the panel, the dashboard cards, the push notifications and the texts in Home Assistant, chosen automatically by the language of Home Assistant. Until now these languages got English. Any other language still gets English. The new languages are not proofread by native speakers and may have small flaws, in the wording or where a text is too long for its place; [corrections are welcome](https://github.com/Diegofuego871/ha-alarmageddon/issues). README and manual stay in English and German.
+- **Thank you:** the French texts are based on the contribution of [pascalwillocq](https://github.com/Diegofuego871/ha-alarmageddon/pull/2).
+
+### Changed
+
+- **If your Home Assistant runs in one of these languages:** push notifications and the displayed names of the entities of Alarmageddon change to it with the update. Entity IDs, settings, automations and texts you wrote yourself stay as they are.
+- **Changing the language** of Home Assistant takes effect in the open panel right away.
+
+### Fixed
+
+- **Help texts:** three explanations of the self-test and the hint "Hardly any walls were found" in the 3D model named options that no longer exist. The English texts about critical messages now say clearly that they also sound with "Do Not Disturb" on.
+
 ## [2.40.0] - 2026-12-23
 
 The second part of the fixes from the review of the code: the alarm during a restart and with devices that are still busy, the reception check, saving in the panel and less load.
@@ -4752,6 +4770,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0
 [2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0

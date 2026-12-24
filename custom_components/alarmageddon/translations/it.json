@@ -1,0 +1,166 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuovo sistema d'allarme",
+        "description": "Ogni sistema d'allarme è un dispositivo a sé con una propria entità di allarme. Dopo, apri Alarmageddon nella barra laterale: l'assistente di configurazione ti guida tra sensori, zone, notifiche e azioni d'allarme.",
+        "data": {
+          "name": "Nome",
+          "night_enabled": "Modalità \"Notte\""
+        },
+        "data_description": {
+          "name": "Ad esempio \"Casa\" o \"Garage\". Il dispositivo e l'entità di allarme prendono questo nome.",
+          "night_enabled": "Aggiunge la modalità \"Notte\" con una zona propria. Disattivata per impostazione predefinita."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Indica un nome.",
+      "name_taken": "Esiste già un sistema d'allarme con questo nome."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sistema d'allarme",
+        "description": "Zone, ritardi e comportamento di questo sistema d'allarme. Queste e tutte le altre impostazioni si trovano anche nel pannello laterale Alarmageddon (Configurazione), molte separatamente per modalità.",
+        "sections": {
+          "zones": {
+            "name": "Zone",
+            "description": "Sensori sorvegliati in ogni modalità. Un sensore può stare in più zone.",
+            "data": {
+              "zone_home": "Zona \"In casa\"",
+              "zone_away": "Zona \"Fuori casa\"",
+              "zone_night": "Zona \"Notte\""
+            },
+            "data_description": {
+              "zone_home": "Sorvegliati con \"In casa\" inserito, di solito porte e finestre.",
+              "zone_away": "Sorvegliati con \"Fuori casa\" inserito, di solito porte, finestre e sensori di movimento.",
+              "zone_night": "Sorvegliati con \"Notte\" inserito. Usata solo se la modalità \"Notte\" è attivata."
+            }
+          },
+          "delays": {
+            "name": "Ritardi",
+            "description": "Tempi in secondi.",
+            "data": {
+              "exit_delay_home": "Ritardo d'uscita \"In casa\"",
+              "exit_delay_away": "Ritardo d'uscita \"Fuori casa\"",
+              "exit_delay_night": "Ritardo d'uscita \"Notte\"",
+              "entry_delay": "Ritardo d'ingresso",
+              "entry_sensors": "Sensori con ritardo d'ingresso"
+            },
+            "data_description": {
+              "exit_delay_home": "Tempo prima che il sistema d'allarme sia inserito. 0 inserisce subito.",
+              "exit_delay_away": "Tempo per uscire di casa prima che il sistema d'allarme sia inserito.",
+              "exit_delay_night": "Tempo prima che la modalità \"Notte\" sia inserita. 0 inserisce subito.",
+              "entry_delay": "Tempo per disinserire dopo l'apertura di un sensore d'ingresso.",
+              "entry_sensors": "Ad esempio la porta di casa. Tutti gli altri sensori fanno scattare subito l'allarme."
+            }
+          },
+          "behaviour": {
+            "name": "Comportamento",
+            "description": "Modalità e inserimento. I codici si aggiungono nel pannello laterale: Configurazione › Sistema d'allarme › Codici per persona.",
+            "data": {
+              "night_enabled": "Modalità \"Notte\"",
+              "code_arm_required": "Codice per l'inserimento",
+              "code_ack_required": "Codice per il riconoscimento",
+              "code_mode_required": "Codice per cambiare modalità"
+            },
+            "data_description": {
+              "night_enabled": "Aggiunge la modalità \"Notte\" con una zona propria. Disattivata per impostazione predefinita.",
+              "code_arm_required": "Anche l'inserimento richiede il codice. Possibile solo con un codice.",
+              "code_ack_required": "Anche il riconoscimento di un allarme richiede il codice (ad esempio dalla scheda della plancia). Possibile solo con un codice. Disattivato per impostazione predefinita.",
+              "code_mode_required": "A sistema inserito e durante il ritardo d'uscita, il passaggio tra In casa, Fuori casa e Notte richiede il codice (ad esempio sulle schede della plancia, dagli assistenti vocali o in Apple Home). Disattivato: il passaggio richiede il codice solo se lo richiede l'inserimento. Attivato per impostazione predefinita; ha effetto solo con un codice."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "entry_not_in_zone": "Ogni sensore con ritardo d'ingresso deve stare in una delle zone attive.",
+      "code_missing": "\"Codice per l'inserimento\" e \"Codice per il riconoscimento\" hanno bisogno di un codice. Aggiungine uno nel pannello laterale: Configurazione › Sistema d'allarme › Codici per persona.",
+      "mode_active": "Disinserisci prima il sistema d'allarme: la modalità in cui è inserito non si può disattivare."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "zone_home": {
+        "name": "Zona In casa"
+      },
+      "zone_away": {
+        "name": "Zona Fuori casa"
+      },
+      "zone_night": {
+        "name": "Zona Notte"
+      },
+      "ready_home": {
+        "name": "Pronto per In casa"
+      },
+      "ready_away": {
+        "name": "Pronto per Fuori casa"
+      },
+      "ready_night": {
+        "name": "Pronto per Notte"
+      },
+      "selftest": {
+        "name": "Autotest"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Stato"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_code": {
+      "message": "Codice errato."
+    },
+    "code_locked": {
+      "message": "Troppi codici errati. Riprova tra {seconds} secondi."
+    },
+    "open_sensors": {
+      "message": "Impossibile inserire, sensori aperti: {sensors}."
+    },
+    "sensors_not_ready": {
+      "message": "Impossibile inserire, sensori non raggiungibili: {unreachable}. Aperti: {open}."
+    },
+    "code_mode_change": {
+      "message": "Digita il codice per cambiare modalità mentre il sistema d'allarme è inserito."
+    },
+    "disarm_first": {
+      "message": "Disinserisci prima il sistema d'allarme."
+    },
+    "mode_not_enabled": {
+      "message": "La modalità \"{mode}\" non è attivata per questo sistema d'allarme."
+    },
+    "system_reloading": {
+      "message": "Il sistema d'allarme si sta ricaricando, riprova."
+    },
+    "not_triggered": {
+      "message": "Non c'è nessun allarme in corso."
+    }
+  },
+  "services": {
+    "acknowledge": {
+      "name": "Riconosci allarme",
+      "description": "Termina un allarme in corso; il sistema d'allarme resta inserito. Richiede il codice se l'amministratore lo ha impostato.",
+      "fields": {
+        "code": {
+          "name": "Codice",
+          "description": "Necessario solo se il sistema d'allarme richiede un codice per il riconoscimento."
+        }
+      }
+    }
+  },
+  "issues": {
+    "selftest": {
+      "title": "{name}: l'autotest ha trovato problemi ({count})",
+      "description": "L'autotest di Alarmageddon ha trovato problemi nel sistema d'allarme **{name}**:\n\n{problems}\n\nNel pannello di Alarmageddon (Panoramica › Stato › Autotest) trovi una spiegazione e un aiuto per ogni problema. Questo avviso scompare da solo quando tutto è risolto."
+    },
+    "selftest_global": {
+      "title": "Alarmageddon: l'autotest ha trovato problemi ({count})",
+      "description": "L'autotest di Alarmageddon ha trovato problemi che riguardano tutti i sistemi d'allarme:\n\n{problems}\n\nNel pannello di Alarmageddon (Panoramica › Stato › Autotest) trovi una spiegazione e un aiuto per ogni problema. Questo avviso scompare da solo quando tutto è risolto."
+    }
+  }
+}

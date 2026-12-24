@@ -1,0 +1,166 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuevo sistema de alarma",
+        "description": "Cada sistema de alarma es un dispositivo propio con su propia entidad de alarma. Después abre Alarmageddon en la barra lateral: el asistente de configuración te guía por los sensores, las zonas, las notificaciones y las acciones de alarma.",
+        "data": {
+          "name": "Nombre",
+          "night_enabled": "Modo \"Noche\""
+        },
+        "data_description": {
+          "name": "Por ejemplo \"Casa\" o \"Garaje\". El dispositivo y la entidad de alarma reciben este nombre.",
+          "night_enabled": "Añade el modo \"Noche\" con su propia zona. Desactivado de forma estándar."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Introduce un nombre.",
+      "name_taken": "Ya existe un sistema de alarma con este nombre."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sistema de alarma",
+        "description": "Zonas, retardos y comportamiento de este sistema de alarma. Estos y todos los demás ajustes están también en el panel lateral Alarmageddon (Configuración), muchos de ellos por modo.",
+        "sections": {
+          "zones": {
+            "name": "Zonas",
+            "description": "Sensores que se vigilan en cada modo. Un sensor puede estar en varias zonas.",
+            "data": {
+              "zone_home": "Zona \"En casa\"",
+              "zone_away": "Zona \"Ausente\"",
+              "zone_night": "Zona \"Noche\""
+            },
+            "data_description": {
+              "zone_home": "Se vigila con el modo \"En casa\" armado, normalmente puertas y ventanas.",
+              "zone_away": "Se vigila con el modo \"Ausente\" armado, normalmente puertas, ventanas y detectores de movimiento.",
+              "zone_night": "Se vigila con el modo \"Noche\" armado. Solo se usa si el modo \"Noche\" está activado."
+            }
+          },
+          "delays": {
+            "name": "Retardos",
+            "description": "Tiempos en segundos.",
+            "data": {
+              "exit_delay_home": "Retardo de salida \"En casa\"",
+              "exit_delay_away": "Retardo de salida \"Ausente\"",
+              "exit_delay_night": "Retardo de salida \"Noche\"",
+              "entry_delay": "Retardo de entrada",
+              "entry_sensors": "Sensores con retardo de entrada"
+            },
+            "data_description": {
+              "exit_delay_home": "Tiempo para salir antes de que el sistema de alarma quede armado. 0 arma de inmediato.",
+              "exit_delay_away": "Tiempo para salir de casa antes de que el sistema de alarma quede armado.",
+              "exit_delay_night": "Tiempo hasta que el modo \"Noche\" queda armado. 0 arma de inmediato.",
+              "entry_delay": "Tiempo para desarmar después de que se abra un sensor de entrada.",
+              "entry_sensors": "Por ejemplo la puerta de casa. Todos los demás sensores disparan la alarma de inmediato."
+            }
+          },
+          "behaviour": {
+            "name": "Comportamiento",
+            "description": "Modos y armado. Los códigos se añaden en el panel lateral: Configuración › Sistema de alarma › Códigos por persona.",
+            "data": {
+              "night_enabled": "Modo \"Noche\"",
+              "code_arm_required": "Código para armar",
+              "code_ack_required": "Código para reconocer",
+              "code_mode_required": "Código para cambiar de modo"
+            },
+            "data_description": {
+              "night_enabled": "Añade el modo \"Noche\" con su propia zona. Desactivado de forma estándar.",
+              "code_arm_required": "Armar también pide el código. Solo es posible con un código.",
+              "code_ack_required": "Reconocer una alarma también pide el código (por ejemplo desde la tarjeta del panel de control). Solo es posible con un código. Desactivado de forma estándar.",
+              "code_mode_required": "Con el sistema armado o durante el retardo de salida, cambiar entre En casa, Ausente y Noche pide el código (por ejemplo en tarjetas del panel de control, con asistentes de voz o en Apple Home). Desactivado: cambiar de modo solo pide el código si también lo pide armar. Activado de forma estándar; solo tiene efecto con un código."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "entry_not_in_zone": "Cada sensor con retardo de entrada debe estar en una de las zonas activas.",
+      "code_missing": "\"Código para armar\" y \"Código para reconocer\" necesitan un código. Añade uno en el panel lateral: Configuración › Sistema de alarma › Códigos por persona.",
+      "mode_active": "Primero desarma el sistema de alarma: el modo en el que está armado no se puede desactivar."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "zone_home": {
+        "name": "Zona En casa"
+      },
+      "zone_away": {
+        "name": "Zona Ausente"
+      },
+      "zone_night": {
+        "name": "Zona Noche"
+      },
+      "ready_home": {
+        "name": "Listo para En casa"
+      },
+      "ready_away": {
+        "name": "Listo para Ausente"
+      },
+      "ready_night": {
+        "name": "Listo para Noche"
+      },
+      "selftest": {
+        "name": "Autotest"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Estado"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_code": {
+      "message": "Código incorrecto."
+    },
+    "code_locked": {
+      "message": "Demasiados códigos incorrectos. Inténtalo de nuevo en {seconds} s."
+    },
+    "open_sensors": {
+      "message": "No se puede armar, sensores abiertos: {sensors}."
+    },
+    "sensors_not_ready": {
+      "message": "No se puede armar: sensores inaccesibles: {unreachable}. Abiertos: {open}."
+    },
+    "code_mode_change": {
+      "message": "Introduce el código para cambiar de modo con el sistema de alarma armado."
+    },
+    "disarm_first": {
+      "message": "Primero desarma el sistema de alarma."
+    },
+    "mode_not_enabled": {
+      "message": "El modo \"{mode}\" no está activado en este sistema de alarma."
+    },
+    "system_reloading": {
+      "message": "El sistema de alarma se está recargando, inténtalo de nuevo."
+    },
+    "not_triggered": {
+      "message": "No hay ninguna alarma en curso."
+    }
+  },
+  "services": {
+    "acknowledge": {
+      "name": "Reconocer alarma",
+      "description": "Termina una alarma en curso; el sistema de alarma sigue armado. Necesita el código si el administrador lo ha activado.",
+      "fields": {
+        "code": {
+          "name": "Código",
+          "description": "Solo hace falta si el sistema de alarma pide un código para reconocer."
+        }
+      }
+    }
+  },
+  "issues": {
+    "selftest": {
+      "title": "{name}: el autotest encontró problemas ({count})",
+      "description": "El autotest de Alarmageddon encontró problemas en el sistema de alarma **{name}**:\n\n{problems}\n\nAbre el panel de Alarmageddon (Resumen › Estado › Autotest): allí hay una explicación y ayuda para cada problema. Este aviso desaparece por sí solo en cuanto todo esté solucionado."
+    },
+    "selftest_global": {
+      "title": "Alarmageddon: el autotest encontró problemas ({count})",
+      "description": "El autotest de Alarmageddon encontró problemas que afectan a todos los sistemas de alarma:\n\n{problems}\n\nAbre el panel de Alarmageddon (Resumen › Estado › Autotest): allí hay una explicación y ayuda para cada problema. Este aviso desaparece por sí solo en cuanto todo esté solucionado."
+    }
+  }
+}

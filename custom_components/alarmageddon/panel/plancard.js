@@ -9,7 +9,7 @@
 // plan.js und list.js lädt sie erst, wenn ein Dashboard sie zeigt: card.js läuft auf jeder Seite von Home Assistant.
 
 const V = new URL(import.meta.url).search;
-const { pickLang, translate } = await import(`./strings.js${V}`);
+const { pickLang, translate, ensureLang } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
 const { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
 const { installSeg } = await import(`./seg.js${V}`);
@@ -146,6 +146,7 @@ class AlarmageddonPlanCard extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     this._lang = pickLang(hass);
+    ensureLang(this._lang, (this._onLang ||= () => this._render()));
     this.toggleAttribute("dark", Boolean(hass.themes?.darkMode));
     if (first && this.isConnected) this._load();
     const sig = this._signature();
@@ -470,8 +471,9 @@ function docLang() {
 if (!customElements.get("alarmageddon-plan-card")) customElements.define("alarmageddon-plan-card", AlarmageddonPlanCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "alarmageddon-plan-card")) {
-  window.customCards.push({
-    type: "alarmageddon-plan-card", name: translate(docLang(), "cardPickPlan"), description: translate(docLang(), "cardPickPlanText"), preview: true,
-    documentationURL: "https://github.com/Diegofuego871/ha-alarmageddon",
-  });
+  const card = { type: "alarmageddon-plan-card", preview: true, documentationURL: "https://github.com/Diegofuego871/ha-alarmageddon" };
+  const label = () => Object.assign(card, { name: translate(docLang(), "cardPickPlan"), description: translate(docLang(), "cardPickPlanText") });
+  label();
+  ensureLang(docLang(), label); // die Texte einer weiteren Sprache kommen kurz danach
+  window.customCards.push(card);
 }

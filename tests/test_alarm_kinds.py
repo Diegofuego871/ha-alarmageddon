@@ -67,16 +67,24 @@ async def test_special_default_texts_german(hass: HomeAssistant, hass_ws_client,
     assert message in pushes[-1].data["message"]
 
 
-async def test_special_default_texts_english_and_unknown_language(hass: HomeAssistant, hass_ws_client) -> None:
-    hass.config.language = "fr"
+@pytest.mark.parametrize(("lang", "title", "message"), [
+    ("pl", "🔥 Fire alarm: Haus", "detected smoke at"),
+    ("fr-BE", "🔥 Alarme incendie\u00a0: Haus", "a détecté de la fumée"),
+    ("it", "🔥 Allarme incendio: Haus", "ha rilevato fumo"),
+    ("es-419", "🔥 Alarma de incendio: Haus", "detectó humo"),
+    ("ru", "🔥 Пожарная тревога: Haus", "Обнаружен дым"),
+])
+async def test_special_default_texts_of_other_languages(hass: HomeAssistant, hass_ws_client, lang: str, title: str, message: str) -> None:
+    """Eine wirkliche Alarmmeldung je Sprache; eine nicht übersetzte bekommt Englisch."""
+    hass.config.language = lang
     entity = SENSORS["smoke"]
     hass.states.async_set(entity, "off", {"device_class": "smoke"})
     pushes = async_mock_service(hass, "notify", "handy")
     await setup_alarm(hass, zone_home=[entity], workflows={"home": [{"type": "notify"}]})
     await _notify_settings(hass, hass_ws_client)
     await _arm_and_trigger(hass, entity)
-    assert pushes[-1].data["title"] == "🔥 Fire alarm: Haus"
-    assert "detected smoke at" in pushes[-1].data["message"]
+    assert pushes[-1].data["title"] == title
+    assert message in pushes[-1].data["message"]
 
 
 async def test_door_window_motion_keep_the_old_default(hass: HomeAssistant, hass_ws_client) -> None:

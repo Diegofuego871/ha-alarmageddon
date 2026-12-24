@@ -45,6 +45,7 @@ from .const import (
 )
 from .controller import AlarmController
 from .devices import notify_name, sensor_info
+from .notify_langs import MORE_TEXTS
 from .startup import STARTUP_POLL, async_get_startup
 
 _LOGGER = logging.getLogger(__name__)
@@ -356,9 +357,18 @@ TEXTS: dict[str, dict[str, str]] = {
 }
 
 
+def _filled(own: dict[str, str]) -> dict[str, str]:
+    """Texte einer weiteren Sprache über den englischen (2.41.0): ein dort fehlender kommt auf Englisch, nie scheitert deswegen eine Meldung."""
+    return TEXTS["en"] | own
+
+
+TEXTS |= {_code: _filled(_own) for _code, _own in MORE_TEXTS.items()}
+
+
 def language(hass: HomeAssistant) -> str:
-    lang = (hass.config.language or "").lower()
-    return "de" if lang == "de" or lang.startswith("de-") else "en"
+    """Sprache der Meldungen: die von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" kein Deutsch), sonst Englisch."""
+    lang = (hass.config.language or "").lower().split("-")[0]
+    return lang if lang in TEXTS else "en"
 
 
 # Alarmart je Geräteklasse des auslösenden Sensors: bestimmt {alarm} und die Standardtexte (Rauch, Wasser, Gas, Hitze);

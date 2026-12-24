@@ -362,9 +362,9 @@ export class Plan3dEditUi {
       <button class="ag-btn primary" data-p3="apply" ${this.dirty() ? "" : "disabled"}>${ic("check", 18)}${t("p3Apply")}</button></span>`;
   }
 
-  // Länge in Metern, mit Komma auf Deutsch
+  // Länge in Metern, nur auf Englisch mit Punkt statt Komma
   _m(v) {
-    return v.toFixed(v < 10 ? 2 : 1).replace(".", this.host._lang === "de" ? "," : ".");
+    return v.toFixed(v < 10 ? 2 : 1).replace(".", this.host._lang === "en" ? "." : ",");
   }
 
   _heightHtml(cm, wallCm) {

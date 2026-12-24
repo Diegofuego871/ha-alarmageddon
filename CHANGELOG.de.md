@@ -7,6 +7,24 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.41.0] - 2026-12-24
+
+Alarmageddon spricht vier weitere Sprachen: Französisch, Italienisch, Spanisch und Russisch.
+
+### Hinzugefügt
+
+- **Französisch, Italienisch, Spanisch und Russisch:** das Panel, die Dashboard-Karten, die Push-Meldungen und die Texte in Home Assistant, automatisch nach der Sprache von Home Assistant. Bisher bekamen diese Sprachen Englisch. Jede andere Sprache bekommt weiterhin Englisch. Die neuen Sprachen hat kein Muttersprachler durchgesehen; sie können kleine Mängel haben, in der Formulierung oder wo ein Text zu lang für seinen Platz ist; [Korrekturen sind willkommen](https://github.com/Diegofuego871/ha-alarmageddon/issues). README und Handbuch bleiben Deutsch und Englisch.
+- **Danke:** die französischen Texte stützen sich auf den Beitrag von [pascalwillocq](https://github.com/Diegofuego871/ha-alarmageddon/pull/2).
+
+### Geändert
+
+- **Läuft dein Home Assistant in einer dieser Sprachen:** Push-Meldungen und angezeigte Namen der Entitäten von Alarmageddon wechseln mit dem Update in diese Sprache. Entitäts-IDs, Einstellungen, Automationen und selbst geschriebene Texte bleiben, wie sie sind.
+- **Die Sprache wechseln:** stellst du sie in Home Assistant um, folgt das offene Panel sofort.
+
+### Behoben
+
+- **Hilfetexte:** drei Erklärungen des Selbsttests und der Hinweis "Kaum Wände gefunden" im 3D-Modell nannten Optionen, die es nicht mehr gibt. Die englischen Texte zu kritischen Meldungen sagen jetzt klar, dass diese auch bei "Nicht stören" ertönen.
+
 ## [2.40.0] - 2026-12-23
 
 Der zweite Teil der Korrekturen aus dem Review des Codes: der Alarm bei Neustart und Geräten, die gerade noch beschäftigt sind, die Empfangsprüfung, das Speichern im Panel und weniger Last.
@@ -4752,6 +4770,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0
 [2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0

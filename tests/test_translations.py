@@ -1,4 +1,7 @@
-"""Texte: Englisch und Deutsch vollständig, Schweizer Schreibweise (kein Eszett), README und CHANGELOG zweisprachig."""
+"""
+Texte: Englisch und Deutsch vollständig, Schweizer Schreibweise (kein Eszett), README und CHANGELOG zweisprachig. Weitere Sprachen (seit 2.41.0): was
+dort steht, passt zum englischen Text (Platzhalter, HTML, Aufbau); was fehlt, erscheint auf Englisch und ist nur eine Warnung, kein Fehler.
+"""
 
 from __future__ import annotations
 
@@ -6,12 +9,24 @@ import json
 from pathlib import Path
 import re
 import shutil
+import string
 import subprocess
+import time
+from types import SimpleNamespace
+import warnings
 
 import pytest
 
+from custom_components.alarmageddon import notify
+from custom_components.alarmageddon.notify_langs import MORE_TEXTS
+
 INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "alarmageddon"
 ROOT = INTEGRATION.parents[1]
+MORE = ["es", "fr", "it", "ru"]
+LATIN_AMERICA = "es-419"  # eigene Sprache in Home Assistant, ohne Rückfall auf es: dieselben Texte als zweite Datei
+NEEDS_NODE = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
+# "Hash" je Sprache (Vorgabe des Nutzers, 2026-12-05): es heisst "verschlüsselt gespeichert"
+HASH = re.compile(r"hash|hach(?:é|age)|х[еэ]ш", re.IGNORECASE)
 
 
 def _keys(data: dict, prefix: str = "") -> set[str]:
@@ -39,21 +54,81 @@ def test_german_and_english_have_same_keys() -> None:
     assert de - en == set(), f"fehlt auf Englisch: {sorted(de - en)}"
 
 
-def test_placeholders_match() -> None:
-    en, de = _load("translations/en.json"), _load("translations/de.json")
+def _flat(data: dict, prefix: str = "") -> dict[str, str]:
+    out: dict[str, str] = {}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            out |= _flat(value, f"{prefix}{key}.")
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
 
-    def flat(data: dict, prefix: str = "") -> dict[str, str]:
-        out: dict[str, str] = {}
-        for key, value in data.items():
-            if isinstance(value, dict):
-                out |= flat(value, f"{prefix}{key}.")
-            else:
-                out[f"{prefix}{key}"] = value
-        return out
 
-    fe, fd = flat(en), flat(de)
-    for key, text in fe.items():
-        assert set(re.findall(r"\{(\w+)\}", text)) == set(re.findall(r"\{(\w+)\}", fd[key])), key
+def _fields(text: str) -> set[str]:
+    """Namen der Platzhalter; im Panel auch in einer Zahlform ("{count|eins|andere}")."""
+    return set(re.findall(r"\{(\w+)(?:\|[^{}]*)?\}", text))
+
+
+@pytest.mark.parametrize("lang", ["de", *MORE])
+def test_placeholders_match(lang: str) -> None:
+    en, own = _flat(_load("translations/en.json")), _flat(_load(f"translations/{lang}.json"))
+    for key, text in own.items():
+        assert _fields(text) == _fields(en[key]), key
+
+
+def _missing(what: str, lang: str, keys: set[str]) -> None:
+    if keys:
+        warnings.warn(f"{what}, {lang}: {len(keys)} Texte fehlen (sie erscheinen auf Englisch): {', '.join(sorted(keys)[:20])}", stacklevel=2)
+
+
+def test_every_language_has_all_its_files() -> None:
+    """Panel, Meldungen und Texte von Home Assistant kennen dieselben Sprachen: nie ein französisches Panel mit englischen Meldungen im Alarm."""
+    source = (INTEGRATION / "panel" / "strings.js").read_text(encoding="utf-8")
+    assert json.loads(re.search(r"MORE_LANGS = (\[.*?\]);", source).group(1)) == MORE
+    assert {p.stem.removeprefix("strings-") for p in (INTEGRATION / "panel").glob("strings-*.js")} == set(MORE)
+    assert set(MORE_TEXTS) == set(MORE)
+    assert {p.stem for p in (INTEGRATION / "translations").glob("*.json")} == {"en", "de", LATIN_AMERICA, *MORE}
+    assert _load(f"translations/{LATIN_AMERICA}.json") == _load("translations/es.json")
+
+
+@pytest.mark.parametrize("lang", MORE)
+def test_more_languages_have_no_unknown_keys(lang: str) -> None:
+    en, own = _keys(_load("translations/en.json")), _keys(_load(f"translations/{lang}.json"))
+    assert own - en == set()
+    _missing("Texte von Home Assistant", lang, en - own)
+    assert set(MORE_TEXTS[lang]) - set(notify.TEXTS["en"]) == set()
+    _missing("Meldungen", lang, set(notify.TEXTS["en"]) - set(MORE_TEXTS[lang]))
+
+
+@pytest.mark.parametrize("lang", ["de", *MORE])
+def test_every_notification_text_can_be_filled(lang: str) -> None:
+    """
+    Ein falscher Platzhalter in einer Übersetzung liesse `text()` werfen, und die Alarmmeldung ginge verloren: jeder Text hat genau die Felder des
+    englischen und lässt sich damit füllen.
+    """
+    def fields(text: str) -> set[str]:
+        return {name for _lit, name, _spec, _conv in string.Formatter().parse(text) if name is not None}
+
+    for key, text in notify.TEXTS[lang].items():
+        want = fields(notify.TEXTS["en"][key])
+        assert fields(text) == want, key
+        text.format(**dict.fromkeys(want, "x"))
+        assert text.strip() and "|" not in text, key
+    assert re.fullmatch(r"[\d/. :]+", time.strftime(notify.TEXTS[lang]["time_format"]))
+
+
+def test_a_missing_notification_text_comes_in_english() -> None:
+    filled = notify._filled({"triggered": "eigen"})
+    assert filled["triggered"] == "eigen" and filled["pending_title"] == notify.TEXTS["en"]["pending_title"]
+    assert set(filled) == set(notify.TEXTS["en"])
+
+
+@pytest.mark.parametrize(("code", "lang"), [
+    ("de", "de"), ("de-CH", "de"), ("dev", "en"), ("en-GB", "en"), ("fr", "fr"), ("fr-BE", "fr"), ("frr", "en"), ("it", "it"), ("es", "es"), ("es-419", "es"),
+    ("IT", "it"), ("ru", "ru"), ("pl", "en"), ("", "en"), (None, "en"),
+])
+def test_the_language_of_the_notifications(code: str | None, lang: str) -> None:
+    assert notify.language(SimpleNamespace(config=SimpleNamespace(language=code))) == lang
 
 
 def test_every_option_and_error_is_translated() -> None:
@@ -189,8 +264,11 @@ def _texts(data: dict) -> list[str]:
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
 def test_panel_language_selection() -> None:
-    """Deutsch für de und de-*, sonst Englisch (Vorgabe des Nutzers)."""
-    cases = {"de": "de", "de-CH": "de", "DE-at": "de", "en": "en", "en-GB": "en", "fr": "en", "dev": "en", "": "en"}
+    """Deutsch für de und de-* (Vorgabe des Nutzers), seit 2.41.0 dazu Französisch, Italienisch, Spanisch und Russisch, sonst Englisch."""
+    cases = {
+        "de": "de", "de-CH": "de", "DE-at": "de", "en": "en", "en-GB": "en", "dev": "en", "": "en",
+        "fr": "fr", "fr-BE": "fr", "frr": "en", "it": "it", "es": "es", "es-419": "es", "ru": "ru", "pl": "en", "../x": "en",
+    }
     script = (
         "import(process.argv[1]).then(({ pickLang }) => {"
         " const cases = JSON.parse(process.argv[2]); const out = {};"
@@ -209,8 +287,74 @@ def test_panel_language_selection() -> None:
 
 def test_panel_uses_only_known_strings() -> None:
     """Jeder Schlüssel, den das Panel mit _t(...) nutzt, steht in strings.js."""
-    js = "".join(p.read_text(encoding="utf-8") for p in (INTEGRATION / "panel").glob("*.js") if p.name != "strings.js")
+    js = "".join(p.read_text(encoding="utf-8") for p in (INTEGRATION / "panel").glob("*.js") if not p.name.startswith("strings"))
     strings = (INTEGRATION / "panel" / "strings.js").read_text(encoding="utf-8")
     used = set(re.findall(r'_t\("(\w+)"', js)) | set(re.findall(r'"((?:mode|state|dc|filter|opt|type|col|sort|group|sys|warn)[A-Z]\w*)"', js))
     missing = sorted(k for k in used if f"    {k}:" not in strings)
     assert not missing, missing
+
+
+def _panel_texts(lang: str) -> tuple[dict[str, str], dict[str, str]]:
+    script = "Promise.all(process.argv.slice(1).map((f) => import(f))).then(([a, b]) => console.log(JSON.stringify([a.STRINGS.en, b.TEXTS])))"
+    files = [(INTEGRATION / "panel" / name).as_uri() for name in ("strings.js", f"strings-{lang}.js")]
+    out = subprocess.run(["node", "-e", script, *files], capture_output=True, text=True, check=True)
+    return tuple(json.loads(out.stdout))
+
+
+@pytest.mark.parametrize("lang", MORE)
+def test_a_language_file_of_the_panel_holds_only_text(lang: str) -> None:
+    """
+    Übersetzungen kommen auch von aussen (Pull Requests): die Datei ist eine einzige Liste aus Schlüssel und Text, nie Code. Geprüft am Text der Datei,
+    bevor sie ein Test ausführt.
+    """
+    lines = (INTEGRATION / "panel" / f"strings-{lang}.js").read_text(encoding="utf-8").splitlines()
+    start = lines.index("export const TEXTS = {")
+    assert all(line.startswith("//") for line in lines[:start]) and lines[-1] == "};"
+    for line in lines[start + 1:-1]:
+        assert re.fullmatch(r'  \w+: "(?:[^"\\]|\\["\\n])*",', line), line[:120]
+    keys = [line.split(":", 1)[0].strip() for line in lines[start + 1:-1]]
+    assert len(keys) == len(set(keys)), "ein Schlüssel steht doppelt"
+
+
+@NEEDS_NODE
+@pytest.mark.parametrize("lang", MORE)
+def test_a_language_of_the_panel_fits_the_english_texts(lang: str) -> None:
+    """Gleiche Platzhalter, gleiches HTML (eine Übersetzung bringt nie eigenes ins Panel), gleicher Aufbau langer Texte, passende Zahlformen."""
+    en, own = _panel_texts(lang)
+
+    def shape(text: str) -> list[str]:
+        return ["#" if line.startswith("# ") else "-" if line.startswith("- ") else "t" for line in text.split("\n")]
+
+    assert set(own) - set(en) == set()
+    _missing("Panel", lang, set(en) - set(own))
+    forms = 3 if lang == "ru" else 2
+    for key, text in own.items():
+        assert text.strip(), key
+        assert _fields(text) == _fields(en[key]), key
+        assert sorted(re.findall(r"<[^>]*>?", text)) == sorted(re.findall(r"<[^>]*>?", en[key])), key
+        assert shape(text) == shape(en[key]), key
+        assert re.sub(r"\{[^{}]*\}", "", text).count("|") == en[key].count("|"), key
+        assert all(match.count("|") == forms for match in re.findall(r"\{\w+\|[^{}]*\}", text)), key
+        assert not re.search(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]", text), key
+        assert not HASH.search(text) and "sonos" not in text.lower(), key
+    assert own["schDays"].count(",") == 6 and own["dzTitle"] == "Danger Zone"  # heisst in jeder Sprache so (Handbuch)
+
+
+@pytest.mark.parametrize("lang", MORE)
+def test_more_languages_never_say_hash(lang: str) -> None:
+    for text in [*_texts(_load(f"translations/{lang}.json")), *MORE_TEXTS[lang].values()]:
+        assert not HASH.search(text), text
+
+
+@NEEDS_NODE
+def test_words_follow_the_number() -> None:
+    """Zahlformen in den Dateien der Sprachen (2.41.0): auf Russisch drei, sonst zwei; die Zahl kommt als Zahl oder als Text."""
+    script = """import(process.argv[1]).then(({ STRINGS, translate }) => {
+      STRINGS.ru = { x: "{n} {n|датчик|датчика|датчиков}" }; STRINGS.fr = { x: "{n} {n|routine|routines}" };
+      const t = (lang, list) => list.map((n) => translate(lang, "x", { n }));
+      console.log(JSON.stringify([t("ru", [1, 21, 2, "4", 5, 11, 0, "1 002"]), t("fr", [0, 1, 2, "30"]), translate("ru", "save"), translate("ru", "gibtEsNicht")])); })"""
+    out = subprocess.run(["node", "-e", script, (INTEGRATION / "panel" / "strings.js").as_uri()], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [
+        ["1 датчик", "21 датчик", "2 датчика", "4 датчика", "5 датчиков", "11 датчиков", "0 датчиков", "1 002 датчика"],
+        ["0 routine", "1 routine", "2 routines", "30 routines"], "Save", "gibtEsNicht",
+    ]
