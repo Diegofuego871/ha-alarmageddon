@@ -15,9 +15,12 @@ Neu mit 2.41.0 (Entscheid des Nutzers 2026-12-24, "Vier Sprachen einbauen"). Vor
   mit: eine veraltete Übersetzung bemerkt kein Test.
 - **Zahlformen** nur in `strings-<Sprache>.js`: `{count} {count|routine|routines}`, auf Russisch drei Formen (1, 21 | 2 bis 4 | 5 und mehr). In den Meldungen
   und den Texten von Home Assistant gibt es sie nicht: dort neutral formulieren.
+- **Französisch:** vor `:` `;` `?` `!` `»` und nach `«` steht ein geschütztes Leerzeichen (U+00A0), sonst reisst das Zeichen am Zeilenende ab
+  (Test `-k french_punctuation`).
 - **Fertige Satzteile:** `{ago}` heisst schon "il y a 20 min" oder "20 min fa"; der Text darum nie noch einmal "vor" oder "il y a".
 - **Platz:** ein Text ragt nie aus seinem Knopf oder dem Bildschirm. Suite `langs-e2e.mjs` vergleicht jede Ansicht mit der deutschen, Computer und Handy;
   Spaltentitel, Reiter und Knöpfe darum kurz halten.
+  Die Schrift hängt vom Gerät ab: vor einem Push auch mit `FONT="DejaVu Sans"` prüfen (breiter, wie auf GitHub).
 - **Sicherheit:** eine Sprachdatei enthält nur Schlüssel und Text, nie Code; HTML und Platzhalter sind genau die des englischen Textes. Tests in
   `tests/test_translations.py`, auch für Beiträge von aussen (Pull Requests): zuerst den Test laufen lassen, dann erst das Panel damit öffnen.
 - **"Danger Zone"** heisst in jeder Sprache so. "Hash" kommt in keiner Sprache vor (es heisst "verschlüsselt gespeichert").

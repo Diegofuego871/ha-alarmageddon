@@ -87,7 +87,7 @@ export const TEXTS = {
   colIntegration: "Интеграция",
   colBattery: "Батарея",
   all: "Все",
-  noArea: "Без пространства",
+  noArea: "Без места",
   mains: "Сеть",
   missing: "не найдено",
   entryHint: "Только для датчиков в активной зоне",

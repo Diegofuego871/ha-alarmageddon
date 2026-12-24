@@ -346,6 +346,13 @@ def test_more_languages_never_say_hash(lang: str) -> None:
         assert not HASH.search(text), text
 
 
+def test_french_punctuation_never_wraps() -> None:
+    """Französisch setzt vor : ; ? ! » und nach « ein geschütztes Leerzeichen: sonst steht das Zeichen allein am Anfang der nächsten Zeile."""
+    panel = (INTEGRATION / "panel" / "strings-fr.js").read_text(encoding="utf-8").split("export const TEXTS = {", 1)[1]
+    for text in [*panel.splitlines(), *_texts(_load("translations/fr.json")), *MORE_TEXTS["fr"].values()]:
+        assert not re.search(r" [:;?!»]|« ", text), text
+
+
 @NEEDS_NODE
 def test_words_follow_the_number() -> None:
     """Zahlformen in den Dateien der Sprachen (2.41.0): auf Russisch drei, sonst zwei; die Zahl kommt als Zahl oder als Text."""

@@ -746,3 +746,8 @@ nie: dort scheitert der zweite `import()` derselben Adresse ohne jede Anfrage. G
 Ein neuer Versuch braucht darum immer eine eigene Adresse, und sie muss an die Module weitergehen, die das Modul selbst lädt. Der lokale Browser ist nicht
 derselbe wie in der CI: fällt dort eine Suite wiederholt durch, die lokal besteht, die Version der CI holen
 (`storage.googleapis.com/chrome-for-testing-public/<Version>/linux64/chrome-headless-shell-linux64.zip`) und mit `CHROMIUM_PATH` laufen lassen.
+
+## Texte, die lokal passen, ragen auf GitHub aus dem Knopf (2.41.0)
+
+Lokal nimmt der Browser Inter, auf GitHub eine breitere Schrift: vier französische und russische Texte waren nur dort zu lang. Welche Schrift ein Nutzer
+hat, ist ebenso offen. `FONT="DejaVu Sans" node run.mjs langs-e2e.mjs` stellt es lokal nach.

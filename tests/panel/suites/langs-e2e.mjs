@@ -1,7 +1,8 @@
 // 2.41.0 (Wunsch des Nutzers 2026-12-24): Französisch, Italienisch, Spanisch und Russisch. Je Sprache eine eigene Datei (strings-<Sprache>.js), die nur
 // lädt, wer sie braucht. Geprüft: die Texte sind da, ein gescheitertes Laden lässt das Panel auf Englisch laufen, die Sprache lässt sich im Betrieb
 // wechseln, die Dashboard-Karten folgen, und kein Text ragt aus seinem Knopf oder aus dem Bildschirm, wo es auf Deutsch passt.
-// LANGS=fr,it prüft nur diese Sprachen; SHOTS=1 legt je Ansicht ein Bild ab; VERBOSE=1 nennt auch gekürzte Texte (…).
+// LANGS=fr,it prüft nur diese Sprachen; SHOTS=1 legt je Ansicht ein Bild ab; VERBOSE=1 nennt auch gekürzte Texte (…);
+// FONT="DejaVu Sans" misst mit einer breiteren Schrift.
 import { launch, open, check, done, outDir, PORT } from "../lib.mjs";
 
 const J = JSON.stringify;
@@ -53,13 +54,16 @@ const VIEWS = [
 ];
 async function visit(lang, mobile, [name, opts, steps]) {
   const s = await open(browser, { lang, mobile, ...opts });
+  // Zuerst warten, bis die Texte der Sprache da sind: sonst misst ein langsamer Lauf das englische Panel
+  let shown = await s.waitFor(`return r.host._lang === '${lang}' && (${["de", "en"].includes(lang)} || r.host._t('save') !== 'Save')`, 15000);
   await s.page.waitForTimeout(250);
-  let shown = true;
   for (const sel of steps) {
-    shown &&= await s.ev(`return !!r.querySelector(${J(sel)})`);
+    shown &&= await s.waitFor(`return !!r.querySelector(${J(sel)})`, 15000);
     await s.ev(click(sel));
     await s.page.waitForTimeout(450);
   }
+  // FONT="DejaVu Sans": wie viel Luft bleibt mit einer breiteren Schrift? Die Schrift hängt vom Gerät ab, auf GitHub ist sie eine andere als lokal
+  if (process.env.FONT) { await s.ev("r.host.style.setProperty('--ha-font-family-body', arg); return 1", process.env.FONT); await s.page.waitForTimeout(150); }
   const bad = await s.ev(MISFIT);
   if (process.env.SHOTS) await s.page.screenshot({ path: `${outDir}lang-${lang}-${mobile ? "handy" : "pc"}-${name.replace(/\W+/g, "_")}.png` });
   const errors = s.errors.slice();
@@ -74,7 +78,9 @@ for (const mobile of [true, false]) {
     for (const [i, lang] of LANGS.entries()) {
       const tag = `${lang}/${mobile ? "Handy" : "Desktop"}: ${view[0]}`;
       const { bad, errors, shown } = seen[i];
-      const fresh = bad.filter(([kind, where]) => !known.has(`${kind} ${where}`));
+      // Ist die Tabelle schon auf Deutsch breiter als das Fenster (alle Spalten an, breite Schrift), zählt nicht, welche Zelle dabei draussen liegt
+      const wide = base.bad.some(([kind, where]) => kind === "draussen" && /^t[hd]\./.test(where));
+      const fresh = bad.filter(([kind, where]) => !known.has(`${kind} ${where}`) && !(wide && kind === "draussen" && /\btd\./.test(where)));
       const hard = fresh.filter(([kind]) => kind !== "gekürzt");
       check(`${tag}: jeder Text passt, wo er auf Deutsch passt`, shown && hard.length === 0, shown ? hard.map((x) => x.join(" | ")).join("\n     ") : "Ansicht nicht gefunden");
       if (process.env.VERBOSE) for (const x of fresh.filter(([kind]) => kind === "gekürzt")) console.log(`     gekürzt: ${tag}: ${x[1]} | ${x[2]}`);

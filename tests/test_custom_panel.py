@@ -80,7 +80,7 @@ def test_unknown_signature_means_iframe_panel(monkeypatch) -> None:
     assert panel_mod.handles_safe_area() is False
 
 
-@pytest.mark.parametrize("name", ["entry.js", "panel.html", "alarmageddon-panel.js"])
+@pytest.mark.parametrize("name", ["entry.js", "panel.html", "alarmageddon-panel.js", "strings-es.js", "strings-fr.js", "strings-it.js", "strings-ru.js"])
 async def test_panel_entry_is_served(hass: HomeAssistant, hass_client, name: str) -> None:
     """Das Modul des eigenen Panels kommt wie jede Datei des Panels ohne Anmeldung und ohne langen Zwischenspeicher."""
     await setup_alarm(hass)
