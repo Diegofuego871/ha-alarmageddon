@@ -1151,7 +1151,7 @@ export const TEXTS = {
   bkLogSwitch: "Añadir también el registro, las alarmas y el historial",
   bkLogHint: "La copia contiene {events} {events|evento|eventos} y {alarms} {alarms|alarma|alarmas}. A los sistemas de alarma elegidos solo se añade lo que falta; allí no se sustituye ni se elimina nada. Lo mismo vale para las estadísticas de los sensores, el historial de recepción y el registro de los servicios HealthCheck.",
   bkSettingsSwitch: "Restaurar también los ajustes compartidos",
-  bkSettingsHint: "Valores predeterminados por tipo de sensor, avisos, grupos de destinatarios, servicios HealthCheck, cómo se muestran los nombres y el plano de copias anteriores a la versión 1.137. Valen para todos los sistemas de alarma.",
+  bkSettingsHint: "Valores predeterminados por tipo de sensor, avisos, grupos de destinatarios, servicios HealthCheck, cómo se muestran los nombres, el idioma y el plano de copias anteriores a la versión 1.137. Valen para todos los sistemas de alarma.",
   bkCodesStay: "Los códigos nunca forman parte de una copia de seguridad y se quedan como están.",
   bkRestore: "Restaurar",
   bkDone: "Copia restaurada.",

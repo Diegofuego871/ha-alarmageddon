@@ -1151,7 +1151,7 @@ export const TEXTS = {
   bkLogSwitch: "Aggiungi anche registro, allarmi e storico",
   bkLogHint: "Il backup contiene {events} {events|evento|eventi} e {alarms} {alarms|allarme|allarmi}. Ai sistemi d'allarme scelti viene aggiunto solo ciò che manca; nulla viene sostituito o eliminato. Lo stesso vale per le statistiche dei sensori, lo storico del segnale e il registro dei servizi HealthCheck.",
   bkSettingsSwitch: "Ripristina anche le impostazioni comuni",
-  bkSettingsHint: "Valori predefiniti per tipo di sensore, notifiche, gruppi di destinatari, servizi HealthCheck, visualizzazione dei nomi e la pianta dei backup precedenti alla versione 1.137. Valgono per tutti i sistemi d'allarme.",
+  bkSettingsHint: "Valori predefiniti per tipo di sensore, notifiche, gruppi di destinatari, servizi HealthCheck, visualizzazione dei nomi, lingua e la pianta dei backup precedenti alla versione 1.137. Valgono per tutti i sistemi d'allarme.",
   bkCodesStay: "I codici non fanno mai parte di un backup e restano come sono.",
   bkRestore: "Ripristina",
   bkDone: "Backup ripristinato.",

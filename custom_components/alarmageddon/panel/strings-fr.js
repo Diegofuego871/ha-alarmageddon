@@ -1152,7 +1152,7 @@ export const TEXTS = {
   bkLogSwitch: "Ajouter aussi le journal, les alarmes et l’historique",
   bkLogHint: "La sauvegarde contient {events} {events|événement|événements} et {alarms} {alarms|alarme|alarmes}. Seuls les éléments manquants sont ajoutés aux systèmes d’alarme choisis ; rien n’est remplacé ni supprimé. Il en va de même pour les statistiques des capteurs, l’historique de réception et le journal des services HealthCheck.",
   bkSettingsSwitch: "Restaurer aussi les paramètres partagés",
-  bkSettingsHint: "Valeurs par défaut par type de capteur, messages, groupes de destinataires, services HealthCheck, mode d’affichage des noms et plan issu de sauvegardes antérieures à la version 1.137. Ces réglages s’appliquent à tous les systèmes d’alarme.",
+  bkSettingsHint: "Valeurs par défaut par type de capteur, messages, groupes de destinataires, services HealthCheck, mode d’affichage des noms, langue et plan issu de sauvegardes antérieures à la version 1.137. Ces réglages s’appliquent à tous les systèmes d’alarme.",
   bkCodesStay: "Les codes ne font jamais partie d’une sauvegarde et sont conservés.",
   bkRestore: "Restaurer",
   bkDone: "Sauvegarde restaurée.",
