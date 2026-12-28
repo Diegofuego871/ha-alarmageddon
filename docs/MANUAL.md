@@ -16,7 +16,7 @@ All the details about Alarmageddon. The quick start (idea, installation, tour) i
 - [Safety mechanisms](#safety-mechanisms) and their limits
 - [Why without automations](#why-without-automations): what a dedicated integration does differently from a set of automations
 - [Apple HomeKit](#apple-homekit)
-- [Entities](#entities): how the values update, examples for automations
+- [Entities](#entities): how the values update, examples for automations, [phone call on alarm](#phone-call-on-alarm)
 - [Adding, options and removal](#adding-options-and-removal): the dialogs of Home Assistant, removing Alarmageddon
 - [Troubleshooting](#troubleshooting)
 - [Good to know](#good-to-know): how an alarm runs, numbers and limits, options per sensor, actions, routines, backup, for developers
@@ -154,7 +154,7 @@ What happens on an alarm is a flow you build from steps, per mode if you like. D
 | Play alarm sound | One of five sounds on media players, with volume, for a duration or until disarmed |
 | Wait | Pauses the following steps, for example between "siren on" and "siren off" |
 | End alarm (acknowledge) | Ends the alarm after the steps before it (for example after 3 minutes), returns the devices and keeps the alarm system armed; the steps after it do not run |
-| Scene, script or own action | Anything else Home Assistant can do |
+| Scene, script or own action | Anything else Home Assistant can do, for example a [phone call](#phone-call-on-alarm) |
 | Report to HealthCheck | Reports to an external HealthCheck service you set up (see HealthCheck), for example when the alarm triggers: the action calls the address of the service with a suffix of its own. Greyed out with a short note until a service exists (then it can be chosen); in every list of actions, not in monitoring |
 | Action group | Repeats several actions in their order (for example a flashing light): a number of rounds, for a duration or until disarmed |
 
@@ -424,6 +424,32 @@ actions:
 ```
 
 If acknowledging asks for a code (Configuration › Alarm system), the action needs `data: {code: ...}`. A code written into an automation is stored in plain text in `automations.yaml`; better leave the code requirement off for acknowledging, or use the dashboard card.
+
+### Phone call on alarm
+
+Alarmageddon can have you called by phone during an alarm (VoIP/SIP). The call itself is made by an integration or an add-on of your choice; Alarmageddon starts it through a script. There is no step of its own for it: Home Assistant has neither an entity type nor a common action for phone calls, every solution works differently. A script works with all of them.
+
+1. In Home Assistant under Settings › Automations & scenes › Scripts, create a script that makes the call. The example uses the add-on [ha-sip](https://github.com/arnonym/ha-plugins); with another solution, put the action there that already calls you today:
+
+```yaml
+alias: Alarm call
+sequence:
+  - action: hassio.addon_stdin
+    data:
+      addon: c7744bff_ha-sip
+      input:
+        command: dial
+        number: "sip:+41000000000@fritz.box"
+```
+
+2. In the panel under Configuration › Actions, choose "Add step" › "Scene or script" in the actions of the alarm, pick the script and save.
+3. Try it with the play button of the step: it really calls.
+
+Good to know:
+
+- **Call only if nobody reacts:** put a step "Wait" before it, for example 30 seconds. If you disarm or acknowledge in that time, the call is not made.
+- **Hanging up:** Alarmageddon starts the script and continues at once. Disarming does not stop a call in progress. If your solution can hang up (ha-sip: the same action with `command: hangup` and the same number), put that into a second script and add it under "Alarm ends (acknowledged)".
+- **Only as an addition:** a call needs the internet connection, the router and the phone provider. Alarmageddon sees whether the script was started, not whether the phone rang. Keep the push notifications as well.
 
 ## Adding, options and removal
 

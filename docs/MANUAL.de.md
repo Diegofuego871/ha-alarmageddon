@@ -16,7 +16,7 @@ Alle Einzelheiten zu Alarmageddon. Der schnelle Einstieg (Idee, Installation, Ru
 - [Sicherheitsmechanismen](#sicherheitsmechanismen) und ihre Grenzen
 - [Warum ohne Automationen](#warum-ohne-automationen): was eine eigene Integration anders macht als ein Bündel von Automationen
 - [Apple HomeKit](#apple-homekit)
-- [Entitäten](#entitäten): wie sich die Werte aktualisieren, Beispiele für Automationen
+- [Entitäten](#entitäten): wie sich die Werte aktualisieren, Beispiele für Automationen, [Anruf bei Alarm](#anruf-bei-alarm)
 - [Hinzufügen, Optionen und Entfernen](#hinzufügen-optionen-und-entfernen): die Dialoge von Home Assistant, Alarmageddon entfernen
 - [Fehlersuche](#fehlersuche)
 - [Gut zu wissen](#gut-zu-wissen): Ablauf eines Alarms, Zahlen und Grenzen, Optionen pro Sensor, Aktionen, Routinen, Backup, für Entwickler
@@ -154,7 +154,7 @@ Was bei einem Alarm passiert, ist ein Ablauf aus Schritten, auf Wunsch je Modus.
 | Alarmton abspielen | Einer von fünf Tönen auf Medienplayern, mit Lautstärke, für eine Dauer oder bis zum Deaktivieren |
 | Warten | Hält die folgenden Schritte an, zum Beispiel zwischen "Sirene ein" und "Sirene aus" |
 | Alarm beenden (quittieren) | Beendet den Alarm nach den Schritten davor (zum Beispiel nach 3 Minuten), stellt die Geräte zurück und lässt die Anlage scharf; die Schritte danach laufen nicht mehr |
-| Szene, Skript oder eigene Aktion | Alles andere, was Home Assistant kann |
+| Szene, Skript oder eigene Aktion | Alles andere, was Home Assistant kann, zum Beispiel ein [Anruf](#anruf-bei-alarm) |
 | HealthCheck melden | Meldet an einen externen HealthCheck-Dienst, den du eingerichtet hast (siehe HealthCheck), zum Beispiel beim Alarm: die Aktion ruft die Adresse des Dienstes mit einem eigenen Zusatz auf. Steht ausgegraut mit einem kurzen Hinweis da, bis es einen Dienst gibt (dann ist sie wählbar); in jeder Liste der Aktionen, nicht in der Überwachung |
 | Aktions-Gruppe | Wiederholt mehrere Aktionen in ihrer Reihenfolge (zum Beispiel ein Blinklicht): eine Anzahl Durchläufe, für eine Dauer oder bis deaktiviert wird |
 
@@ -424,6 +424,32 @@ actions:
 ```
 
 Verlangt das Quittieren einen Code (Konfiguration › Anlage), braucht die Aktion `data: {code: ...}`. Ein Code in einer Automation steht im Klartext in `automations.yaml`; besser den Code fürs Quittieren ausgeschaltet lassen oder die Dashboard-Karte nutzen.
+
+### Anruf bei Alarm
+
+Alarmageddon kann dich bei einem Alarm anrufen lassen (VoIP/SIP). Den Anruf selbst macht eine Integration oder ein Add-on deiner Wahl; Alarmageddon startet ihn über ein Skript. Einen eigenen Schritt dafür gibt es nicht: Home Assistant kennt für Anrufe weder eine Entitätsart noch eine gemeinsame Aktion, jede Lösung funktioniert anders. Ein Skript geht mit allen.
+
+1. Lege in Home Assistant unter Einstellungen › Automationen & Szenen › Skripte ein Skript an, das den Anruf macht. Das Beispiel nutzt das Add-on [ha-sip](https://github.com/arnonym/ha-plugins); mit einer anderen Lösung setzt du dort die Aktion ein, die dich heute schon anruft:
+
+```yaml
+alias: Alarmanruf
+sequence:
+  - action: hassio.addon_stdin
+    data:
+      addon: c7744bff_ha-sip
+      input:
+        command: dial
+        number: "sip:+41000000000@fritz.box"
+```
+
+2. Wähle im Panel unter Konfiguration › Aktionen bei den Aktionen des Alarms "Schritt hinzufügen" › "Szene oder Skript", dann das Skript, und speichere.
+3. Probiere es mit dem Abspielknopf des Schritts aus: er ruft wirklich an.
+
+Gut zu wissen:
+
+- **Nur anrufen, wenn niemand reagiert:** setze einen Schritt "Warten" davor, zum Beispiel 30 Sekunden. Deaktivierst oder quittierst du in dieser Zeit, kommt der Anruf nicht.
+- **Auflegen:** Alarmageddon startet das Skript und macht sofort weiter. Deaktivieren beendet einen laufenden Anruf nicht. Kann deine Lösung auflegen (ha-sip: dieselbe Aktion mit `command: hangup` und derselben Nummer), kommt das in ein zweites Skript, das du unter "Alarm endet (quittiert)" hinzufügst.
+- **Nur als Zusatz:** ein Anruf braucht Internet, Router und Telefonanbieter. Alarmageddon sieht, ob das Skript gestartet ist, nicht, ob das Telefon geklingelt hat. Behalte die Push-Meldungen daneben.
 
 ## Hinzufügen, Optionen und Entfernen
 
