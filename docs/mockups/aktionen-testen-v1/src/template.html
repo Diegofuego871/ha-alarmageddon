@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup: Aktionen testen</title>
+<meta name="claude:search" content="Bewegliches Mockup des Fensters Aktionen testen von Alarmageddon: Phasen mit Häkchen, aufklappbare Schritte, Testlauf mit Fortschritt und Ergebnis, für Handy und Computer, mit erfundenen Daten.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#111);--card:light-dark(#fff,#1c1c1c);--soft:light-dark(#eef1f4,#262626);--ink:light-dark(#1b1f24,#ececec);--ink2:light-dark(#5b6470,#a5a5a5);--line:light-dark(#dde2e8,#363636);--pri:light-dark(#2f7d4c,#4a9262);--err:light-dark(#c62828,#ef5350);--ok:light-dark(#2e7d32,#66bb6a);--stage:light-dark(#dfe4ea,#050505)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+svg{fill:currentColor;display:block;flex:none}
+#bar{display:none;gap:12px;align-items:center;justify-content:center;padding:10px 16px;font-size:14px;color:var(--ink2)}
+@media(min-width:760px){#bar{display:flex}}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:3px}
+.seg button{padding:8px 14px;border-radius:10px;color:var(--ink2);flex:1;text-align:center;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0003}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#app{position:relative;width:100%;height:100%;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+#app.frame{width:390px;height:min(844px,calc(100% - 16px));border-radius:36px;border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+.btn.stop{background:var(--err);border-color:var(--err);color:#fff;font-weight:600}
+.round{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none;background:var(--card)}
+/* Seite dahinter */
+.page{flex:1;overflow:auto;padding:20px 16px}
+.page h1{font-size:20px;margin:0 0 4px;font-weight:600}.page p{margin:0 0 16px;color:var(--ink2)}
+.pcard{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;max-width:760px}
+.foot{flex:none;background:var(--card);border-top:1px solid var(--line);padding:12px 16px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.foot .st{color:var(--ok);font-size:13.5px}.grow{flex:1}
+.narrow .foot .two{flex:1 1 100%;display:flex;gap:8px}.narrow .foot .two .btn{flex:1}
+.two,.line{display:flex;gap:10px;align-items:center}.line{flex:1}.narrow .foot .line{flex:1 1 100%;gap:6px}.narrow .line .btn{padding:0 13px}
+.pulse{box-shadow:0 0 0 0 var(--pri);animation:p 1.8s infinite}@keyframes p{70%,100%{box-shadow:0 0 0 12px transparent}}
+/* Fenster: überall Vollbild */
+#dlg{position:absolute;inset:0;background:var(--card);display:none;flex-direction:column;z-index:2}
+#dlg.open{display:flex}
+.head{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.narrow .head{padding-top:14px}
+.head h2{margin:0;font-size:19px;font-weight:600;line-height:1.2}.head small{color:var(--ink2);font-size:13.5px}
+.ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+.body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 16px 24px}
+.wrap{max-width:1240px;margin:auto}
+.opt{display:grid;gap:8px;margin-bottom:14px}.opt p{margin:0;color:var(--ink2);font-size:14px}
+#app:not(.narrow) .opt{grid-template-columns:380px 1fr;align-items:center;gap:18px}
+.all{display:flex;align-items:center;gap:12px;padding:2px 13px;margin-bottom:8px;min-height:48px}
+.all button.t{flex:1;display:flex;align-items:center;gap:12px;min-height:48px;font-weight:600}
+.link{color:var(--pri);min-height:44px;padding:0 4px}
+.cols{display:grid;gap:10px}#app:not(.narrow) .cols{grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.col{display:grid;gap:10px}
+.ph{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.ph.now{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.phh{display:flex;align-items:stretch;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,transparent),transparent 60%)}
+.phh .ck{padding:12px 4px 12px 13px;display:grid;place-items:center}
+.phh .ex{flex:1;display:flex;align-items:center;gap:12px;padding:10px 13px 10px 8px;min-height:62px}
+.tx{flex:1}.tx b{font-weight:600;display:block}.tx small{display:block;color:var(--ink2);font-size:13.5px;overflow-wrap:anywhere}
+.chev{transition:transform .2s;color:var(--ink2)}.open>.phh .chev{transform:rotate(90deg)}
+.box{width:24px;height:24px;border-radius:7px;border:2px solid var(--ink2);display:grid;place-items:center;flex:none;color:#fff}
+.box.on,.box.mix{background:var(--pri);border-color:var(--pri)}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:9px 13px;min-height:56px;border-top:1px solid var(--line);background:var(--card)}
+.row.sub{padding-left:46px}
+.row .tx b{font-weight:500}
+.row.un .ico,.row.un .tx{opacity:.5}
+.row.dis{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--ink2) 5%,transparent) 8px 16px)}
+.row.dis .ico,.row.dis .tx,.row.dis .box{opacity:.45}
+.chip{font-size:12.5px;border-radius:99px;padding:3px 9px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.row.run{background:color-mix(in srgb,var(--pri) 14%,var(--card))}
+.s{width:24px;height:24px;display:grid;place-items:center;flex:none;color:var(--ink2)}
+.s.ok{color:var(--ok)}.s.bad{color:var(--err)}
+.spin{width:20px;height:20px;border-radius:50%;border:3px solid color-mix(in srgb,var(--pri) 30%,transparent);border-top-color:var(--pri);animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+.bad{color:var(--err)!important}
+.sum{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;margin-bottom:14px;background:color-mix(in srgb,var(--c) 13%,transparent)}
+.sum b{display:block;font-size:17px}.sum div span{color:var(--ink2);font-size:14px}
+.prog{height:6px;border-radius:9px;background:var(--soft);overflow:hidden;flex:1 1 100%}.prog i{display:block;height:100%;background:var(--pri);transition:width .3s}
+.dfoot{flex:none;border-top:1px solid var(--line);padding:12px 16px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dfoot .c{color:var(--ink2);font-size:14px;flex:1}
+.narrow .dfoot .c{flex:1 1 100%}.narrow .dfoot .btn{flex:1 1 0;padding:0 10px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="bar"><span>Mockup, erfundene Daten</span><div class="seg" style="width:220px"><button id="v-d" aria-pressed="true">Computer</button><button id="v-m" aria-pressed="false">Handy</button></div></div>
+<div id="stage"><div id="app"><div class="page" id="page"></div><div class="foot" id="foot"></div><div id="dlg" role="dialog" aria-label="Aktionen testen"></div></div></div>
+<script>{
+const I=/*ICONS*/;
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const G="#66a97c",R="#e5574d",O="#f0a030",B="#5b9bd5",P="#d6589a",N="#8d99a6";
+const msg=(t,s,x={})=>({ic:"bell",c:B,t,s,...x});
+const PH=[
+ {k:"arming",side:0,ic:"timer",c:"#ffb74d",n:"Scharfschalten beginnt",steps:[{ic:"music",c:O,t:"Ton",s:"Countdown · Lautsprecher Flur · 40 %"}]},
+ {k:"armed",side:0,ic:"shield",c:"#ff8a80",n:"Anlage scharf geschaltet",steps:[msg("Meldung: Scharf geschaltet","An alle Empfänger"),{ic:"power",c:G,t:"Gerät schalten",s:"Ausschalten · Licht Wohnzimmer, Licht Küche"},{ic:"door",c:N,t:"Gerät schalten",s:"Verriegeln · Haustür"}]},
+ {k:"report",side:0,ic:"bellOff",c:"#607d8b",n:"Stiller Alarm",steps:[msg("Meldung: Stiller Alarm","An alle Empfänger")]},
+ {k:"entry",side:0,ic:"timer",c:"#ef6c00",n:"Eingangsverzögerung läuft",steps:[msg("Meldung: Eingangsverzögerung","An alle Empfänger"),{ic:"music",c:O,t:"Ton",s:"Voralarm · Lautsprecher Flur · 50 %"}]},
+ {k:"alarm",side:1,ic:"alert",c:"#d32f2f",n:"Alarm",steps:[{ic:"bell",c:R,t:"Push-Meldung",s:"Kritische Meldung an die Alarm-Empfänger, mit Aktionen"},{ic:"heartPulse",c:P,t:"HealthCheck melden",s:"Alarm melden"},{ic:"repeat",c:G,t:'Gruppe "Sirene"',s:"Wiederholen bis deaktiviert",sub:[{ic:"power",c:G,t:"Gerät schalten",s:"Einschalten · Sirene Keller · Ausschalten nach 2 min"},{ic:"music",c:R,t:"Alarmton",s:"Jaulton · Lautsprecher Wohnzimmer, Büro · 80 % · 2 min"},{ic:"timer",c:N,t:"Warten",s:"30 s warten",wait:1}]},{ic:"flash",c:O,t:"Gerät schalten",s:"Blinken · Aussenlicht · Rot · alle 2 s",fail:"Aussenlicht ist nicht erreichbar"},{ic:"blinds",c:N,t:"Gerät schalten",s:"Öffnen · Rollladen Wohnzimmer",off:1}]},
+ {k:"end",side:1,ic:"check",c:"#81c784",n:"Alarm endet (quittiert)",steps:[msg("Meldung: Abschlussmeldung","An die Alarm-Empfänger"),{ic:"power",c:G,t:"Gerät schalten",s:"Einschalten · Licht Eingang"}]},
+ {k:"disarmed",side:1,ic:"shieldOff",c:"#2e9d4a",n:"Anlage deaktiviert",steps:[msg("Meldung: Deaktiviert","An alle Empfänger"),{ic:"power",c:G,t:"Gerät schalten",s:"Einschalten · Licht Wohnzimmer"}]},
+];
+let id=0;const byId={};
+const leaves=p=>p.steps.flatMap(s=>s.sub||[s]).filter(s=>!s.off);
+for(const p of PH)for(const s of p.steps){s.id="s"+id++;byId[s.id]=s;for(const x of s.sub||[]){x.id="s"+id++;byId[x.id]=x}}
+const ALL=PH.flatMap(leaves);
+const sel=new Set(ALL.map(s=>s.id)),open=new Set();
+let mode="step",state="pick",res={},cur=null,timer=null,auto=null,phone=false;
+const $=i=>document.getElementById(i),app=$("app"),dlg=$("dlg");
+const tri=a=>{const n=a.filter(s=>sel.has(s.id)).length;return n===0?"":n===a.length?"on":"mix"};
+const box=t=>`<span class="box ${t}">${t==="on"?ic("check",18):t==="mix"?ic("minus",18):""}</span>`;
+const aria=t=>t==="on"?"true":t==="mix"?"mixed":"false";
+const narrow=()=>app.classList.contains("narrow");
+const ran=()=>ALL.filter(s=>sel.has(s.id));
+
+function page(){
+ $("page").innerHTML=`<h1>Aktionen · Abwesend</h1><p>Die Seite dahinter ist nur angedeutet. Neu ist unten der Knopf mit Text.</p>`+PH.map(p=>`<div class="pcard"><span class="ico" style="--c:${p.c}">${ic(p.ic)}</span><div class="tx"><b>${p.n}</b><small>${p.steps.length} ${p.steps.length===1?"Schritt":"Schritte"}</small></div></div>`).join("");
+ const t=`<button class="btn pulse" data-a="open">${ic("play",18)}Aktionen testen</button>`;
+ $("foot").innerHTML=`<span class="line"><span class="st">Gespeichert</span><button class="round" disabled aria-label="Rückgängig">${ic("undo",18)}</button><button class="round" disabled aria-label="Wiederholen"><span style="transform:scaleX(-1)">${ic("undo",18)}</span></button><span class="grow"></span>${t}</span><span class="two"><button class="btn" disabled>${ic("close",18)}Abbrechen</button><button class="btn pri" disabled>Speichern</button></span>`;
+}
+function status(s){
+ const r=res[s.id];
+ if(r==="run")return`<span class="s"><i class="spin"></i></span>`;
+ if(r==="ok")return`<span class="s ok">${ic("check",22)}</span>`;
+ if(r==="bad")return`<span class="s bad">${ic("alert",22)}</span>`;
+ if(r==="skip")return`<span class="s">${ic("minus",20)}</span>`;
+ return`<span class="s"></span>`;
+}
+function row(s,sub){
+ const pick=state==="pick",on=sel.has(s.id);
+ if(s.off)return`<div class="row dis ${sub?"sub":""}">${pick?box(""):`<span class="s"></span>`}<span class="ico" style="--c:${s.c}">${ic(s.ic)}</span><span class="tx"><b>${s.t}</b><small>${s.s}</small></span><span class="chip">Deaktiviert</span></div>`;
+ const note=res[s.id]==="bad"?`<small class="bad">${s.fail}</small>`:res[s.id]==="skip"?`<small>${s.wait&&mode==="step"?"Wartezeit übersprungen":"Übersprungen"}</small>`:"";
+ const inner=`<span class="ico" style="--c:${s.c}">${ic(s.ic)}</span><span class="tx"><b>${s.t}</b><small>${s.s}</small>${note}</span>`;
+ if(pick)return`<button class="row ${sub?"sub":""} ${on?"":"un"}" role="checkbox" aria-checked="${on}" data-s="${s.id}">${box(on?"on":"")}${inner}</button>`;
+ return`<div class="row ${sub?"sub":""} ${on?"":"un"} ${res[s.id]==="run"?"run":""}" id="r-${s.id}">${on?status(s):`<span class="s"></span>`}${inner}${state==="done"&&on?`<button class="round" data-again="${s.id}" aria-label="Nochmal: ${s.t}" title="Nochmal">${ic("play",18)}</button>`:!on&&!narrow()?`<span class="chip">Nicht gewählt</span>`:""}</div>`;
+}
+function group(s){
+ if(!s.sub)return row(s);
+ const t=tri(s.sub),pick=state==="pick";
+ const inner=`<span class="ico" style="--c:${s.c}">${ic(s.ic)}</span><span class="tx"><b>${s.t}</b><small>${s.s}</small></span>`;
+ return(pick?`<button class="row ${t?"":"un"}" role="checkbox" aria-checked="${aria(t)}" data-g="${s.id}">${box(t)}${inner}</button>`:`<div class="row ${t?"":"un"}"><span class="s"></span>${inner}</div>`)+s.sub.map(x=>row(x,1)).join("");
+}
+function phase(p){
+ const l=leaves(p),t=tri(l),n=l.filter(s=>sel.has(s.id)).length,done=l.filter(s=>["ok","bad","skip"].includes(res[s.id])).length,bad=l.some(s=>res[s.id]==="bad"),run=l.some(s=>res[s.id]==="run");
+ const o=open.has(p.k);
+ const lead=state==="pick"?`<button class="ck" role="checkbox" aria-checked="${aria(t)}" aria-label="${p.n}" data-p="${p.k}">${box(t)}</button>`:`<span class="ck">${run?`<span class="s"><i class="spin"></i></span>`:n&&done===n?`<span class="s ${bad?"bad":"ok"}">${ic(bad?"alert":"check",22)}</span>`:`<span class="s"></span>`}</span>`;
+ const info=state==="pick"?(n===l.length?`${n} ${n===1?"Schritt":"Schritte"}`:`${n} von ${l.length} Schritten`):n?`${done} von ${n} erledigt${bad?" · 1 Fehler":""}`:"Nicht gewählt";
+ return`<section class="ph ${o?"open":""} ${run?"now":""}" style="--c:${p.c}" id="p-${p.k}"><div class="phh">${lead}<button class="ex" data-x="${p.k}" aria-expanded="${o}"><span class="ico" style="--c:${p.c}">${ic(p.ic)}</span><span class="tx"><b>${p.n}</b><small class="${bad?"bad":""}">${info}</small></span><span class="chev">${ic("chevRight",22)}</span></button></div>${o?p.steps.map(group).join(""):""}</section>`;
+}
+function draw(){
+ const list=ran(),n=list.length,done=list.filter(s=>["ok","bad","skip"].includes(res[s.id])).length,bad=list.filter(s=>res[s.id]==="bad").length,skipped=list.filter(s=>res[s.id]==="skip").length;
+ const old=dlg.querySelector(".body"),top=old?old.scrollTop:0,foc=document.activeElement?.dataset;const fk=foc&&Object.entries(foc)[0];
+ const t=tri(ALL),allOpen=open.size===PH.length;
+ const opt=state==="pick"?`<div class="opt"><div class="seg"><button data-m="step" aria-pressed="${mode==="step"}">Schritt für Schritt</button><button data-m="real" aria-pressed="${mode==="real"}">Wie im Alarm</button></div><p>${mode==="step"?"Die gewählten Schritte laufen wirklich auf deinen Geräten, einzeln und höchstens 10 s. Wartezeiten und Wiederholungen entfallen, so kommt jeder an die Reihe.":"Die gewählten Schritte laufen wirklich auf deinen Geräten, mit den echten Wartezeiten und Wiederholungen. Jede Phase läuft höchstens 60 s."}</p></div>`:
+  state==="done"?`<div class="sum" style="--c:${bad?R:G}"><span class="ico" style="--c:${bad?R:G}">${ic(bad?"alert":"check",22)}</span><div><b>${bad?`${bad} Schritt mit Fehler`:"Alles ohne Fehler ausgeführt"}</b><span>${n-bad-skipped} ausgeführt${skipped?`, ${skipped} übersprungen`:""}. Die Geräte stehen wieder wie vorher, Schlösser bleiben verriegelt.</span></div></div>`:"";
+ dlg.innerHTML=`<div class="head"><span class="ico" style="--c:${G}">${ic("play",22)}</span><div class="grow"><h2>${state==="run"?"Test läuft":state==="done"?"Ergebnis":"Aktionen testen"}</h2><small>Abwesend · ohne Alarm</small></div><button class="round" data-a="close" aria-label="Schliessen">${ic("close",22)}</button></div>
+ <div class="body"><div class="wrap">${opt}<div class="all">${state==="pick"?`<button class="t" role="checkbox" aria-checked="${aria(t)}" data-a="all">${box(t)}Alle Phasen</button>`:`<span class="grow"></span>`}<button class="link" data-a="expand">${allOpen?"Alle zuklappen":"Alle aufklappen"}</button></div>
+ <div class="cols">${[0,1].map(c=>`<div class="col">${PH.filter(p=>p.side===c).map(phase).join("")}</div>`).join("")}</div></div></div>
+ <div class="dfoot">${state==="pick"?`<span class="c">${n} von ${ALL.length} Schritten gewählt</span><button class="btn" data-a="close">Abbrechen</button><button class="btn pri" data-a="run" ${n?"":"disabled"}>${ic("play",18)}Test starten</button>`:
+  state==="run"?`<div class="prog"><i style="width:${n?done/n*100:0}%"></i></div><span class="c">Schritt ${Math.min(done+1,n)} von ${n}</span><button class="btn" data-a="skip">${mode==="step"?"Überspringen":"Nächste Phase"}</button><button class="btn stop" data-a="stop">${ic("stop",18)}Test beenden</button>`:
+  `<span class="c"></span><button class="btn" data-a="again">Neue Auswahl</button><button class="btn pri" data-a="close">Fertig</button>`}</div>`;
+ dlg.querySelector(".body").scrollTop=top;
+ if(fk)dlg.querySelector(`[data-${fk[0]}="${fk[1]}"]`)?.focus({preventScroll:true});
+}
+const phaseOf=s=>PH.find(p=>leaves(p).includes(s));
+function next(){
+ clearTimeout(timer);
+ const s=ran().find(x=>!res[x.id]);
+ if(!s){cur=null;state="done";open.clear();for(const p of PH)if(leaves(p).some(x=>res[x.id]==="bad"))open.add(p.k);draw();dlg.querySelector(".body").scrollTop=0;return}
+ cur=s;const p=phaseOf(s);
+ if(auto!==p.k){if(auto)open.delete(auto);open.add(p.k);auto=p.k}
+ if(s.wait&&mode==="step"){res[s.id]="skip";return next()}
+ res[s.id]="run";draw();show(s);
+ timer=setTimeout(()=>{res[s.id]=s.fail?"bad":"ok";next()},1300);
+}
+function show(s){const b=dlg.querySelector(".body"),r=$("r-"+s.id);if(!r)return;const a=r.getBoundingClientRect(),v=b.getBoundingClientRect();if(a.top<v.top+70||a.bottom>v.bottom-20)b.scrollTop+=a.top-v.top-v.height/3}
+function flip(list){const on=tri(list)==="on";for(const s of list)on?sel.delete(s.id):sel.add(s.id)}
+function shut(){clearTimeout(timer);dlg.classList.remove("open");state="pick";res={};auto=null;for(const s of ALL)sel.add(s.id);open.clear()}
+app.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.a==="open"){shut();if(!narrow())for(const p of PH)open.add(p.k);dlg.classList.add("open");return draw()}
+ if(d.a==="close")return shut();
+ if(d.a==="all")flip(ALL);
+ else if(d.a==="expand"){if(open.size===PH.length)open.clear();else for(const p of PH)open.add(p.k)}
+ else if(d.a==="run"){state="run";res={};auto=null;if(narrow())open.clear();return next()}
+ else if(d.a==="skip"){const p=phaseOf(cur);res[cur.id]="skip";if(mode==="real")for(const s of leaves(p))if(sel.has(s.id)&&!res[s.id])res[s.id]="skip";return next()}
+ else if(d.a==="stop"){clearTimeout(timer);for(const s of ran())if(!res[s.id]||res[s.id]==="run")res[s.id]="skip";return next()}
+ else if(d.a==="again"){state="pick";res={};auto=null}
+ else if(d.m)mode=d.m;
+ else if(d.s)sel.has(d.s)?sel.delete(d.s):sel.add(d.s);
+ else if(d.g)flip(byId[d.g].sub);
+ else if(d.p)flip(leaves(PH.find(p=>p.k===d.p)));
+ else if(d.x)open.has(d.x)?open.delete(d.x):open.add(d.x);
+ else if(d.again){const s=byId[d.again];res[s.id]="run";draw();timer=setTimeout(()=>{if(state!=="done")return;res[s.id]=s.fail?"bad":"ok";draw()},1300);return}
+ else return;
+ draw();
+});
+function size(){app.classList.toggle("frame",phone&&innerWidth>=760);app.classList.toggle("narrow",innerWidth<760||phone);$("v-d").setAttribute("aria-pressed",!phone);$("v-m").setAttribute("aria-pressed",phone);page();if(dlg.classList.contains("open"))draw()}
+$("v-d").onclick=()=>{phone=false;size()};$("v-m").onclick=()=>{phone=true;size()};
+addEventListener("resize",size);size();
+}</script></body></html>
