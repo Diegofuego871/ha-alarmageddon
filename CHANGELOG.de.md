@@ -20,8 +20,9 @@ Teste den ganzen Ablauf: jede Phase, jede Gruppe und jeden Schritt, mit einem Er
 
 ### Geändert
 
-- **Knopf "Aktionen testen":** er trägt jetzt auch auf dem Handy Symbol und Text und testet auch einen Ablauf, der nur Meldungen hat. Der Einrichtungsassistent nutzt dasselbe Fenster.
-- **Meldungen gehören zum Test:** die Meldungen der Phasen gehen an ihre echten Empfänger, HealthCheck-Berichte an ihren Dienst. Nach dem Test stehen die Geräte wieder wie vorher, ausser Schlösser, Szenen und Skripte. Scharfschalten, Deaktivieren, ein stiller Alarm oder ein Alarm beendet einen Test sofort.
+- **"Deaktiviert" in Rot:** die Pille an einem deaktivierten Schritt oder einer Gruppe ist jetzt rot gefüllt, damit du sie auf den ersten Blick siehst, in der Liste und im Fenster des Tests.
+- **Knopf "Aktionen testen":** er trägt jetzt auch auf dem Handy Symbol und Text und testet auch einen Ablauf, der nur Meldungen hat. Der Einrichtungsassistent nutzt dasselbe Fenster. Damit er Platz hat, zeigen "Rückgängig" und "Wiederholen" in der Leiste unten bei den Aktionen bis 1500 Pixel Fensterbreite nur ihr Symbol.
+- **Meldungen gehören zum Test:** die Meldungen der Phasen gehen an ihre echten Empfänger, HealthCheck-Berichte an ihren Dienst. Nach dem Test stehen die Geräte wieder wie vorher, ausser Schlösser, Ventile, Szenen und Skripte. Scharfschalten, Deaktivieren, ein stiller Alarm oder ein Alarm beendet einen Test sofort.
 
 ## [2.43.0] - 2026-12-29
 

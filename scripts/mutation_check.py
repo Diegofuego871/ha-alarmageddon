@@ -2494,7 +2494,7 @@ MUTATIONS = [
      "workflow.py", "        return _as_time(mine) == since\n", "        return True\n",
      "tests/test_review_1_142_s.py -k 'earlier_alarm or unreadable'"),
     ("Start der Aktionen 1.142.0 S (W5): ein Alarmlauf nennt seinen Alarm nicht", "workflow.py",
-     "        if not test:\n            self._mark_alarm(run)\n", "",
+     "        if not test:\n            self._mark_alarm(run)\n", "        if not test:\n            pass\n",
      "tests/test_review_1_142_s.py -k remembers_which_alarm"),
     ("Start der Aktionen 1.142.0 S (W5): ein Lauf, den der Wächter startet, nennt seinen Alarm nicht", "workflow.py",
      "            self._mark_alarm(run)\n            also = self._also(trigger)\n", "            also = self._also(trigger)\n",

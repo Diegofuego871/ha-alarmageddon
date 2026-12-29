@@ -53,7 +53,8 @@ export function installWindows(host, root) {
   let drag = null;
   const topDialog = () => {
     const open = [...root.querySelectorAll("dialog.ag-dlg[open]")];
-    return open[open.length - 1] || null;
+    const dlg = open[open.length - 1] || null;
+    return dlg?.classList.contains("ag-fulldlg") ? null : dlg; // Vollbild (2.44.0): weder verschieben noch in der Grösse ändern
   };
   const active = () => !host.hasAttribute("narrow");
   // Die Bildlaufleiste eines Rollbereichs liegt am rechten Rand: dort wird gescrollt, nicht die Grösse geändert
@@ -113,7 +114,7 @@ export function installWindows(host, root) {
     }
     if (ev.pointerType !== "mouse" || !active()) return;
     const dlg = topDialog();
-    if (!dlg || dlg.classList.contains("ag-fulldlg")) return;
+    if (!dlg) return;
     const edge = edgeAt(dlg.getBoundingClientRect(), ev.clientX, ev.clientY);
     const target = ev.composedPath().find((n) => n instanceof win.Element) || null;
     const cursor = edge && !onScrollbar(target, ev.clientX) ? CURSOR[edge] : (target?.closest?.(GRAB) && !target.closest(NOT_GRAB) && ev.composedPath().includes(dlg) ? "move" : "");

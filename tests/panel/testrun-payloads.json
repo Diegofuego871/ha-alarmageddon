@@ -1,0 +1,196 @@
+{
+ "step": {
+  "trigger": "away",
+  "mode": "step",
+  "phases": [
+   {
+    "phase": "armed",
+    "steps": [
+     {
+      "type": "action",
+      "action": "light.turn_on",
+      "target": [
+       "light.wohnzimmer"
+      ],
+      "data": {},
+      "wait": false
+     }
+    ],
+    "refs": [
+     "armed:1"
+    ]
+   },
+   {
+    "phase": "report",
+    "steps": [],
+    "refs": [],
+    "notice": "report:n"
+   },
+   {
+    "phase": "alarm",
+    "steps": [
+     {
+      "type": "notify"
+     },
+     {
+      "type": "wait",
+      "seconds": 30
+     },
+     {
+      "type": "group",
+      "name": "Sirene",
+      "mode": "until_disarmed",
+      "wait": false,
+      "steps": [
+       {
+        "type": "action",
+        "action": "light.turn_on",
+        "target": [
+         "light.flur"
+        ],
+        "data": {},
+        "wait": false
+       }
+      ]
+     }
+    ],
+    "refs": [
+     "alarm:0",
+     "alarm:1",
+     "alarm:2:1"
+    ]
+   },
+   {
+    "phase": "end",
+    "steps": [
+     {
+      "type": "action",
+      "action": "light.turn_on",
+      "target": [
+       "light.flur"
+      ],
+      "data": {},
+      "wait": false
+     }
+    ],
+    "refs": [
+     "end:0"
+    ],
+    "notice": "end:n"
+   }
+  ]
+ },
+ "again": {
+  "trigger": "away",
+  "mode": "step",
+  "phases": [
+   {
+    "phase": "alarm",
+    "steps": [
+     {
+      "type": "group",
+      "name": "Sirene",
+      "mode": "until_disarmed",
+      "wait": false,
+      "steps": [
+       {
+        "type": "action",
+        "action": "light.turn_on",
+        "target": [
+         "light.flur"
+        ],
+        "data": {},
+        "wait": false
+       }
+      ]
+     }
+    ],
+    "refs": [
+     "alarm:2:1"
+    ]
+   }
+  ],
+  "again": true
+ },
+ "real": {
+  "trigger": "away",
+  "mode": "real",
+  "phases": [
+   {
+    "phase": "armed",
+    "steps": [
+     {
+      "type": "action",
+      "action": "light.turn_on",
+      "target": [
+       "light.wohnzimmer"
+      ],
+      "data": {},
+      "wait": false
+     }
+    ],
+    "refs": [
+     "armed:1"
+    ]
+   },
+   {
+    "phase": "report",
+    "steps": [],
+    "refs": [],
+    "notice": "report:n"
+   },
+   {
+    "phase": "alarm",
+    "steps": [
+     {
+      "type": "notify"
+     },
+     {
+      "type": "wait",
+      "seconds": 30
+     },
+     {
+      "type": "group",
+      "name": "Sirene",
+      "mode": "until_disarmed",
+      "wait": false,
+      "steps": [
+       {
+        "type": "action",
+        "action": "light.turn_on",
+        "target": [
+         "light.flur"
+        ],
+        "data": {},
+        "wait": false
+       }
+      ]
+     }
+    ],
+    "refs": [
+     "alarm:0",
+     "alarm:1",
+     "alarm:2:1"
+    ]
+   },
+   {
+    "phase": "end",
+    "steps": [
+     {
+      "type": "action",
+      "action": "light.turn_on",
+      "target": [
+       "light.flur"
+      ],
+      "data": {},
+      "wait": false
+     }
+    ],
+    "refs": [
+     "end:0"
+    ],
+    "notice": "end:n"
+   }
+  ]
+ }
+}

@@ -278,8 +278,8 @@ export class TestRunUi {
     const text = row.notice ? row.sub : row.inner ? a.xfGroupSummary(row.step) : a.stepSummary(row.step);
     const res = row.inner ? null : s.res[row.ref];
     const cls = `ag-tr-row ${sub ? "sub" : ""} ${row.off ? "off" : state ? "" : "un"} ${!pick && res?.state === "run" ? "run" : ""}`;
-    const main = `<span class="ag-wf-icon k-${kind}">${ic(row.notice ? "bell" : a.xfIcon(row.step), 20)}</span><span class="ag-tr-tx"><b>${esc(name)}</b><small>${txt(text)}</small>${pick ? "" : this._reason(res)}</span>`;
-    if (row.off) return `<div class="${cls}">${pick ? this._boxHtml("") : this._statusHtml("")}${main}<span class="ag-tr-chip">${esc(this._t("stepOffPill"))}</span></div>`;
+    const main = `<span class="ag-wf-icon k-${kind}">${ic(row.notice ? "bell" : a.xfIcon(row.step), 20)}</span><span class="ag-tr-tx"><b>${esc(name)}</b><small>${txt(text)}</small>${row.off ? a._offPill() : ""}${pick ? "" : this._reason(res)}</span>`;
+    if (row.off) return `<div class="${cls}">${pick ? this._boxHtml("") : this._statusHtml("")}${main}</div>`;
     if (pick) return `<button type="button" class="${cls}" data-wf="tp-toggle" data-refs="${refs.join(" ")}" data-fk="r-${row.ref}" role="checkbox" aria-checked="${state === "mixed" ? "mixed" : state === "on"}">${this._boxHtml(state)}${main}</button>`;
     const again = s.view === "done" && !row.inner && state && s.state !== "aborted" && !["wait", "acknowledge"].includes(row.step?.type) ? `<button type="button" class="ag-iconbtn" data-wf="tp-again" data-ref="${row.ref}" data-fk="a-${row.ref}" aria-label="${esc(this._t("trAgain", { name }))}" title="${esc(this._t("trAgainShort"))}">${ic("play", 18)}</button>` : "";
     return `<div class="${cls}" data-ref="${row.ref}">${this._statusHtml(state ? res?.state : "")}${main}${state ? this._word(res?.state) : `<span class="ag-tr-chip">${esc(this._t("trNotPicked"))}</span>`}${again}</div>`;

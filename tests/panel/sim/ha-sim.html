@@ -1437,7 +1437,7 @@
       run.next = (skip = false) => {
         clearTimeout(run.timer);
         const now = queue.find(([ref]) => run.items[ref].state === "run");
-        if (now) skip ? set(now[0], "skip") : set(now[0], window.__trfail?.[now[0]] ? "bad" : "ok", window.__trfail?.[now[0]]);
+        if (now) skip && msg.mode === "step" ? set(now[0], "skip") : set(now[0], window.__trfail?.[now[0]] ? "bad" : "ok", window.__trfail?.[now[0]]);
         if (skip && msg.mode === "real") queue.filter((q) => q[1] === now?.[1] && run.items[q[0]].state === "wait").forEach((q) => set(q[0], "skip"));
         for (const [ref, , type] of queue) {
           if (run.items[ref].state !== "wait") continue;

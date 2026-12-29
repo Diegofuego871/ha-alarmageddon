@@ -1,6 +1,11 @@
 // 2.44.0 (Wunsch des Nutzers 2026-12-29): Fenster "Aktionen testen". Vollbild am Computer und am Handy, alle Phasen mit fester Meldung, Phase, Gruppe und Schritt einzeln
 // an- und abwählbar, Lauf mit Stand je Schritt, Ergebnis mit Ursache und "Nochmal". Geprüft wird auch, was gesendet wird, und dass nie etwas gespeichert ist.
+import { readFileSync, writeFileSync } from "node:fs";
 import { check, done, launch, open, outDir } from "../lib.mjs";
+
+// Was das Panel sendet, gibt tests/test_testrun.py genau so dem Server. Nachführen: TR_PAYLOADS=1 node run.mjs testrun-e2e.mjs
+const FILE = new URL("../testrun-payloads.json", import.meta.url);
+const PAYLOADS = process.env.TR_PAYLOADS ? {} : JSON.parse(readFileSync(FILE, "utf8"));
 
 const W = "#ag-testrun";
 const FITS = `const d=r.querySelector('${W}'); return [...d.querySelectorAll('button, b, small, span, .ag-tr-ph')].filter((e) => e.offsetParent && !e.matches('.ag-sr')).filter((e) => { const b=e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1 || (e.matches('.ag-btn, .ag-tr-chip, .ag-seg button') && e.scrollWidth > e.clientWidth + 1); }).map((e) => e.className + ' ' + e.textContent.slice(0, 30)).join(' | ')`;
@@ -65,7 +70,19 @@ for (const lang of langs) {
     await shot("auswahl");
     if (mobile) await s.tap(`${W} [data-wf="tp-expand"]`);
     check(`${tag}: nichts ragt hinaus (alles offen)`, (await s.ev(FITS)) === "", await s.ev(FITS));
-    check(`${tag}: ein deaktivierter Schritt lässt sich nicht wählen, auch nicht in der Gruppe`, await s.ev(`const o=[...r.querySelectorAll('${W} .ag-tr-row.off')]; return o.length === 2 && o.every((x) => x.tagName === 'DIV' && x.querySelector('.ag-tr-chip'))`));
+    check(`${tag}: ein deaktivierter Schritt lässt sich nicht wählen, auch nicht in der Gruppe`, await s.ev(`const o=[...r.querySelectorAll('${W} .ag-tr-row.off')]; return o.length === 2 && o.every((x) => x.tagName === 'DIV' && x.querySelector('.ag-offpill'))`));
+    // Am Computer bleibt es, wo es ist: weder am Titel verschieben noch am Rand kleiner ziehen
+    if (!mobile) {
+      const size = s.page.viewportSize();
+      for (const [name, x, y] of [["am Titel", 300, 30], ["am rechten Rand", size.width - 2, 400], ["am unteren Rand", 500, size.height - 2]]) {
+        await s.page.mouse.move(x, y);
+        await s.page.mouse.down();
+        await s.page.mouse.move(x - 120, y - 90, { steps: 6 });
+        await s.page.mouse.up();
+        const box = await s.ev(`const b=r.querySelector('${W}').getBoundingClientRect(); return [b.left, b.top, b.width - innerWidth, b.height - innerHeight].map(Math.round).join()`);
+        check(`${tag}: Ziehen ${name} bewegt das Vollbild nicht`, box === "0,0,0,0", box);
+      }
+    }
     const total = await s.ev("const t=r.host.actions.testrun; return t._all().length");
     // Gruppe als Ganzes und ihre Schritte einzeln (Wunsch des Nutzers)
     const group = row("alarm:2:0 alarm:2:1");
@@ -91,6 +108,12 @@ for (const lang of langs) {
     await view2("run");
     const sent = (await calls("test_run")).at(-1);
     check(`${tag}: gesendet werden genau die gewählten Phasen und Schritte`, sent.mode === "step" && !sent.again && !sent.phases.some((p) => p.phase === "disarmed") && JSON.stringify(sent.phases.find((p) => p.phase === "alarm").refs) === '["alarm:0","alarm:1","alarm:2:1"]' && sent.phases.find((p) => p.phase === "armed").refs.join() === "armed:1" && sent.phases.find((p) => p.phase === "report").notice === "report:n" && !("notice" in sent.phases.find((p) => p.phase === "armed")), JSON.stringify(sent));
+    const same = (name, call) => {
+      const { type, entry_id, id, ...body } = call;
+      if (process.env.TR_PAYLOADS) PAYLOADS[name] = body;
+      check(`${tag}: die Nachricht "${name}" ist die, mit der der Server geprüft wird`, JSON.stringify(PAYLOADS[name]) === JSON.stringify(body), JSON.stringify(body));
+    };
+    same("step", sent);
     const grp = sent.phases.find((p) => p.phase === "alarm").steps[2];
     check(`${tag}: die Gruppe kommt nur mit dem gewählten Schritt`, grp.type === "group" && grp.steps.length === 1 && grp.steps[0].target[0] === "light.flur");
     check(`${tag}: der laufende Schritt ist zu sehen, seine Phase offen`, await s.waitFor(`const x=r.querySelector('${W} .ag-tr-row.run'); if (!x) return false; const b=x.getBoundingClientRect(); return !!x.querySelector('.ag-tr-spin') && b.top > 0 && b.bottom < innerHeight && x.closest('.ag-tr-ph').classList.contains('now')`));
@@ -110,6 +133,7 @@ for (const lang of langs) {
     await tap(`${W} [data-wf="tp-again"][data-ref="alarm:2:1"]`);
     await s.waitFor("const t=r.host.actions.testrun.s; return t.view === 'done' && t.res['alarm:2:1'].state === 'ok'");
     const again = (await calls("test_run")).at(-1);
+    same("again", again);
     check(`${tag}: "Nochmal" sendet nur diesen Schritt, der Rest bleibt stehen`, again.again === true && again.phases.length === 1 && again.phases[0].refs.join() === "alarm:2:1" && await s.ev("return r.host.actions.testrun.s.res['alarm:0'].state === 'ok'"));
     check(`${tag}: nach einem Überspringen nie "alles ausgeführt"`, await s.ev(`return r.querySelector('${W} .ag-tr-sum b').textContent === r.host._t('trNoErr')`), await s.ev(`return r.querySelector('${W} .ag-tr-sum b').textContent`));
 
@@ -121,6 +145,7 @@ for (const lang of langs) {
     await s.sim("window.__trms = 4000; return 1");
     await s.tap(`${W} [data-wf="tp-go"]`);
     await view2("run");
+    same("real", (await calls("test_run")).at(-1));
     check(`${tag}: wie im Alarm, mit "Nächste Phase"`, (await calls("test_run")).at(-1).mode === "real" && await s.ev(`return r.querySelector('${W} [data-wf="tp-skip"]').textContent.trim() === r.host._t('trNextPhase')`));
     await s.tap(`${W} [data-wf="tp-stop"]`);
     await view2("done");
@@ -151,9 +176,22 @@ for (const lang of langs) {
     await openIt();
     await s.sim("const x=window.__systems.find((v) => v.entry_id === 'e_haus'); x.workflow_running = 'away'; x.workflow_test = false; return 1");
     await s.tap(`${W} [data-wf="tp-go"]`);
-    check(`${tag}: laufen echte Aktionen, startet nichts`, await s.waitFor("return !!r.querySelector('.ag-toast')") && await s.ev("return r.host.actions.testrun.s.view === 'pick'"));
+    check(`${tag}: laufen echte Aktionen, startet nichts`, await s.waitFor("const t=r.querySelector('.ag-toast'); if (!t) return false; const b=t.getBoundingClientRect(); return !!r.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('.ag-toast')") && await s.ev("return r.host.actions.testrun.s.view === 'pick'"));
     check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
     await s.ctx.close();
+
+    // ----- Eigenes Panel am Handy mit Statusleiste (47 px) und Home-Balken (34 px): nichts liegt darunter, unten kein doppelter Abstand -----
+    if (mobile) {
+      const o = await open(browser, { mobile, lang, tab: "config", query: "&own=1&inset=47,34" });
+      await o.ev("r.querySelector('[data-sub=\"actions\"]').click(); return 1");
+      await o.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test\"]:not([disabled])')");
+      await o.ev("r.querySelector('.ag-foot [data-wf=\"test\"]').click(); return 1");
+      await o.waitFor("return r.getElementById('ag-testrun').open");
+      const g = await o.ev(`const d=r.querySelector('${W}'); const b=(q) => d.querySelector(q).getBoundingClientRect(); return { st: getComputedStyle(r.host).getPropertyValue('--ag-st').trim(), top: d.getBoundingClientRect().top, head: b('.ag-tr-head').top, icon: b('.ag-ttl-av').top, x: b('.ag-dlg-x').top, bottom: innerHeight - b('[data-wf="tp-go"]').bottom }`);
+      check(`${tag}: Statusleiste und Home-Balken frei, ohne doppelten Abstand`, g.top === 0 && Math.round(g.head) === 47 && g.icon >= 47 && g.x >= 47 && g.bottom >= 34 && g.bottom <= 34 + 24, JSON.stringify(g));
+      await o.page.screenshot({ path: `${outDir}testrun-rand-${lang}.png` });
+      await o.ctx.close();
+    }
 
     // ----- Einrichtungsassistent, Schritt "Fertig": dasselbe Fenster -----
     const w = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=notify" });
@@ -172,5 +210,6 @@ for (const lang of langs) {
     await w.ctx.close();
   }
 }
+if (process.env.TR_PAYLOADS) writeFileSync(FILE, `${JSON.stringify(PAYLOADS, null, 1)}\n`);
 await browser.close();
 done();

@@ -97,6 +97,11 @@ for (const lang of ["de", "en"]) {
     await shot("deaktiviert");
     await click('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open");
+    await s.waitFor(`for (let e=r.querySelector(${JSON.stringify(`${card(1)} .ag-offpill`)}); e; e=e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true`); // die Liste blendet nach dem Übernehmen ein
+    const pill = await s.ev(`const p=r.querySelector(arg + ' .ag-offpill'); const c=getComputedStyle(p); let o=1; for (let e=p; e; e=e.parentElement) o*=Number(getComputedStyle(e).opacity);
+      const x=Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); x.fillStyle=c.backgroundColor; x.fillRect(0, 0, 1, 1); const [R, G, B, A]=x.getImageData(0, 0, 1, 1).data;
+      const l=[R, G, B].map((v) => v / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return { R, G, B, A, o, text: c.color, contrast: 1.05 / (.2126 * l[0] + .7152 * l[1] + .0722 * l[2] + .05) }`, card(1));
+    check(`${tag}: Pille "Deaktiviert" ist gefülltes Rot, nicht blass, Schrift gut lesbar`, pill.R > 150 && pill.G < 90 && pill.B < 90 && pill.A === 255 && pill.o === 1 && pill.text === "rgb(255, 255, 255)" && pill.contrast >= 4.5, JSON.stringify(pill));
     check(`${tag}: Karte ausgegraut mit Pille, Knöpfe bleiben bedienbar`, await s.ev("const c=r.querySelector(arg); return c.classList.contains('ag-stepoff') && Number(getComputedStyle(c.querySelector('.ag-wf-icon')).opacity) < 0.6 && /Deaktiviert|Deactivated/.test(c.querySelector('.ag-offpill').textContent) && [...c.querySelectorAll('.ag-wf-btns button')].every((b) => !b.disabled && getComputedStyle(b).opacity === '1')", card(1)));
     msg = await saved();
     check(`${tag}: nur dieser Schritt trägt "off"`, msg.workflows.away.map((x) => x.off === true).join() === "false,true,false,false,false,false", JSON.stringify(msg.workflows.away.map((x) => x.off)));

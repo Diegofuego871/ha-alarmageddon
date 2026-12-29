@@ -887,7 +887,8 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-wf-step.ag-stepoff > .ag-wf-icon { filter: grayscale(1); opacity: .45; }
 .ag-wf-step.ag-stepoff > .ag-wf-text > :not(.ag-offpill), .ag-wf-step.ag-stepoff > .ag-wf-ghead > .ag-wf-gtitle > :not(.ag-offpill), .ag-wf-step.ag-stepoff > .ag-wf-glist { opacity: .5; }
 .ag-wf-step.ag-stepoff > .ag-wf-ghead .ag-wf-gpill { background: var(--ag-text2); }
-.ag-waitpill.ag-offpill { background: color-mix(in srgb, var(--ag-text2) 16%, transparent); color: var(--ag-text); margin-right: 6px; }
+/* Gefülltes Rot mit weisser Schrift (2.44.0, Wunsch des Nutzers): auf den ersten Blick; das zarte Rot trägt schon die Pille "Alarm", Orange die Verzögerungen */
+.ag-waitpill.ag-offpill { background: color-mix(in srgb, var(--ag-error) 82%, #000); color: #fff; font-weight: 600; margin-right: 6px; }
 .ag-offnote { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--ag-error-soft); color: var(--ag-error); font-size: 13.5px; font-weight: 500; line-height: 1.4; }
 .ag-offnote svg { flex: none; }
 .ag-step-foot .ag-offbtn { margin-right: auto; }
@@ -933,7 +934,8 @@ button.ag-tr-row { cursor: pointer; }
 .ag-tr-row.sub { padding-left: 48px; }
 .ag-tr-row .ag-wf-icon { flex: none; width: 36px; height: 36px; order: 0; margin: 0; }
 .ag-tr-row.un > .ag-wf-icon, .ag-tr-row.un > .ag-tr-tx { opacity: .5; }
-.ag-tr-row.off > .ag-wf-icon, .ag-tr-row.off > .ag-tr-tx, .ag-tr-row.off > .ag-box { opacity: .4; }
+.ag-tr-row.off > .ag-wf-icon, .ag-tr-row.off > .ag-tr-tx > :not(.ag-offpill), .ag-tr-row.off > .ag-box { opacity: .4; }
+.ag-tr-row .ag-offpill { align-self: flex-start; }
 .ag-tr-row.run { background: color-mix(in srgb, var(--ag-primary) 13%, var(--ag-card)); }
 .ag-tr-chip { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--ag-subtle); color: var(--ag-text2); font-size: 12.5px; white-space: nowrap; }
 .ag-tr-st { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--ag-text2); }
@@ -950,7 +952,7 @@ button.ag-tr-row { cursor: pointer; }
 .ag-tr-sum div > span { color: var(--ag-text2); font-size: 13.5px; line-height: 1.4; }
 .ag-tr-sum div > span:nth-child(2) { color: var(--ag-text); margin-bottom: 4px; }
 .ag-tr .ag-tr-foot, .ag-fulldlg > .ag-tr-foot { flex-wrap: wrap; align-items: center; }
-.ag-tr > .ag-tr-foot { position: sticky; bottom: 0; margin: auto calc(-1 * var(--ag-trx)) 0; padding: 14px var(--ag-trx) calc(14px + var(--ag-sb)); }
+.ag-tr > .ag-tr-foot { position: sticky; bottom: 0; margin: auto calc(-1 * var(--ag-trx)) 0; padding: 14px var(--ag-trx) calc(14px + var(--ag-sbf)); }
 .ag-tr-count { margin-right: auto; font-size: 14px; }
 .ag-tr-prog { flex: 1 1 100%; height: 6px; border-radius: 9px; background: var(--ag-subtle); overflow: hidden; }
 .ag-tr-prog > i { display: block; height: 100%; background: var(--ag-primary); transition: width .3s; }

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,7 +19,7 @@ import voluptuous as vol
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant
 
-from custom_components.alarmageddon.const import DATA_HEALTHCHECK, DATA_SETTINGS, DOMAIN
+from custom_components.alarmageddon.const import DATA_HEALTHCHECK, DATA_SETTINGS, DOMAIN, RESTORABLE_DOMAINS
 from custom_components.alarmageddon.testrun import PHASES, TEST_HOLD, TEST_STEP_MAX, valid_phases
 
 from .conftest import FRONT_DOOR, WINDOW, setup_alarm
@@ -517,3 +519,66 @@ async def test_the_commands(hass: HomeAssistant, house: House, freezer, hass_ws_
 
 def test_the_phases_follow_a_real_alarm() -> None:
     assert list(PHASES) == ["arming", "armed", "report", "entry", "alarm", "end", "disarmed"]
+
+
+async def test_the_messages_of_the_panel(hass: HomeAssistant, house: House, freezer, hass_ws_client) -> None:
+    """Genau die Nachrichten, die das Panel sendet (die Suite testrun-e2e vergleicht sie mit derselben Datei): erst Schritt für Schritt, dann "Nochmal", dann wie im Alarm."""
+    payloads = json.loads((Path(__file__).parent / "panel" / "testrun-payloads.json").read_text(encoding="utf-8"))
+    for name in ("flur", "wohnzimmer"):
+        hass.states.async_set(f"light.{name}", "off")
+
+    async def light(c) -> None:
+        ids = c.data["entity_id"]
+        for entity in [ids] if isinstance(ids, str) else ids:
+            hass.states.async_set(entity, "on" if c.service == "turn_on" else "off")
+
+    for service in ("turn_on", "turn_off"):
+        hass.services.async_register("light", service, light)
+    entry, runner = await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    async def ask(command: str, **data: Any) -> Any:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data})
+        answer = await client.receive_json()
+        assert answer["success"], answer
+        return answer["result"]
+
+    refs = {ref for phase in payloads["step"]["phases"] for ref in [*phase["refs"], *([phase["notice"]] if "notice" in phase else [])]}
+    first = await ask("test_run", **payloads["step"])
+    assert set(first["items"]) == refs and first["state"] == "run"
+    await _finish(hass, freezer, runner.testrun)
+    done = await ask("test_run_status")
+    assert done["id"] == first["id"] and done["state"] == "done", done  # der Stand bleibt nach dem Ende abrufbar
+    assert {ref: item["state"] for ref, item in done["items"].items()} == {**dict.fromkeys(refs, "ok"), "alarm:1": "skip"}, done
+    # "Nochmal": die übrigen Ergebnisse bleiben
+    again = await ask("test_run", **payloads["again"])
+    assert again["id"] != first["id"] and set(again["items"]) == refs and again["items"]["alarm:0"]["state"] == "ok"
+    assert again["items"]["alarm:2:1"]["state"] in ("wait", "run")
+    await ask("stop_workflow")
+    stopped = await ask("test_run_status")
+    assert stopped["id"] == again["id"] and stopped["state"] == "stopped" and stopped["items"]["alarm:2:1"]["state"] == "skip", stopped
+    # Wie im Alarm; "Nächste Phase" beendet die laufende
+    assert (await ask("test_run", **payloads["real"]))["mode"] == "real"
+    for _ in range(40):
+        if runner.testrun.as_dict()["items"]["alarm:1"]["state"] == "run":
+            break
+        await _tick(hass, freezer, 1)
+    await ask("test_run_skip")
+    await _finish(hass, freezer, runner.testrun)
+    real = await ask("test_run_status")
+    assert real["state"] == "done" and real["items"]["alarm:2:1"] == {"state": "skip", "reason": None, "entity": None}, real
+    assert real["items"]["end:0"]["state"] == "ok" and hass.states.get("light.flur").state == "off"
+
+
+async def test_a_missing_recipient_is_named_like_its_action(hass: HomeAssistant, house: House, freezer) -> None:
+    """Das Panel zeigt den Namen ohne "notify.": die Angabe trägt immer die ganze Aktion."""
+    _entry, runner = await _setup(hass)
+    hass.services.async_remove("notify", "handy")
+    run = await _start(hass, runner, "step", _phase("alarm", {"type": "notify"}))
+    await _finish(hass, freezer, run)
+    assert run.as_dict()["items"]["alarm:0"] == {"state": "bad", "reason": "recipient", "entity": "notify.handy"}
+
+
+def test_the_window_names_what_is_not_put_back() -> None:
+    """Der Text "ausser Schlösser, Ventile, …" im Fenster hängt an dieser Liste: ändert sie sich, gehören `trHintAll` und `trBack` in allen Sprachen angepasst."""
+    assert set(RESTORABLE_DOMAINS) == {"switch", "light", "input_boolean", "fan", "siren", "cover", "media_player"}
