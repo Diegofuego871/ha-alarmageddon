@@ -84,6 +84,8 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Stopp am Schritt beendet den Test, alles wieder bedienbar`, await s.waitFor("return !r.querySelector('[data-wf=\"test-step-stop\"]') && !r.querySelector('.ag-wf-step [data-wf=\"test-step\"]').disabled") && await s.sim("return window.__calls.some((x) => x.type === 'alarmageddon/stop_workflow')"));
     // Ganzer Ablauf: der Knopf unten wird zum Stopp
     await s.tap('.ag-foot [data-wf="test"]');
+    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')"); // Auswahl vor dem Test (2.43.0)
+    await s.tap('#ag-step [data-wf="tp-go"]');
     check(`${tag}: Test des ganzen Ablaufs: unten Stopp, an den Schritten kein Stopp`, await s.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test-stop\"]') && !r.querySelector('[data-wf=\"test-step-stop\"]') && [...r.querySelectorAll('.ag-wf-main [data-wf=\"test-step\"]')].every((b) => !b.disabled)"));
     check(`${tag}: der Stopp-Knopf unten ist rot und pulsiert, wie der am Schritt (1.40.0); nach dem Stopp ist "Testen" wieder normal`, await s.ev("const b=r.querySelector('.ag-foot [data-wf=\"test-stop\"]'); const c=getComputedStyle(b); const v=c.backgroundColor.match(/[\\d.]+/g).map(Number); const k=c.backgroundColor.startsWith('color(') ? 255 : 1; return v[0]*k > 150 && v[0]*k > 2*v[1]*k && c.color === 'rgb(255, 255, 255)' && c.animationName !== 'none'"));
     await s.tap('.ag-foot [data-wf="test-stop"]');
@@ -108,7 +110,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Suche filtert`, await s.waitFor("const rows=r.querySelectorAll('#ag-step [data-wf=\"pick\"]'); return rows.length === 1 && rows[0].dataset.ent === 'switch.steckdose_flur'"));
     check(`${tag}: Fokus im Suchfeld`, await s.ev("return r.activeElement === r.querySelector('#ag-step [data-wf=\"eq\"]')"));
     await s.tap('#ag-step [data-wf="pick"][data-ent="switch.steckdose_flur"]');
-    check(`${tag}: Gerät als Pille, Aktionen sichtbar`, await s.waitFor("return r.querySelectorAll('#ag-step .ag-rpill').length === 1 && r.querySelectorAll('#ag-step [data-wf=\"action\"]').length === 3"));
+    check(`${tag}: Gerät als Pille, Aktionen sichtbar`, await s.waitFor("return r.querySelectorAll('#ag-step .ag-rpill').length === 1 && r.querySelectorAll('#ag-step [data-wf=\"action\"]').length === 4"));
     await s.tap('#ag-step [data-wf="apply"]');
     check(`${tag}: Schritt angehängt`, await s.waitFor("return r.querySelectorAll('.ag-wf-step').length === 6 && r.querySelectorAll('.ag-wf-step')[5].innerText.includes('Steckdose Flur')"));
 
@@ -318,6 +320,8 @@ for (const lang of ["de", "en"]) {
     // Test starten und stoppen
     check(`${tag}: Test frei nach Speichern`, await s.waitFor("return !r.querySelector('[data-wf=\"test\"]').disabled"));
     await s.tap('[data-wf="test"]');
+    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')"); // Auswahl vor dem Test (2.43.0)
+    await s.tap('#ag-step [data-wf="tp-go"]');
     check(`${tag}: Test läuft`, await s.waitFor("return !!r.querySelector('[data-wf=\"test-stop\"]') && !!r.querySelector('.ag-wf-head .ag-tag.warn')"));
     const test = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1)");
     check(`${tag}: Test für "Abwesend"`, test?.trigger === "away" && test?.entry_id === "e_haus" && !test?.step, JSON.stringify(test));

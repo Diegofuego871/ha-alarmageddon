@@ -273,13 +273,13 @@ def _workflow_steps(options: Any, active: set[str]) -> Iterator[tuple[dict[str, 
             if trigger not in active or not isinstance(steps, list):
                 continue
             for index, step in enumerate(steps, 1):
-                if not isinstance(step, dict):
-                    continue
+                if not isinstance(step, dict) or step.get("off"):
+                    continue  # deaktiviert (2.43.0): läuft nie, es fehlt also nichts
                 if step.get("type") != "group":
                     yield step, {"area": "workflow", "list": name, "trigger": trigger, "step": index}
                     continue
                 for sub, inner in enumerate(step.get("steps") or [], 1):
-                    if isinstance(inner, dict) and inner.get("type") not in GROUP_EXCLUDED:
+                    if isinstance(inner, dict) and inner.get("type") not in GROUP_EXCLUDED and not inner.get("off"):
                         yield inner, {"area": "workflow", "list": name, "trigger": trigger, "step": index, "sub": sub}
 
 

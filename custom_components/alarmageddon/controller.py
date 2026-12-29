@@ -94,6 +94,7 @@ from .const import (
     MODE_NIGHT,
     MODES,
 )
+from .schemas import active_steps
 
 _LOGGER = logging.getLogger(__name__)
 _LOCK = re.compile(LOCK_RE)
@@ -487,7 +488,7 @@ class AlarmController:
         die gewünschten aus alarm_flows, ohne leere und ohne doppelte (ohne "Einstellungen pro Modus" ist es derselbe Ablauf).
         Hat "Immer aktiv" keinen eigenen Ablauf, läuft bei scharfer Anlage der Ablauf des Modus (im Zweifel alarmieren).
         """
-        flows = self.options.get(CONF_WORKFLOWS) or {}
+        flows = {trigger: active_steps(steps) for trigger, steps in (self.options.get(CONF_WORKFLOWS) or {}).items()}  # deaktivierte Schritte zählen nicht
         wanted = [f for f in self.alarm_flows if isinstance(f, str)] or [self.mode or WORKFLOW_ALWAYS]
         plan: list[str] = []
         for flow in wanted:

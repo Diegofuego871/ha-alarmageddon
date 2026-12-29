@@ -161,7 +161,7 @@ from .devices import battery_of, device_field, device_sensors, display_name, fre
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
-from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
+from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
@@ -1626,7 +1626,10 @@ async def ws_save_workflows(hass: HomeAssistant, connection, msg: dict[str, Any]
         vol.Required("entry_id"): str,
         vol.Required("trigger"): vol.In(WORKFLOW_TRIGGERS),
         # Nur diesen einen Schritt testen (auch ungespeichert); ohne: den gespeicherten Ablauf
-        vol.Optional("step"): vol.All(dict, valid_step),
+        vol.Exclusive("step", "what"): vol.All(dict, valid_step),
+        # Die Schritte, die im Fenster vor dem Test angewählt sind (2.43.0, Wunsch des Nutzers 2026-12-29): genau diese laufen. Die Liste kommt ganz mit,
+        # nicht als Stellen im gespeicherten Ablauf (den kann inzwischen jemand geändert haben); gespeichert wird davon nie etwas
+        vol.Exclusive("steps", "what"): vol.All(step_list(valid_step), vol.Length(min=1)),
     }
 )
 @websocket_api.require_admin
@@ -1643,7 +1646,9 @@ async def ws_test_workflow(hass: HomeAssistant, connection, msg: dict[str, Any])
     if runner.running:
         connection.send_error(msg["id"], "busy", "Alarm actions are already running")
         return
-    if not await runner.async_run(msg["trigger"], test=True, steps=[msg["step"]] if "step" in msg else None):
+    # Einen deaktivierten Schritt einzeln zu testen ist erlaubt (er wird ja gerade vorbereitet); in einer Liste läuft er wie im Alarm nicht mit
+    steps = [{k: v for k, v in msg["step"].items() if k != "off"}] if "step" in msg else active_steps(msg["steps"]) if "steps" in msg else None
+    if steps == [] or not await runner.async_run(msg["trigger"], test=True, steps=steps):
         connection.send_error(msg["id"], "empty", "No steps for this alarm")
         return
     connection.send_result(msg["id"], {"ok": True})

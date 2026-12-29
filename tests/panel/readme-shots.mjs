@@ -157,6 +157,30 @@ for (const lang of ["en", "de"]) {
     await page.waitForTimeout(400);
     await toElement(frame, ".ag-wf-line.ag-wf-main");
   } });
+  // Blinken mit Farbe und die Auswahl vor dem Test (2.43.0, Handbuch)
+  await shot(lang, "blink", { tab: "config", height: 1080, query: "&rgb=1", prepare: async ({ page, frame }) => {
+    await click('[data-sub="actions"]')({ frame });
+    await page.waitForTimeout(800);
+    await frame.evaluate(() => {
+      const a = document.querySelector("alarmageddon-panel").actions;
+      a.ensureDraft();
+      a._setSteps([{ type: "action", action: "light.turn_on", target: ["light.flur"], data: { rgb_color: [255, 0, 0] }, restore: true, wait: false, blink: { every: 2, seconds: 0 } }], "main");
+      a.render();
+    });
+    await click('.ag-wf-main > .ag-wf-step [data-wf="edit"]')({ frame });
+    await page.waitForTimeout(500);
+    await frame.evaluate(() => { const r = document.querySelector("alarmageddon-panel").shadowRoot; r.querySelector('#ag-step [data-value="blink"]').scrollIntoView({ block: "start" }); r.activeElement?.blur(); });
+    await page.waitForTimeout(400);
+  } });
+  await shot(lang, "test-pick", { tab: "config", height: 860, prepare: async ({ page, frame }) => {
+    await click('[data-sub="actions"]')({ frame });
+    await page.waitForTimeout(800);
+    await click('.ag-foot [data-wf="test"]')({ frame });
+    await page.waitForTimeout(400);
+    await click('#ag-step [data-keys="3"]')({ frame });
+    await frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.activeElement?.blur());
+    await page.waitForTimeout(400);
+  } });
   // Kapitel "Bei einem stillen Alarm" (1.62.0) mit der festen Meldung und einer Aktion, darüber die feste Meldung "Scharf geschaltet" (Handbuch)
   await shot(lang, "silent", { tab: "config", height: 1240, prepare: async ({ page, frame }) => {
     await click('[data-sub="actions"]')({ frame });

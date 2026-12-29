@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.43.0] - 2026-12-29
+
+Licht in Farbe, Blinken in einem Schritt und ein Test, der nur ausführt, was du anwählst.
+
+### Hinzugefügt
+
+- **Farbe:** "Gerät schalten" setzt beim Einschalten die Farbe einer Lampe, mit sechs fertigen Farben oder einer eigenen. Sichtbar bei Lampen, die Farben können.
+- **Blinken:** Lampen, Steckdosen und Schalter blinken in einem Schritt, im Takt von 1 bis 60 Sekunden, für eine feste Dauer oder bis die Alarmanlage deaktiviert wird. Danach ist das Gerät wieder wie vorher. Eine Gruppe aus Ein, Warten und Aus braucht es dafür nicht mehr.
+- **Auswählen, was getestet wird:** "Testen" öffnet jetzt zuerst ein Fenster, in dem alle Schritte angewählt sind. Wähle einzelne ab, zum Beispiel die Sirene, und führe den Rest aus. Die Auswahl wird nie gespeichert: ein echter Alarm führt immer alle aktiven Schritte aus.
+- **Schritt deaktivieren:** jeder Schritt und jede Gruppe hat unten im Fenster den Knopf "Deaktivieren", zum Beispiel um etwas vorzubereiten. Er steht ausgegraut in der Liste und läuft nicht, auch nicht bei einem echten Alarm, bis du "Aktivieren" drückst. Eine Warnung sagt das vorher.
+
 ## [2.42.0] - 2026-12-24
 
 Wähle die Sprache von Alarmageddon selbst.
@@ -4780,6 +4791,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0
 [2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0

@@ -32,6 +32,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ALL_SOUNDS,
+    BLINK_MAX_EVERY,
     CUSTOM_SOUND_ID_RE,
     DATA_CUSTOM_SOUNDS,
     DATA_HEALTHCHECK,
@@ -55,7 +56,7 @@ from .const import (
     WORKFLOW_STORE_KEY,
 )
 from .controller import ARMED_STATE, AlarmController, _as_time
-from .schemas import split_mixed
+from .schemas import active_steps, split_mixed
 from . import selftest
 from .sound_loop import LOOP_MAX_SECONDS, loop_url
 from .startup import STARTUP_POLL, async_get_startup, is_there
@@ -134,11 +135,41 @@ def step_budget(step: dict[str, Any]) -> float:
         # Lautstärke, letzter Start und Stopp je höchstens SERVICE_TIMEOUT, dazu ein angefangener Ton. Dazu das Merken des Zustands
         # vorher (SNAPSHOT_TIMEOUT) und das Zurückstellen danach (Stopp, Wiedergabe oder Lautstärke, Stummschaltung, Ausschalten)
         return int(duration or 0) + length + 3 * SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + extra + HANDOVER_TIMEOUT + WATCHDOG_GRACE
+    if (rhythm := blink_group(step)) is not None:
+        # Der Takt, danach stellt das Ende Gerät für Gerät zurück (_restore)
+        return step_budget(rhythm) + max(1, len(rhythm["steps"][0]["target"])) * SERVICE_TIMEOUT
     if waits_for_undo(step):
         # "Warten, bis zurückgeschaltet" (1.141.1): der Aufruf, die eingestellte Zeit und der Gegendienst (je höchstens SERVICE_TIMEOUT); die Grenze
         # liegt immer über der Zeit, die der Nutzer eingestellt hat
         return int(step["undo_after"]) + 2 * SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE
     return SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE  # Aktion (und jeder künftige Typ, bis er eine eigene Grenze bekommt)
+
+
+def blink_group(step: dict[str, Any]) -> dict[str, Any] | None:
+    """
+    Der Takt eines Schritts "Gerät schalten" mit Blinken (2.43.0) als Aktions-Gruppe: einschalten, warten, ausschalten, warten. So gilt für das Blinken
+    alles, was für eine Gruppe gilt: Aufsicht je Aufruf, Ende mit dem Lauf, Rest nach Neuladen und Neustart, nie länger als eingestellt. Ein- und
+    Ausschalten warten auf ihren Aufruf: der nächste Befehl überholt nie den vorigen, ein träges Gerät verlangsamt nur den Takt. `restore`: ein Gerät, das
+    beim Start von Home Assistant noch fehlt, bekommt seinen Stand von vorher nachträglich (_late_snapshot). None: kein Blinken.
+    """
+    blink = step.get("blink")
+    if step.get("type") != "action" or not isinstance(blink, dict):
+        return None
+    try:
+        every = min(BLINK_MAX_EVERY, max(1, int(blink.get("every") or 1)))
+        seconds = max(0, int(blink.get("seconds") or 0))
+    except (TypeError, ValueError):
+        every, seconds = 1, 1  # beschädigter Stand: kurz statt ohne Ende
+    base = {"type": "action", "target": list(step.get("target") or []), "restore": True, "wait": True}
+    domain = str(step.get("action", "")).partition(".")[0]
+    pause = {"type": "wait", "seconds": every}
+    return {"type": "group", "mode": "duration" if seconds else "until_disarmed", "seconds": seconds, "wait": step.get("wait") is True, "blink": True,
+            "steps": [{**base, "action": f"{domain}.turn_on", "data": dict(step.get("data") or {})}, pause, {**base, "action": f"{domain}.turn_off", "data": {}}, pause]}
+
+
+def as_group(step: dict[str, Any]) -> dict[str, Any] | None:
+    """Die Gruppe hinter einem Schritt: er selbst, oder der Takt eines Blinkens; sonst None."""
+    return step if step.get("type") == "group" else blink_group(step)
 
 
 def waits_for_undo(step: dict[str, Any]) -> bool:
@@ -157,7 +188,9 @@ def waits_for_undo(step: dict[str, Any]) -> bool:
 
 
 def never_ends(step: dict[str, Any]) -> bool:
-    """Endet dieser Schritt nie von selbst? Ein Ton "bis zum Deaktivieren" (Dauer 0): auf ihn lässt sich nicht warten."""
+    """Endet dieser Schritt nie von selbst? Ein Ton oder Blinken "bis zum Deaktivieren" (Dauer 0): auf ihn lässt sich nicht warten."""
+    if (rhythm := blink_group(step)) is not None:
+        return rhythm["mode"] == "until_disarmed"
     return step.get("type") == "sound" and step.get("duration") == 0
 
 
@@ -182,7 +215,7 @@ def step_waits(step: dict[str, Any]) -> bool:
         return bool(step.get("wait")) and step.get("mode") != "until_disarmed"
     if kind not in ("action", "sound", "chime", "dechime", "prealarm"):
         return True
-    if kind == "sound" and step.get("duration") == 0:
+    if never_ends(step):
         return False
     if step.get("delay") and kind in ("chime", "prealarm"):
         # Ein Ton, der der Verzögerung folgt (1.18.0), endet erst mit ihr: wartete der Ablauf, käme kein Schritt danach je zum Zug
@@ -197,8 +230,8 @@ def step_waits(step: dict[str, Any]) -> bool:
 
 
 def group_steps(step: dict[str, Any]) -> list[dict[str, Any]]:
-    """Die Schritte einer Gruppe, die laufen dürfen (nie eine Gruppe in der Gruppe, nie "Quittieren": auch wenn die Ablage so etwas enthielte)."""
-    return [item for item in step.get("steps") or [] if isinstance(item, dict) and item.get("type") not in GROUP_EXCLUDED]
+    """Die Schritte einer Gruppe, die laufen dürfen (nie ein deaktivierter, nie eine Gruppe in der Gruppe, nie "Quittieren": auch wenn die Ablage so etwas enthielte)."""
+    return [item for item in step.get("steps") or [] if isinstance(item, dict) and item.get("type") not in GROUP_EXCLUDED and not item.get("off")]
 
 
 def group_rounds(step: dict[str, Any]) -> int:
@@ -250,7 +283,8 @@ def step_entities(step: dict[str, Any]) -> list[str]:
         return sorted({entity for item in group_steps(step) for entity in step_entities(item)})
     if step.get("type") in ("sound", "prealarm") and step.get("restore", True):
         return list(step.get("players", []))
-    if step.get("type") == "action" and step.get("restore", False):
+    # Blinken stellt immer zurück, auch ohne "Rückgängig": beendet das Deaktivieren es mitten im Takt, bliebe das Gerät sonst zufällig an oder aus
+    if step.get("type") == "action" and (step.get("restore", False) or "blink" in step):
         return [e for e in step.get("target", []) if e.split(".")[0] in RESTORABLE_DOMAINS]
     return []
 
@@ -307,7 +341,7 @@ class WorkflowRunner:
     # ----- Konfiguration -----
 
     def steps(self, trigger: str) -> list[dict[str, Any]]:
-        return list((self.entry.options.get(CONF_WORKFLOWS) or {}).get(trigger, []))
+        return active_steps((self.entry.options.get(CONF_WORKFLOWS) or {}).get(trigger))
 
     def has_notify(self, trigger: str) -> bool:
         return any(s.get("type") == "notify" for s in flat_steps(self.steps(trigger)))
@@ -474,6 +508,8 @@ class WorkflowRunner:
         sie zurückzustellen (K1, _owned_by_alarm), und der Alarm wartet kurz auf ein Gerät, das gerade zurückgestellt wird (_await_free). Bis 1.141.x
         schaltete das Zurückstellen eines gespeicherten Tests die Sirene eines Alarms wieder aus, der währenddessen begann (W4).
         """
+        if blinks := self._blinks(old):
+            old["snapshot"] = {**blinks, **(old.get("snapshot") or {})}  # Home Assistant fiel mitten im Blinken aus: das Gerät bliebe zufällig an oder aus
         old["yield"] = True
         self._stopping.append(old)
         try:
@@ -678,7 +714,7 @@ class WorkflowRunner:
             self.hass.async_create_task(self._store.async_remove())
 
     def steps_armed(self, mode: str | None) -> list[dict[str, Any]]:
-        return list((self.entry.options.get(CONF_WORKFLOWS_ARMED) or {}).get(mode or "") or [])
+        return active_steps((self.entry.options.get(CONF_WORKFLOWS_ARMED) or {}).get(mode or ""))
 
     async def async_run_armed(self, mode: str | None) -> bool:
         """
@@ -708,7 +744,7 @@ class WorkflowRunner:
     def steps_delay(self, state: str, mode: str | None) -> list[dict[str, Any]]:
         """Schritte, die während der Verzögerung dieses Zustands laufen (Ausgang: arming, Eingang: pending), für den Modus."""
         conf = DELAY_PHASES[state][1]
-        return list((self.entry.options.get(conf) or {}).get(mode or "") or [])
+        return active_steps((self.entry.options.get(conf) or {}).get(mode or ""))
 
     async def async_run_delay(self, mode: str | None, resumed: bool = False) -> bool:
         """
@@ -717,8 +753,8 @@ class WorkflowRunner:
         Aufsicht, stellt nichts zurück, Deaktivieren beendet ihn sofort. Er endet mit der Verzögerung: scharf geschaltet
         (async_run_armed) oder Alarm (async_run, unter Aufsicht: der Alarm wartet nie auf ihn).
 
-        `resumed`: nach einem Neuladen oder Neustart mitten in der Verzögerung laufen nur die Töne weiter, die der Verzögerung
-        folgen ("delay"), für die Restzeit; ein Gerät wird nicht ein zweites Mal geschaltet.
+        `resumed`: nach einem Neuladen oder Neustart mitten in der Verzögerung läuft nur weiter, was der Verzögerung folgt (Töne mit
+        "delay", Blinken ohne eigene Dauer), für die Restzeit; ein anderes Gerät wird nicht ein zweites Mal geschaltet.
         """
         state = str(self._ctl.state)
         if state not in DELAY_PHASES:
@@ -728,7 +764,7 @@ class WorkflowRunner:
             await self._stop_side_run()  # die Aktionen beim Deaktivieren enden, sobald wieder scharf geschaltet wird (oder ein Sensor auslöst)
         steps = self.steps_delay(state, mode)
         if resumed:
-            steps = [step for step in steps if step.get("delay")]
+            steps = [step for step in steps if step.get("delay") or (step.get("type") == "action" and never_ends(step))]
         if not steps:
             return False
         held: list[dict[str, Any]] = []
@@ -782,6 +818,10 @@ class WorkflowRunner:
         keine Verzögerung: dann gilt die eingestellte Zeit des Modus (Ausgangs- bzw. Eingangsverzögerung), höchstens so lange wie ein Test
         dauert (TEST_SECONDS); ist keine eingestellt, die Dauer des Schritts. None: nichts mehr zu spielen (die Verzögerung ist um).
         """
+        if step.get("type") == "action" and never_ends(step) and (self._run or {}).get("phase") in ("arming", "pending"):
+            # Blinken "solange die Verzögerung läuft" (2.43.0): endet genau mit ihr, auch wenn danach nichts folgt, das den Lauf beendet
+            rest = self._ctl.delay_left()
+            return {**step, "wait": False, "blink": {**step["blink"], "seconds": math.ceil(rest)}} if rest is not None and rest >= 1 else None
         if not step.get("delay") or step.get("type") not in ("chime", "prealarm"):
             return step
         run = self._run or {}
@@ -804,7 +844,7 @@ class WorkflowRunner:
         return self._ctl.longest_entry_delay(mode) or self._ctl.entry_delay_for(mode)
 
     def steps_after(self, trigger: str) -> list[dict[str, Any]]:
-        return list((self.entry.options.get(CONF_WORKFLOWS_AFTER) or {}).get(trigger) or [])
+        return active_steps((self.entry.options.get(CONF_WORKFLOWS_AFTER) or {}).get(trigger))
 
     async def async_run_after(self, plan: list[str], disarmed_mode: str | None = None) -> bool:
         """
@@ -883,7 +923,7 @@ class WorkflowRunner:
 
     def steps_report(self, scope: str | None) -> list[dict[str, Any]]:
         """Schritte "Stiller Alarm" für den Auslöser: den Modus, in dem die Anlage scharf ist, oder "always" (immer aktiver Sensor)."""
-        return list((self.entry.options.get(CONF_WORKFLOWS_REPORT) or {}).get(scope or "") or [])
+        return active_steps((self.entry.options.get(CONF_WORKFLOWS_REPORT) or {}).get(scope or ""))
 
     async def _start_report(self, scope: str | None) -> None:
         """Aktionen eines stillen Alarms starten. Sie sind Zusatz: scheitert ihr Start, steht es im Log, Automat und Alarm laufen weiter."""
@@ -930,7 +970,7 @@ class WorkflowRunner:
 
     def steps_disarmed(self, mode: str | None) -> list[dict[str, Any]]:
         """Schritte "Beim Deaktivieren" für den Modus, der scharf war (nicht für "Immer aktiv": dort wird nie scharf geschaltet)."""
-        return list((self.entry.options.get(CONF_WORKFLOWS_DISARMED) or {}).get(mode or "") or [])
+        return active_steps((self.entry.options.get(CONF_WORKFLOWS_DISARMED) or {}).get(mode or ""))
 
     async def _on_disarmed(self, mode: str | None) -> None:
         """
@@ -1410,6 +1450,8 @@ class WorkflowRunner:
                 return
             self._positions[trigger] = index  # zuerst und ohne Fehlerquelle: hier macht der Wächter nach einem Abbruch weiter
             step = steps[index]
+            if step.get("type") == "off":
+                continue  # deaktiviert (active_steps): hält nur seine Stelle frei
             try:
                 # Ein Ton, der der Verzögerung folgt, bekommt hier seine Dauer (die Restzeit); ist sie um, entfällt der Schritt
                 timed = self._timed(step)
@@ -1429,10 +1471,11 @@ class WorkflowRunner:
             try:
                 if self._runs_alongside(step):
                     # Nicht abwarten: läuft nebenher, der nächste Schritt startet sofort (langer Alarmton, träges Gerät)
-                    if step.get("type") == "group" and step.get("mode") == "until_disarmed":
+                    group = as_group(step)
+                    if group is not None and group.get("mode") == "until_disarmed":
                         self._note_endless(trigger, index, test)
-                    elif step.get("type") == "group":
-                        self._note_group(trigger, index, step, test)
+                    elif group is not None:
+                        self._note_group(trigger, index, group, test)
                     elif step.get("type") in TONE_RESUME_TYPES:
                         rest = self._note_tone(trigger, index, step, test)
                         if rest is None:
@@ -1514,6 +1557,8 @@ class WorkflowRunner:
         if step.get("type") == "action":
             entry["action"] = step.get("action")
             entry["targets"] = list(step.get("target") or [])
+            if "blink" in step:
+                entry["blink"] = True
         elif step.get("type") in ("sound", "chime", "dechime", "prealarm"):
             entry["targets"] = list(step.get("players") or [])
             entry["sound"] = step.get("sound")
@@ -1571,6 +1616,8 @@ class WorkflowRunner:
             self._notifier.send_alarm(test=test, step=step)
         elif kind == "healthcheck":
             self._healthcheck(step, test)
+        elif kind == "action" and "blink" in step:
+            await self._blink(step, test, resumable, place)
         elif kind == "action":
             parts = split_mixed(step)
             if parts == [step]:
@@ -1759,7 +1806,7 @@ class WorkflowRunner:
                 if self._run is not run:
                     return
                 try:
-                    if first:
+                    if first and not step.get("blink"):  # Blinken steht als ein Schritt auf der Zeitachse, nicht als vier
                         self._record(item, test)
                 except Exception:  # noqa: BLE001 - Mitschreiben hält keinen Schritt auf
                     _LOGGER.exception("%s: bookkeeping for a step of a group failed", self.entry.title)
@@ -1799,6 +1846,71 @@ class WorkflowRunner:
             last = max(elapsed, float(GROUP_MIN_ROUND))
             if elapsed < GROUP_MIN_ROUND:
                 await self._sleep(GROUP_MIN_ROUND - elapsed)
+
+    # ----- Blinken (2.43.0) -----
+    #
+    # "Gerät schalten" mit Blinken läuft als Gruppe (blink_group). Neu ist nur, was danach kommt: das Gerät steht wieder wie vor dem Blinken, nie
+    # zufällig an oder aus.
+    # - Zeit um: zurück auf den Stand, als das Blinken begann (ein Licht, das ein früherer Schritt eingeschaltet hat, bleibt also an).
+    # - Der Alarm endet mitten im Blinken: der Lauf stellt alles auf den Stand vor dem Alarm (step_entities), das Blinken selbst nichts mehr.
+    # - Ein Lauf neben dem Alarm endet mitten im Blinken: er stellt sonst nichts zurück, also tut es das Blinken, als eigene Aufgabe wie das Ende eines
+    #   Tons (_put_down_task). Beginnt ein Alarm, übernimmt er das Gerät samt diesem Stand (_tone_state, _owned_by_alarm) und wartet nicht darauf.
+    # - Neustart: der Stand steht im Lauf (run["blinks"]). Im Alarm blinkt der Rest, danach zurück; ein Lauf neben dem Alarm stellt nur zurück (_retire).
+
+    async def _blink(self, step: dict[str, Any], test: bool, resumable: bool, place: int | None) -> None:
+        rhythm = blink_group(step)
+        owner = self._run
+        if rhythm is None or owner is None:
+            return
+        lane = _LANE.get() or owner.get("trigger")
+        index = self._positions.get(lane, 0) if resumable else place
+        note = self._blink_note(owner, index, lane) if index is not None else None
+        if note is None and rhythm["seconds"] and index is not None:
+            left = (self._remaining(rhythm["seconds"]) if self._begun_before() else 1) if resumable else self._noted_left(self._group_note(owner, index), rhythm["seconds"])
+            if left <= 0:
+                return  # vor einem Neuladen oder Neustart schon zu Ende geblinkt und zurückgestellt
+        targets = list(rhythm["steps"][0]["target"])
+        if note is None:
+            if not test:
+                await self._await_free(targets)
+            note = {"index": index, "before": self._snapshot(targets)}
+            if not test:
+                self._state(owner, lane).setdefault("blinks", []).append(note)
+                self._store.async_delay_save(lambda: self._run or {}, 0)
+        remembered = {"snapshot": dict(note.get("before") or {}), "sonos": []}
+        self._tones.append((owner, remembered))
+        try:
+            await self._group(rhythm, test, resumable, place)
+        except asyncio.CancelledError:
+            if owner.get("after"):
+                self._drop_blink(owner, lane, note)
+                self._put_down_task([], remembered, owner)  # nicht abwarten: ein Alarm, der diesen Lauf ablöst, beginnt sofort
+            else:
+                self._tones = [item for item in self._tones if item[1] is not remembered]
+            raise
+        self._drop_blink(owner, lane, note)
+        await self._end_tone([], remembered, owner)
+
+    def _blink_note(self, run: dict[str, Any], index: int, lane: str | None) -> dict[str, Any] | None:
+        """Der gemerkte Stand vor dem Blinken an dieser Stelle des Ablaufs, solange es läuft oder unterbrochen wurde."""
+        return next((n for n in self._state(run, lane).get("blinks") or [] if isinstance(n, dict) and n.get("index") == index), None)
+
+    def _drop_blink(self, run: dict[str, Any], lane: str | None, note: dict[str, Any]) -> None:
+        state = self._state(run, lane)
+        if state.get("blinks"):
+            state["blinks"] = [n for n in state["blinks"] if n is not note]
+            if self._run is run:
+                self._store.async_delay_save(lambda: self._run or {}, 0)
+
+    @staticmethod
+    def _blinks(run: dict[str, Any]) -> dict[str, Any]:
+        """Stand vor allen Blinken, die in einem gespeicherten Lauf unterbrochen wurden (der früheste gewinnt)."""
+        out: dict[str, Any] = {}
+        for state in (run, run.get("also")):
+            for note in (state.get("blinks") or [] if isinstance(state, dict) else []):
+                if isinstance(note, dict) and isinstance(note.get("before"), dict):
+                    out = {**note["before"], **out}
+        return out
 
     async def _repeat(self, item: dict[str, Any], test: bool, position: int, again: set[int], alive: Any) -> None:
         """
@@ -1890,16 +2002,18 @@ class WorkflowRunner:
             if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < min(start, len(steps)) or (trigger, index) in self._endless:
                 continue
             step = steps[index]
-            if step.get("type") != "group" or not self._runs_alongside(step):
+            group = as_group(step)
+            if group is None or not self._runs_alongside(step):
                 continue
-            mode = step.get("mode")
+            mode = group.get("mode")
             if mode == "count" and "round" in item and "until" not in item:
-                if self._noted_round(item) >= group_rounds(step):
+                if self._noted_round(item) >= group_rounds(group):
                     continue  # alle Runden waren schon gelaufen
             elif mode == "duration" and "until" in item:
                 end = dt_util.parse_datetime(str(item.get("until") or ""))
-                if end is None or (end - now).total_seconds() < 1:
-                    continue  # die Zeit war beim Wiederanlauf schon um
+                over = end is None or (end - now).total_seconds() < 1
+                if over and (group is step or self._blink_note(run, index, trigger) is None):
+                    continue  # die Zeit war beim Wiederanlauf schon um (ein Blinken, das dabei stehen blieb, stellt noch zurück)
             else:
                 continue  # der Schritt wurde inzwischen geändert: nicht raten
             self._endless.add((trigger, index))
@@ -2018,7 +2132,8 @@ class WorkflowRunner:
             if not isinstance(index, int) or not 0 <= index < min(start, len(steps)) or (trigger, index) in self._endless:
                 continue
             step = steps[index]
-            if step.get("type") != "group" or step.get("mode") != "until_disarmed":
+            group = as_group(step)
+            if group is None or group.get("mode") != "until_disarmed":
                 continue
             self._endless.add((trigger, index))
             task = self._background(self._side(step, test, index))
@@ -2485,11 +2600,14 @@ class WorkflowRunner:
         an. Bricht das Warten hier ab, läuft sie weiter: wer den Lauf beendet, wartet auf sie mit seiner Grenze (_await_ends), ein Alarm nur mit dem Schritt,
         der denselben Lautsprecher braucht (_await_free).
         """
+        await asyncio.shield(self._put_down_task(players, remembered, owner))
+
+    def _put_down_task(self, players: list[str], remembered: dict[str, Any] | None, owner: dict[str, Any] | None) -> asyncio.Task:
         flight = self._background(self._put_down(players, remembered, owner))
         self._tone_ends[flight] = owner
         flight.add_done_callback(lambda task: self._tone_ends.pop(task, None))
         flight.add_done_callback(_retrieve)
-        await asyncio.shield(flight)
+        return flight
 
     async def _put_down(self, players: list[str], remembered: dict[str, Any] | None, owner: dict[str, Any] | None) -> None:
         """Das Ende eines Tons. Bis es fertig ist, gilt der Stand vor dem Ton als Stand von vorher (_tone_state)."""

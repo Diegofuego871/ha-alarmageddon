@@ -64,6 +64,8 @@ from .const import (
     ALL_SOUNDS,
     CUSTOM_SOUND_ID_RE,
     ARMED_STEP_TYPES,
+    BLINK_DOMAINS,
+    BLINK_MAX_EVERY,
     DISARMED_STEP_TYPES,
     ARMING_STEP_TYPES,
     CHIME_MAX_SECONDS,
@@ -163,6 +165,12 @@ STEP_SCHEMAS = {
         # Warten, bis zurückgeschaltet (1.141.1, Wunsch des Nutzers 2026-12-04): mit "wait" und "undo_after" wartet der Ablauf, bis der Gegendienst
         # ausgeführt ist (workflow.waits_for_undo). Ohne beides bedeutet die Angabe nichts und entfällt (valid_step)
         vol.Optional("wait_undo"): bool,
+        # Blinken (2.43.0): so viele Sekunden an und ebenso viele aus, "seconds" lang; 0 = bis zum Deaktivieren, in den Listen der Verzögerungen bis zu
+        # deren Ende (wie die Dauer 0 eines Alarmtons). Danach steht das Gerät wie vor dem Blinken (workflow._blink); die Regeln dazu: _valid_blink
+        vol.Optional("blink"): vol.Schema({
+            vol.Required("every"): vol.All(vol.Coerce(int), vol.Range(min=1, max=BLINK_MAX_EVERY)),
+            vol.Required("seconds"): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DELAY)),
+        }),
     }),
     "sound": vol.Schema({
         vol.Required("type"): "sound",
@@ -231,6 +239,29 @@ STEP_SCHEMAS = {
         vol.Optional("wait"): bool,
     }),
 }
+# Jeder Schritt lässt sich deaktivieren (2.43.0, Wunsch des Nutzers 2026-12-29: etwas vorbereiten, ohne es scharf zu stellen). Er bleibt gespeichert, läuft
+# aber nie, bis er wieder aktiviert ist (active_steps); gespeichert wird nur "off": true
+STEP_SCHEMAS = {kind: schema.extend({vol.Optional("off"): bool}) for kind, schema in STEP_SCHEMAS.items()}
+OFF_STEP = {"type": "off"}
+
+
+def active_steps(steps: Any) -> list[dict[str, Any]]:
+    """
+    Eine Liste von Schritten, wie sie wirklich läuft: an der Stelle eines deaktivierten Schritts steht OFF_STEP. Die Stellen bleiben, denn ein laufender Alarm
+    merkt sich seinen Schritt nach der Stelle: Deaktivieren mitten im Alarm verschiebt nichts. In Gruppen fallen sie weg. Ist nichts aktiv, ist die Liste
+    leer, als gäbe es sie nicht (dann gilt zum Beispiel der Ablauf des Modus, controller.alarm_plan). Alles, was Schritte ausführt oder fragt, was ein Alarm
+    tut, liest sie hierüber.
+    """
+    out: list[dict[str, Any]] = []
+    for step in steps if isinstance(steps, list) else []:
+        if not isinstance(step, dict) or step.get("off"):
+            out.append(OFF_STEP)
+        elif step.get("type") == "group":
+            inner = [item for item in step.get("steps") or [] if isinstance(item, dict) and not item.get("off")]
+            out.append({**step, "steps": inner} if inner or not step.get("steps") else OFF_STEP)
+        else:
+            out.append(step)
+    return out if any(step is not OFF_STEP for step in out) else []
 
 
 def _valid_group(value: Any, inner: Any, until: bool) -> dict[str, Any]:
@@ -251,6 +282,8 @@ def _valid_group(value: Any, inner: Any, until: bool) -> dict[str, Any]:
         step.pop("delay", None)  # "so lange wie die Verzögerung" gilt nur für einen Schritt der Liste selbst
         steps.append(step)
     group["steps"] = steps
+    if not group.get("off"):
+        group.pop("off", None)
     return group
 
 
@@ -359,6 +392,27 @@ def split_mixed(step: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _valid_blink(step: dict[str, Any]) -> None:
+    """
+    "Gerät schalten" mit Blinken: nur Einschalten, nur Lampen, Steckdosen und Schalter (BLINK_DOMAINS). "Nach einer Zeit rückgängig machen" gibt es dazu
+    nicht: das Gerät kehrt nach dem Blinken von selbst zurück; die Angabe entfällt, statt das Speichern abzulehnen (wie "wait_undo").
+    """
+    domain, _, service = str(step.get("action", "")).partition(".")
+    targets = step.get("target") or []
+    if service != "turn_on" or domain not in (*BLINK_DOMAINS, "homeassistant") or not targets or any(t.partition(".")[0] not in BLINK_DOMAINS for t in targets):
+        raise vol.Invalid("only lights, plugs and switches can blink")
+    step.pop("undo_after", None)
+    step.pop("wait_undo", None)
+    if step["blink"]["seconds"] == 0:
+        step["wait"] = False  # endet nie von selbst: darauf lässt sich nicht warten
+
+
+def _blink_ends(step: dict[str, Any]) -> None:
+    """In dieser Liste deaktiviert danach niemand: Blinken braucht eine Dauer (wie ein Ton nach dem Alarm)."""
+    if step.get("type") == "action" and "blink" in step and step["blink"]["seconds"] == 0:
+        raise vol.Invalid("blinking outside the alarm actions needs a duration")
+
+
 def valid_step(value: Any, delay: bool = False) -> dict[str, Any]:
     """Ein Schritt. `delay`: Liste einer Verzögerung; nur dort bleibt die Angabe "so lange wie die Verzögerung" erhalten."""
     # Erst die Art als Text: eine Liste als Art warf beim Nachschlagen einen Serverfehler statt der Ablehnung (Review 2026-12-14, FILES-5)
@@ -367,6 +421,10 @@ def valid_step(value: Any, delay: bool = False) -> dict[str, Any]:
     if value["type"] == "group":
         return _valid_group(value, valid_step, until=True)
     step = STEP_SCHEMAS[value["type"]](value)
+    if not step.get("off"):
+        step.pop("off", None)
+    if "blink" in step:
+        _valid_blink(step)
     if step.get("undo_after") is not None:
         # Nur wo es einen Gegendienst gibt: ein Dienst ohne ihn (Szene, eigener Dienst) bliebe ohne Wirkung, ohne dass es jemand merkt
         _domain, _, service = str(step.get("action", "")).partition(".")
@@ -399,6 +457,7 @@ def valid_after_step(value: Any) -> dict[str, Any]:
         raise vol.Invalid("this step is not possible after the alarm")
     if step["type"] == "sound" and step.get("duration") in (0, None):
         raise vol.Invalid("a sound after the alarm needs a duration")
+    _blink_ends(step)
     if step["type"] == "action":
         step["restore"] = False
     return step
@@ -411,6 +470,7 @@ def valid_armed_step(value: Any) -> dict[str, Any]:
     step = valid_step(value)
     if step["type"] not in ARMED_STEP_TYPES:
         raise vol.Invalid("this step is not possible when arming")
+    _blink_ends(step)
     if step["type"] == "action":
         step["restore"] = False
     return step
@@ -421,10 +481,13 @@ def valid_report_step(value: Any) -> dict[str, Any]:
     return valid_armed_step(value)
 
 
-def _valid_delay_step(value: Any, types: tuple[str, ...]) -> dict[str, Any]:
+def _valid_delay_step(value: Any, types: tuple[str, ...], grouped: bool = False) -> dict[str, Any]:
     if _is_group(value):
-        return _valid_group(value, lambda inner: _valid_delay_step(inner, types), until=False)
+        # Blinken "solange die Verzögerung läuft" gibt es nur für einen Schritt der Liste selbst, wie "delay" bei den Tönen (_valid_group)
+        return _valid_group(value, lambda inner: _valid_delay_step(inner, types, grouped=True), until=False)
     step = valid_step(value, delay=True)
+    if grouped:
+        _blink_ends(step)
     if step["type"] not in types:
         raise vol.Invalid("this step is not possible during a delay")
     if step["type"] == "action":
@@ -439,6 +502,7 @@ def valid_disarmed_step(value: Any) -> dict[str, Any]:
     step = valid_step(value)
     if step["type"] not in DISARMED_STEP_TYPES:
         raise vol.Invalid("this step is not possible when disarming")
+    _blink_ends(step)
     if step["type"] == "action":
         step["restore"] = False
     return step

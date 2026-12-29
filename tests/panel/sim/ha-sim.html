@@ -200,7 +200,7 @@
   // Geräte für die Aktionen (erfundene Namen)
   set("siren.flur", "off", { friendly_name: "Sirene Flur" });
   set("switch.steckdose_flur", "off", { friendly_name: "Steckdose Flur" });
-  set("light.flur", "off", { friendly_name: "Licht Flur", supported_color_modes: ["color_temp"], min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 });
+  set("light.flur", "off", { friendly_name: "Licht Flur", supported_color_modes: params.get("rgb") ? ["color_temp", "hs"] : ["color_temp"], min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500 });
   set("cover.rollladen_wohnzimmer", "closed", { friendly_name: "Rollladen Wohnzimmer", current_position: 0 });
   set("cover.rollladen_kueche", "closed", { friendly_name: "Rollladen Küche", current_position: 0 });
   set("media_player.sonos_wohnzimmer", "playing", { friendly_name: "Sonos Wohnzimmer", volume_level: 0.2 });
@@ -1410,6 +1410,8 @@
     }
     if (msg.type === "alarmageddon/test_workflow") {
       if (msg.step && badWaitUndo(msg.step)) throw err("invalid_format", "wait_undo only on an action, true or false");
+      // Auswahl vor dem Test (2.43.0): wie der Server nur "step" oder "steps", nie leer
+      if ("steps" in msg && (msg.step || !msg.steps.length)) throw err("invalid_format", "step or steps, at least one");
       if (!msg.step && !(sys.workflows[msg.trigger] || []).length) throw err("empty");
       sys.workflow_running = msg.trigger;
       sys.workflow_test = true;

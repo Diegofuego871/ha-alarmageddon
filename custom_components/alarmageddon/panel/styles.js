@@ -456,6 +456,7 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 .ag-cf-text { margin-top: 8px; color: var(--ag-text2); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .ag-cf-text b { color: var(--ag-text); font-weight: 600; }
 .ag-cf-note { margin-top: 10px; text-align: left; }
+.ag-cf-note.red { color: var(--ag-error) !important; font-size: 14px; font-weight: 500; line-height: 1.45; align-items: flex-start; }
 /* Zwei gleich breite Knöpfe; ist ein Text zu lang für die Hälfte, steht jeder Knopf in einer eigenen Zeile (nie ein Knopf mit zwei Zeilen) */
 .ag-cf-btns { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; margin-top: 20px; }
 .ag-cf-btns > .ag-btn { flex: 1 1 calc(50% - 5px); min-height: 44px; justify-content: center; white-space: nowrap; text-align: center; padding-inline: 12px; }
@@ -858,6 +859,42 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-act.on { background: var(--ag-primary-soft); border-color: transparent; color: var(--ag-primary); font-weight: 500; }
 .ag-actions { display: flex; flex-direction: column; gap: 10px; }
 .ag-actions + .ag-small { margin-top: 12px; }
+/* Farbe einer Lampe (2.43.0): fertige Farben wie in den Regeln der Überwachung (.ag-swatch) und eine freie Wahl */
+.ag-blinkfollow { margin: 8px 0 4px; }
+.ag-opt .ag-swatch { padding: 0; color: #fff; }
+.ag-opt .ag-swatch svg { filter: drop-shadow(0 0 2px rgba(0, 0, 0, .75)); }
+.ag-opt input.ag-colorin { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); appearance: none; -webkit-appearance: none; }
+.ag-colorin::-webkit-color-swatch-wrapper { padding: 9px; }
+.ag-colorin::-webkit-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.ag-colorin::-moz-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+/* Deaktivierter Schritt (2.43.0): ausgegraut, die Knöpfe bleiben voll bedienbar */
+.ag-wf-line .ag-wf-step.ag-stepoff { background: var(--ag-subtle); border-style: dashed; }
+.ag-wf-step.ag-stepoff > .ag-wf-icon { filter: grayscale(1); opacity: .45; }
+.ag-wf-step.ag-stepoff > .ag-wf-text > :not(.ag-offpill), .ag-wf-step.ag-stepoff > .ag-wf-ghead > .ag-wf-gtitle > :not(.ag-offpill), .ag-wf-step.ag-stepoff > .ag-wf-glist { opacity: .5; }
+.ag-wf-step.ag-stepoff > .ag-wf-ghead .ag-wf-gpill { background: var(--ag-text2); }
+.ag-waitpill.ag-offpill { background: color-mix(in srgb, var(--ag-text2) 16%, transparent); color: var(--ag-text); margin-right: 6px; }
+.ag-offnote { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--ag-error-soft); color: var(--ag-error); font-size: 13.5px; font-weight: 500; line-height: 1.4; }
+.ag-offnote svg { flex: none; }
+.ag-step-foot .ag-offbtn { margin-right: auto; }
+:host([narrow]) .ag-step-foot { flex-wrap: wrap; }
+:host([narrow]) .ag-step-foot > .ag-btn { flex: 1 1 0; justify-content: center; }
+:host([narrow]) .ag-step-foot > .ag-offbtn { flex: 1 1 100%; margin-right: 0; }
+/* Fenster vor dem Test (2.43.0): Schritte an- und abwählen */
+.ag-elist.ag-tp-list { margin-top: 14px; max-height: min(56vh, 560px); }
+.ag-tp-list .ag-erow { min-height: 56px; }
+.ag-tp-list .ag-erow.sub { padding-left: 42px; }
+.ag-tp-list .ag-erow.ag-tp-all { min-height: 46px; position: sticky; top: 0; z-index: 1; background: var(--ag-card); }
+.ag-tp-list .ag-wf-icon { width: 34px; height: 34px; flex: none; }
+.ag-tp-list .ag-erow:not(.on) { background: var(--ag-card); }
+.ag-tp-list .ag-erow[aria-checked="false"] .ag-tp-tx, .ag-tp-list .ag-erow[aria-checked="false"] .ag-wf-icon { opacity: .5; }
+.ag-tp-tx { flex: 1; min-width: 0; font-weight: 500; }
+.ag-tp-tx b { font-weight: 500; }
+.ag-tp-tx small { color: var(--ag-text2); overflow-wrap: anywhere; }
+.ag-tp-count { margin-right: auto; align-self: center; font-size: 13px; }
+:host([narrow]) .ag-elist.ag-tp-list { max-height: none; }
+:host([narrow]) .ag-tp-count { flex: 1 1 100%; }
+:host([narrow]) .ag-tp-foot { flex-wrap: wrap; }
+:host([narrow]) .ag-tp-foot > .ag-btn { flex: 1 1 0; justify-content: center; }
 .ag-log-tools { margin-bottom: 4px; flex-direction: column; align-items: stretch; gap: 10px; }
 .ag-lfields { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .ag-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

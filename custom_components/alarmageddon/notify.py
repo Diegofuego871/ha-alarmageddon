@@ -47,6 +47,7 @@ from .const import (
 from .controller import AlarmController
 from .devices import notify_name, sensor_info
 from .notify_langs import MORE_TEXTS
+from .schemas import active_steps
 from .startup import STARTUP_POLL, async_get_startup
 
 _LOGGER = logging.getLogger(__name__)
@@ -800,7 +801,7 @@ class Notifier:
         options = self.entry.options
         flows = (options.get("workflows") or {}).values()
         ends = (options.get("workflow_end") or {}).values()
-        for step in (s for flow in flows if isinstance(flow, list) for s in _with_groups(flow) if s.get("type") == "notify"):
+        for step in (s for flow in flows if isinstance(flow, list) for s in _with_groups(active_steps(flow)) if s.get("type") == "notify"):
             out += [t for t in step.get("targets") or [] if isinstance(t, str)]
         for end in ends:
             own = end.get("notify") if isinstance(end, dict) else None
@@ -883,7 +884,7 @@ class Notifier:
     def _alarm_steps(self) -> list[dict[str, Any]]:
         """Push-Schritte des Ablaufs für den laufenden Alarm (leer: es geht die Standardmeldung raus)."""
         flows = self.entry.options.get("workflows") or {}
-        return [s for flow in self._ctl.alarm_plan() for s in _with_groups(flows.get(flow, [])) if s.get("type") == "notify"]
+        return [s for flow in self._ctl.alarm_plan() for s in _with_groups(active_steps(flows.get(flow))) if s.get("type") == "notify"]
 
     def _buttons(self, step: dict[str, Any] | None) -> dict[str, bool]:
         """Welche Knöpfe eine Alarmmeldung hat: Wert aus dem Push-Schritt, sonst der frühere globale Wert."""

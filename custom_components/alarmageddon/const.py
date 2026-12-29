@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 616  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 617  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -534,6 +534,10 @@ UNDO_SERVICES: Final = {
     "open_cover": "close_cover", "close_cover": "open_cover", "open_valve": "close_valve", "close_valve": "open_valve",
     "lock": "unlock", "unlock": "lock",
 }
+# Blinken (2.43.0, Wunsch des Nutzers 2026-12-29): "Gerät schalten" schaltet Lampen, Steckdosen und Schalter im Takt ein und aus, so viele Sekunden an wie
+# aus. Nur Geräte, deren Stand sich danach wieder herstellen lässt. Nie schneller als eine Sekunde (GROUP_MIN_ROUND, viele Lampen kämen nicht nach)
+BLINK_DOMAINS: Final = ("light", "switch", "input_boolean")
+BLINK_MAX_EVERY: Final = 60
 TEST_SECONDS: Final = 60  # ein Test endet spätestens nach so vielen Sekunden von selbst
 MAX_STEPS: Final = 40
 # Mitgelieferte Töne: Name und Länge in Sekunden (scripts/make_sounds.py)

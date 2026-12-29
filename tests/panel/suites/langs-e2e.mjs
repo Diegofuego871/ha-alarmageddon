@@ -43,6 +43,8 @@ const VIEWS = [
   ["Sensoren", { tab: "config" }, []],
   ["Sensor wählen", { tab: "config" }, ['[data-sen="add"]']],
   ["Aktionen", { tab: "config" }, ['[data-sub="actions"]']],
+  ["Schritt deaktivieren", { tab: "config" }, ['[data-sub="actions"]', '.ag-wf-main > .ag-wf-step[data-index="1"] [data-wf="edit"]', '#ag-step [data-wf="step-off"]']],
+  ["Aktionen testen", { tab: "config" }, ['[data-sub="actions"]', '.ag-foot [data-wf="test"]']],
   ["Überwachung", { tab: "config", query: "&monitor=1" }, ['[data-sub="actions"]', '[data-trigger="monitor"]']],
   ["Benachrichtigungen", { tab: "config" }, ['[data-sub="notify"]']],
   ["Anlage", { tab: "config" }, ['[data-sub="system"]']],

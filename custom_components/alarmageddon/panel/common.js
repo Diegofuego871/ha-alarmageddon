@@ -73,6 +73,7 @@ export const P = {
   bellOff: "M20.84,22.73L18.11,20H3V19L5,17V11C5,9.86 5.29,8.73 5.83,7.72L1.11,3L2.39,1.73L22.11,21.46L20.84,22.73M19,15.8V11C19,7.9 16.97,5.17 14,4.29C14,4.19 14,4.1 14,4A2,2 0 0,0 12,2A2,2 0 0,0 10,4C10,4.1 10,4.19 10,4.29C9.39,4.47 8.8,4.74 8.26,5.09L19,15.8M12,23A2,2 0 0,0 14,21H10A2,2 0 0,0 12,23Z",
   bell: "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21",
   power: "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13",
+  cancel: "M12,2C17.53,2 22,6.47 22,12C22,17.53 17.53,22 12,22C6.47,22 2,17.53 2,12C2,6.47 6.47,2 12,2M12,4A8,8 0 0,0 4,12C4,13.85 4.63,15.55 5.68,16.91L16.91,5.68C15.55,4.63 13.85,4 12,4M12,20A8,8 0 0,0 20,12C20,10.15 19.37,8.45 18.32,7.09L7.09,18.32C8.45,19.37 10.15,20 12,20Z", // Schritt deaktiviert (2.43.0)
   powerOff: "M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12C20,13.85 19.37,15.55 18.31,16.9L7.1,5.69C8.45,4.63 10.15,4 12,4M4,12C4,10.15 4.63,8.45 5.69,7.1L16.9,18.31C15.55,19.37 13.85,20 12,20A8,8 0 0,1 4,12Z",
   // Lautsprecher je Pegel für den Regler der Lautstärke (1.143.0): stumm, leise, mittel, laut
   volOff: "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z",
@@ -792,10 +793,10 @@ export const bkAboutBody = (text) => {
 // Rückfrage (1.157.0, Mockup loeschen-bestaetigung-v1, Variante B, Entscheid des Nutzers 2026-12-06): jede Rückfrage ist dasselbe kleine
 // Fenster in der Mitte (`dialog.ag-cfdlg`), Symbol im Kreis oben (rot beim Löschen, sonst orange), Titel und Text mittig, Knöpfe gleich breit.
 // Der erste Name in "" steht fett. `buttons` ist fertiges HTML (Abbrechen immer links), `note` ein Hinweis darunter, `stack` Knöpfe untereinander.
-export function askHtml(icon, title, text, buttons, { danger = false, note = "", stack = false } = {}) {
+export function askHtml(icon, title, text, buttons, { danger = false, note = "", stack = false, red = false } = {}) {
   const body = esc(text).replace(/&quot;([^&]+?)&quot;/, "<b>&quot;$1&quot;</b>");
   return `<div class="ag-cf"><span class="ag-cf-ic ${danger ? "danger" : ""}" aria-hidden="true">${ic(icon, 26)}</span><h3 class="ag-ttl ag-cf-t">${esc(title)}</h3>`
-    + `${text ? `<div class="ag-cf-text">${body}</div>` : ""}${note ? `<small class="ag-warntext ag-cf-note">${ic("alert", 14)} ${esc(note)}</small>` : ""}`
+    + `${text ? `<div class="ag-cf-text">${body}</div>` : ""}${note ? `<small class="ag-warntext ag-cf-note ${red ? "red" : ""}">${ic("alert", 14)} ${esc(note)}</small>` : ""}`
     + `<div class="ag-cf-btns ${stack ? "stack" : ""}">${buttons}</div></div>`;
 }
 

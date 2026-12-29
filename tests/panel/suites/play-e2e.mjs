@@ -47,6 +47,8 @@ for (const lang of ["de", "en"]) {
       // Einmalige Tests der Meldungen lange genug "unterwegs", damit Stopp zu drücken ist
       await s.sim("window.__delay = { 'alarmageddon/test_event_notify': 4000, 'alarmageddon/test_end_notify': 4000, 'alarmageddon/test_monitor_step': 4000, 'alarmageddon/test_notify': 4000 }; return 1");
       const confirm = async () => {
+        // "Testen" unten: zuerst die Auswahl der Schritte (2.43.0)
+        if (await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')", 800)) return s.ev("r.querySelector('#ag-step [data-wf=\"tp-go\"]').click(); return 1");
         if (await s.waitFor("return r.getElementById('ag-confirm').open", 800)) await s.ev("r.querySelector('#ag-confirm [data-c=\"yes\"]').click(); return 1");
       };
       await cycle(s, "Schritt testen", '.ag-wf-main > .ag-wf-step[data-index="0"] [data-wf="test-step"]', '.ag-wf-main > .ag-wf-step[data-index="0"] [data-wf="test-step-stop"]', { before: confirm });

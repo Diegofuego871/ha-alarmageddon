@@ -1018,7 +1018,7 @@ export class WizardUi {
     }
     if (step === "actions") {
       const trig = modes.includes("away") ? "away" : modes[0];
-      const n = (s.workflows?.[trig] || []).length;
+      const n = (s.workflows?.[trig] || []).filter((step) => !step?.off).length;
       return n ? this._t("wzSumActions", { n }) : this._t("wzSumActionsNone");
     }
     if (step === "monitor") return s.monitor_enabled ? this._t("wzSumMonitor", { n: (s.monitors || []).length }) : this._t("wzSumMonitorOff");

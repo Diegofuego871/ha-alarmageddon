@@ -2612,12 +2612,13 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Einfache Rückfrage; löst mit true oder false auf
-  _confirm(title, text, okLabel, danger = false, icon = "alert", note = "") {
+  _confirm(title, text, okLabel, danger = false, icon = "alert", note = "", red = false) {
     const dlg = this._root.getElementById("ag-confirm");
     return new Promise((resolve) => {
-      // 1.157.0: überall dasselbe kleine Fenster in der Mitte (common.js askHtml); Löschen rot mit Papierkorb, Abbrechen links
-      const ok = `<button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${danger ? ic("trash", 18) : ""}${esc(okLabel)}</button>`;
-      dlg.innerHTML = askHtml(danger ? "trash" : icon, title, text, `<button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button>${ok}`, { danger, note });
+      // 1.157.0: überall dasselbe kleine Fenster in der Mitte (common.js askHtml); Löschen rot mit Papierkorb, Abbrechen links. `red`: die Warnung selbst in roter Schrift und das eigene Symbol statt des Papierkorbs ("Schritt deaktivieren", 2.43.0)
+      const mark = danger && !red ? "trash" : icon;
+      const ok = `<button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${danger ? ic(mark, 18) : ""}${esc(okLabel)}</button>`;
+      dlg.innerHTML = askHtml(mark, title, text, `<button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button>${ok}`, { danger, note, red });
       let answer = false;
       dlg.onclick = (ev) => {
         const b = ev.target.closest("[data-c]");

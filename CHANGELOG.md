@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.43.0] - 2026-12-29
+
+Lights in colour, blinking in one step, and a test that runs only what you select.
+
+### Added
+
+- **Colour:** "Switch device" sets the colour of a light when switching it on, with six ready-made colours or one of your own. Shown for lights that support colours.
+- **Blink:** lights, sockets and switches blink in one step, with a rhythm of 1 to 60 seconds, for a fixed time or until the alarm system is disarmed. After that the device is as it was before. No more groups of on, wait and off.
+- **Choose what to test:** "Test" now first opens a window with all steps selected. Untick single steps, for example the siren, and run the rest. The selection is never saved: a real alarm always runs all active steps.
+- **Deactivate a step:** every step and every group has the button "Deactivate" at the bottom of its window, for example to prepare something. It is greyed out in the list and does not run, not even in a real alarm, until you press "Activate". A warning says so before.
+
 ## [2.42.0] - 2026-12-24
 
 Choose the language of Alarmageddon yourself.
@@ -4780,6 +4791,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0
 [2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0

@@ -823,6 +823,7 @@ export class LogUi {
       if (e.step === "wait") return this._t("logStepWait", { seconds: fmtDur(e.seconds) }) + test;
       if (e.step === "group") return this._t(e.mode === "until_disarmed" ? "logStepGroupUntil" : e.mode === "duration" ? "logStepGroupDuration" : "logStepGroupCount", { steps: e.steps ?? 0, n: e.count ?? 1, seconds: fmtDur(e.seconds ?? 0) }) + test;
       if (e.step === "sound" || e.step === "chime" || e.step === "dechime" || e.step === "prealarm") return this._t("logStepSound", { targets }) + test;
+      if (e.blink) return this._t("logStepBlink", { targets: targets || "–" }) + test;
       return this._t("logStepAction", { action: e.action || "?", targets: targets || "–" }) + test;
     }
     // Zustandseinträge wie im Ereignisprotokoll formulieren (dort ohne "kind", damit die Person erscheint)

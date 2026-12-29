@@ -362,6 +362,7 @@ HANGING_STEPS = {
     # Warten, bis zurückgeschaltet (1.141.1): wartet nach dem Aufruf auf den Gegendienst
     "Aktion, warten bis zurückgeschaltet": {"type": "action", "action": "switch.turn_on", "target": ["switch.anderes"], "undo_after": 1, "wait": True,
                                             "wait_undo": True},
+    "Aktion, Blinken": {"type": "action", "action": "switch.turn_on", "target": ["switch.anderes"], "blink": {"every": 1, "seconds": 5}, "wait": True},
     "Warten": {"type": "wait", "seconds": 0},
     "Meldung": {"type": "notify"},
     "Quittieren": {"type": "acknowledge"},

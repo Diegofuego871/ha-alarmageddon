@@ -24,8 +24,22 @@ const ACTION_LABEL = {
   valve: { on: "actOpen", off: "actClose", toggle: "actToggle" },
   lock: { on: "actLock", off: "actUnlock" },
 };
-const ACTION_ICON = { on: "power", off: "powerOff", toggle: "restore" };
-const cap = (domain, action) => ACTION_LABEL[domain]?.[action] || { on: "actOn", off: "actOff", toggle: "actToggle" }[action];
+const ACTION_ICON = { on: "power", off: "powerOff", toggle: "restore", blink: "flash" };
+const cap = (domain, action) => ACTION_LABEL[domain]?.[action] || { on: "actOn", off: "actOff", toggle: "actToggle", blink: "actBlink" }[action];
+// Blinken (2.43.0, Wunsch des Nutzers 2026-12-29): nur Lampen, Steckdosen und Schalter (wie der Server: BLINK_DOMAINS, BLINK_MAX_EVERY)
+const BLINK_DOMAINS = ["light", "switch", "input_boolean"];
+const BLINK_MAX = 60;
+const canBlink = (targets) => targets.length > 0 && targets.every((e) => BLINK_DOMAINS.includes(e.split(".")[0]));
+const blinks = (f) => f?.kind === "device" && f.action === "blink" && canBlink(f.targets);
+const blinkEvery = (f) => Math.min(BLINK_MAX, Math.max(1, Math.round(Number(f.blinkEvery) || 1)));
+const blinkSeconds = (f) => Math.min(3600, Math.max(1, Math.round(Number(f.blinkSeconds) || 30)));
+// Ohne eigene Dauer nur, wo etwas das Blinken beendet: beim Alarm das Deaktivieren, in den Listen der Verzögerungen deren Ende (dort nicht in einer Gruppe)
+const blinkMayFollow = (path) => baseZone(path) === "main" || (DELAY_ZONES.includes(baseZone(path)) && !inGroup(path));
+// Farbe einer Lampe: drei ganze Zahlen von 0 bis 255, sonst null. In den Stil einer Seite kommen nur diese berechneten Zahlen, nie ein gespeicherter Text
+const rgbOf = (value) => (Array.isArray(value) && value.length === 3 && value.every((n) => Number.isFinite(Number(n))) ? value.map((n) => Math.min(255, Math.max(0, Math.round(Number(n))))) : null);
+const rgbHex = (rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+const COLORS = [["red", [255, 0, 0]], ["orange", [255, 120, 0]], ["yellow", [255, 210, 0]], ["green", [0, 255, 0]], ["blue", [0, 0, 255]], ["violet", [160, 0, 255]]];
+const COLOR_MODES = ["hs", "xy", "rgb", "rgbw", "rgbww"];
 const SOUND_LEN = { siren: 4, beep: 3, klaxon: 3, warning: 2, chime: 2 }; // Länge der Töne in Sekunden (wie der Server)
 // Drei Arten von Tönen, jede mit eigenen Klängen (1.15.0): Alarmton, Voralarm, Aktivierungston
 const SOUND_KEY = {
@@ -54,7 +68,7 @@ const SCENE_DOMAINS = ["scene", "script"];
 // Wartet der Ablauf auf das Ende dieses Schritts? Wie der Server (workflow.py step_waits): Schritte, die etwas ausführen (Gerät, Ton),
 // laufen standardmässig weiter, der nächste startet sofort; nur mit "wait" wartet der Ablauf. Ältere Abläufe ohne "wait" warteten,
 // ausser mit "detach". Ein Ton "bis zum Deaktivieren" (Dauer 0) endet nie von selbst: auf ihn lässt sich nicht warten.
-const endless = (step) => step?.type === "sound" && step.duration === 0;
+const endless = (step) => (step?.type === "sound" && step.duration === 0) || (step?.type === "action" && step.blink?.seconds === 0);
 const waits = (step) => (step?.type === "group" ? Boolean(step.wait) && step.mode !== "until_disarmed" : false) || ["action", "sound", "chime", "dechime", "prealarm"].includes(step?.type) && !endless(step) && !step.delay && ("wait" in step ? Boolean(step.wait) : step.type === "prealarm" || (step.type !== "chime" && step.type !== "dechime" && !step.detach));
 // Schritte, die nach dem Quittieren möglich sind (keine Alarmmeldung, kein Quittieren)
 const AFTER_KINDS = ["device", "sound", "chime", "healthcheck", "wait", "scene", "custom"];
@@ -95,7 +109,7 @@ function waitVariant(f) {
 // Schritte, die einen Ton spielen: der Ablauf kann auf das Ende des Tons warten
 const TONE_KINDS = ["sound", "chime", "dechime", "prealarm"];
 // Symbole der beiden Enden in der Wahl des Ablaufs: das des gewählten Knopfs unter "Aktion" und das seines Gegenteils
-const waitIcons = (f) => (f.action === "toggle" ? [ACTION_ICON.toggle, "undo"] : f.action === "off" ? [ACTION_ICON.off, ACTION_ICON.on] : [ACTION_ICON.on, ACTION_ICON.off]);
+const waitIcons = (f) => (f.action === "blink" ? [ACTION_ICON.blink, ACTION_ICON.off] : f.action === "toggle" ? [ACTION_ICON.toggle, "undo"] : f.action === "off" ? [ACTION_ICON.off, ACTION_ICON.on] : [ACTION_ICON.on, ACTION_ICON.off]);
 // Sekunden bis zum Gegenteil eines Schritts "Gerät schalten", 0 ohne Rückgängig. Genau, was gespeichert würde (nur mit Gegendienst)
 const undoAfter = (f) => (f?.kind === "device" ? toStepBase(f).undo_after || 0 : 0);
 // Wartet der Schritt bis zum Gegenteil? Nur mit "wait" und Rückgängig (wie der Server)
@@ -108,11 +122,13 @@ const GROUP_MIN_ROUND = 1;
 export function groupWaitSum(steps) {
   let sum = 0;
   for (const step of Array.isArray(steps) ? steps : []) {
+    if (step?.off) continue; // deaktiviert (2.43.0): läuft nicht
     if (step?.type === "wait") sum += Math.max(0, Number(step.seconds) || 0);
     else if (step && waits(step)) {
       const f = fromStep(step);
       if (isTone(f.kind)) sum += Math.max(0, Number(f.playSeconds) || 0);
       else if (waitsUndo(f)) sum += undoAfter(f);
+      else if (blinks(f)) sum += blinkSeconds(f);
     }
   }
   return sum;
@@ -164,7 +180,7 @@ export const KINDS = [
   { kind: "group", icon: "repeat", label: "stepGroup", hint: "stepGroupHint" },
 ];
 
-const OPTION_KEYS = { light: ["brightness_pct", "color_temp_kelvin"], cover: ["position"], climate: ["temperature", "hvac_mode"], fan: ["percentage"] };
+const OPTION_KEYS = { light: ["brightness_pct", "color_temp_kelvin", "rgb_color"], cover: ["position"], climate: ["temperature", "hvac_mode"], fan: ["percentage"] };
 
 // "Alarm endet": die Abschlussmeldung. "notify" sind eigene Werte statt des Standards (nur, wenn eingeschaltet), "send: false" (seit 1.63.0)
 // schaltet sie aus wie die anderen festen Meldungen. Ob Geräte zurückkehren, entscheidet allein der Schritt ("Rückgängig").
@@ -218,10 +234,10 @@ export const badClickPath = (p) => {
   const v = String(p || "").trim();
   return !/^\/[^\s]*$/.test(v) || v.length > CLICK_PATH_MAX;
 };
-const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
+const blank = () => ({ off: false, blinkEvery: 1, blinkUntil: true, blinkSeconds: 30, delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
-  return { ...fromStepBase(step), wait: waits(step) };
+  return { ...fromStepBase(step), wait: waits(step), off: step?.off === true };
 }
 
 function fromStepBase(step) {
@@ -250,13 +266,16 @@ function fromStepBase(step) {
   const keys = Object.keys(data);
   const base = { ...f, targets: [...(step.target || [])], restore: !!step.restore, domain, service, undoOn: step.undo_after != null, undoSeconds: step.undo_after || 60, waitUndo: step.wait_undo === true };
   if ((action === "scene.turn_on" || action === "script.turn_on") && !keys.length) return { ...base, kind: "scene" };
+  // Einstellungen, die ein Gerät kann (ein Dienstaufruf genügt)
+  const only = (allowed) => keys.length > 0 && keys.every((k) => allowed.includes(k)) && (!("rgb_color" in data) || (rgbOf(data.rgb_color) !== null && !("color_temp_kelvin" in data)));
+  const withOpts = (optData) => ({ ...base, kind: "device", action: "on", opts: optData, optsOn: Object.fromEntries(Object.keys(optData).map((k) => [k, true])) });
+  if (step.blink && service === "turn_on" && canBlink(base.targets) && (!keys.length || (domain === "light" && only(OPTION_KEYS.light)))) {
+    return { ...withOpts(data), action: "blink", blinkEvery: step.blink.every, blinkUntil: step.blink.seconds === 0, blinkSeconds: step.blink.seconds || 30 };
+  }
   const act = DEVICE[domain] && Object.keys(DEVICE[domain]).find((a) => DEVICE[domain][a] === service);
   if (act && !keys.length) return { ...base, kind: "device", action: act };
   const mixed = domain === "homeassistant" && Object.keys(MIXED).find((a) => MIXED[a] === service);
   if (mixed && !keys.length) return { ...base, kind: "device", action: mixed };
-  // Einstellungen, die ein Gerät kann (ein Dienstaufruf genügt)
-  const only = (allowed) => keys.length > 0 && keys.every((k) => allowed.includes(k));
-  const withOpts = (optData) => ({ ...base, kind: "device", action: "on", opts: optData, optsOn: Object.fromEntries(Object.keys(optData).map((k) => [k, true])) });
   if (domain === "light" && service === "turn_on" && only(OPTION_KEYS.light)) return withOpts(data);
   if (domain === "fan" && service === "turn_on" && only(OPTION_KEYS.fan)) return withOpts(data);
   if (domain === "cover" && service === "set_cover_position" && only(["position"])) return withOpts(data);
@@ -264,7 +283,13 @@ function fromStepBase(step) {
   return { ...base, kind: "custom", data };
 }
 
+// Deaktiviert (2.43.0): nur geschrieben, wenn der Schritt nicht laufen soll
 export function toStep(f, path = "main") {
+  const step = toStepIn(f, path);
+  return f.off ? { ...step, off: true } : step;
+}
+
+function toStepIn(f, path) {
   const zone = baseZone(path); // die Regeln der Liste gelten auch in ihren Gruppen
   const step = toStepBase(f);
   // "HealthCheck melden": Wiederholen und Pausieren gibt es nur im Ablauf des Alarms; dort immer mit Angabe geschrieben (ein älterer Schritt ohne sie tut beides nicht)
@@ -283,6 +308,10 @@ export function toStep(f, path = "main") {
   // (nie bei einem Ton bis zum Deaktivieren). Das Panel schreibt die Angabe immer mit: so ist ein neuer Schritt von einem älteren
   // ohne Angabe (der wartete) zu unterscheiden.
   if (step.type === "action" || step.type === "sound" || step.type === "chime" || step.type === "dechime" || step.type === "prealarm") step.wait = Boolean(f.wait) && !(f.kind === "sound" && f.until);
+  if (step.blink) {
+    if (step.blink.seconds === 0 && !blinkMayFollow(path)) step.blink.seconds = blinkSeconds(f);
+    if (step.blink.seconds === 0) step.wait = false; // endet nie von selbst: darauf lässt sich nicht warten
+  }
   // "Bis ausgeschaltet" (1.141.1): nur zusammen mit "wait" und Rückgängig, und nur geschrieben, wenn an (der Server lehnt es sonst ab)
   if (step.type === "action" && step.wait && step.undo_after > 0 && f.waitUndo) step.wait_undo = true;
   if (DELAY_ZONES.includes(zone) && f.delay && (step.type === "chime" || step.type === "prealarm")) {
@@ -356,14 +385,18 @@ function toStepBase(f) {
   if (f.kind === "device") {
     const domains = [...new Set(f.targets.map((e) => e.split(".")[0]))];
     const single = domains.length === 1 ? domains[0] : null;
-    let action = single ? `${single}.${DEVICE[single][f.action]}` : `homeassistant.${MIXED[f.action]}`;
+    const blink = blinks(f);
+    const act = f.action === "blink" ? "on" : f.action;
+    let action = single ? `${single}.${DEVICE[single][act]}` : `homeassistant.${MIXED[act]}`;
     const data = {};
-    if (single && f.action === "on") {
+    if (single && act === "on") {
       const on = (k) => f.optsOn[k] && f.opts[k] != null && f.opts[k] !== "";
       if (single === "cover" && on("position")) action = "cover.set_cover_position";
       if (single === "climate" && (on("temperature") || on("hvac_mode"))) action = "climate.set_temperature";
       for (const k of OPTION_KEYS[single] || []) if (on(k)) data[k] = f.opts[k];
     }
+    // Blinken stellt das Gerät immer zurück, "Nach einer Zeit rückgängig machen" gibt es dazu nicht
+    if (blink) return { type: "action", action, target: f.targets, data, restore: true, blink: { every: blinkEvery(f), seconds: f.blinkUntil ? 0 : blinkSeconds(f) } };
     const out = { type: "action", action, target: f.targets, data, restore: !!f.restore };
     // Nach einer Zeit rückgängig machen: nur wo es einen Gegendienst gibt (nicht bei "Position setzen" oder "Temperatur setzen")
     if (f.undoOn && UNDO_SERVICES[action.split(".")[1]]) out.undo_after = Math.min(3600, Math.max(1, Math.round(Number(f.undoSeconds) || 60)));
@@ -394,6 +427,7 @@ function deviceOptions(states, targets) {
       const hi = Math.min(...sts.map((s) => Number(s.attributes.max_color_temp_kelvin) || 6500));
       out.push({ key: "color_temp_kelvin", type: "kelvin", label: "optColorTemp", min: lo, max: Math.max(lo, hi), step: 100 });
     }
+    if (all((s) => modes(s).some((m) => COLOR_MODES.includes(m)))) out.push({ key: "rgb_color", type: "color", label: "optColor", min: COLORS[0][1] });
   } else if (domain === "cover") {
     if (all((s) => feats(s) & 4)) out.push({ key: "position", type: "percent", label: "optPosition", min: 0, max: 100 });
   } else if (domain === "fan") {
@@ -964,7 +998,7 @@ export class ActionsUi {
   }
 
   // Kurzfassung eines Schritts für die Karte
-  _summary(f) {
+  _summary(f, zone = "main") {
     const names = f.targets.map((id) => this.host._name(id)).join(", ") || this._t("stepNoTargets");
     if (f.kind === "notify") return f.ntTitle || f.ntMessage ? [f.ntTitle, f.ntMessage].filter(Boolean).join(" – ") : this._t("stepNotifyHint");
     if (f.kind === "acknowledge") return this._t("stepAckHint");
@@ -977,7 +1011,8 @@ export class ActionsUi {
       const word = this._t(cap(domains.size === 1 ? [...domains][0] : "", f.action));
       const opts = Object.entries(f.optsOn).filter(([, on]) => on).map(([k]) => this._optText(k, f.opts[k])).filter(Boolean);
       const undo = f.undoOn && UNDO_SERVICES[toStep(f).action?.split(".")[1]] ? [this._t("undoSummary", { action: this._t(cap(domains.size === 1 ? [...domains][0] : "", UNDO_ACTION[f.action])), time: fmtDur(f.undoSeconds) })] : [];
-      return [word, names, ...opts, ...undo].join(" · ");
+      const rhythm = blinks(f) ? [this._t("blinkRhythm", { time: fmtDur(blinkEvery(f)) }), ...(!f.blinkUntil ? [fmtDur(blinkSeconds(f))] : baseZone(zone) === "main" ? [this._t("fldPlayUntilShort")] : [])] : [];
+      return [word, names, ...opts, ...rhythm, ...undo].join(" · ");
     }
     return `${this._serviceName(f.domain, f.service)} · ${names}`;
   }
@@ -987,6 +1022,12 @@ export class ActionsUi {
     if (key === "brightness_pct" || key === "position" || key === "percentage") return `${value} %`;
     if (key === "color_temp_kelvin") return `${value} K`;
     if (key === "temperature") return `${value} °`;
+    if (key === "rgb_color") {
+      const rgb = rgbOf(value);
+      if (!rgb) return "";
+      const known = COLORS.find(([, c]) => String(c) === String(rgb));
+      return known ? this._t(`monColor_${known[0]}`) : rgbHex(rgb).toUpperCase();
+    }
     return String(value);
   }
 
@@ -998,15 +1039,20 @@ export class ActionsUi {
     const restore = baseZone(zone) === "main" && (f.kind === "sound" || f.restore) && f.kind !== "notify" && f.kind !== "wait" && f.kind !== "acknowledge" ? `<span class="ag-tag none" title="${esc(this._t("wfRestoreMark"))}">${ic("restore", 12)}</span>` : "";
     const title = f.kind === "custom" ? this._serviceName(f.domain, f.service) : this._t(k.label);
     const marks = this._marks(zone, i);
-    return `<div class="ag-card ag-wf-step ${marks.length ? `ag-bad ${marks.some((m) => m.tone === "err") ? "err" : "warn"}` : ""}" data-index="${i}">${this._markBadge(marks)}
+    return `<div class="ag-card ag-wf-step ${f.off ? "ag-stepoff" : ""} ${marks.length ? `ag-bad ${marks.some((m) => m.tone === "err") ? "err" : "warn"}` : ""}" data-index="${i}">${this._markBadge(marks)}
       <button class="ag-handle" data-wf="grab" data-index="${i}" aria-label="${esc(this._t("stepGrab"))}" title="${esc(this._t("stepGrab"))}">${ic("grip", 20)}</button>
       <span class="ag-wf-icon k-${f.kind}">${ic(k.icon, 20)}</span>
-      <div class="ag-wf-text"><b>${esc(title)}</b> ${restore}<div class="ag-t2 ag-small">${txt(this._summary(f))}</div>${f.delay ? this._delayPill(zone) : this._waitPill(f)}${this._markLines(marks)}<span class="ag-zone">${esc(this._t(`zone_${baseZone(zone)}`))}</span></div>
+      <div class="ag-wf-text"><b>${esc(title)}</b> ${restore}<div class="ag-t2 ag-small">${txt(this._summary(f, zone))}</div>${f.off ? this._offPill() : ""}${f.delay || (blinks(f) && f.blinkUntil && DELAY_ZONES.includes(zone)) ? this._delayPill(zone) : this._waitPill(f)}${this._markLines(marks)}<span class="ag-zone">${esc(this._t(`zone_${baseZone(zone)}`))}</span></div>
       <div class="ag-wf-btns">${this._stepTestBtn(i, zone)}
         <button class="ag-iconbtn" data-wf="edit" data-index="${i}" aria-label="${esc(this._t("stepEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
         <button class="ag-iconbtn" data-wf="xfer" data-index="${i}" aria-label="${esc(this._t("xfBtn"))}" title="${esc(this._t("xfBtn"))}">${ic("fileMove", 18)}</button>
         <button class="ag-iconbtn" data-wf="delete" data-index="${i}" aria-label="${esc(this._t("stepDelete"))}">${ic("trash", 18)}</button></div>${note ? this._groupNoteHtml(note, i) : ""}</div>`;
+  }
+
+  // Deaktivierter Schritt (2.43.0): ausgegraut, die Pille sagt warum. Aktiviert wird er im Fenster des Schritts, mit demselben Knopf
+  _offPill() {
+    return `<span class="ag-waitpill ag-offpill">${ic("cancel", 14)}<span>${esc(this._t("stepOffPill"))}</span></span>`;
   }
 
   // Kurzfassung der Wiederholung einer Gruppe ("3 Durchläufe", "Wiederholen für 5 min", "Wiederholen bis deaktiviert")
@@ -1033,9 +1079,9 @@ export class ActionsUi {
     const gm = st && this.system?.entry_id && this.trigger !== "monitor" ? st.groupMarks(this.system.entry_id, this.trigger, this._stList(zone), i + 1) : [];
     const gTone = gm.some((m) => m.tone === "err") ? "err" : "warn";
     const notes = this._groupNotes(step);
-    return `<div class="ag-wf-step ag-wf-group ${gm.length ? `ag-bad ${gTone}` : ""}" data-index="${i}">${this._markBadge(gm)}
+    return `<div class="ag-wf-step ag-wf-group ${f.off ? "ag-stepoff" : ""} ${gm.length ? `ag-bad ${gTone}` : ""}" data-index="${i}">${this._markBadge(gm)}
       <div class="ag-wf-ghead"><button class="ag-handle" data-wf="grab" data-index="${i}" aria-label="${esc(this._t("stepGrab"))}" title="${esc(this._t("stepGrab"))}">${ic("grip", 20)}</button>
-        <div class="ag-wf-gtitle"><span class="ag-wf-gpill">${ic("repeat", 16)}<span>${esc(name ? this._t("grpTitleNamed", { name }) : this._t("grpTitle"))}</span></span><span class="ag-wf-gsum">${esc(this._groupSummary(f))}</span>${this._waitPill(f)}${gm.length ? `<span class="ag-wf-prob ${gTone} gsum">${esc(this._t(gm.length === 1 ? "wfGroupProbOne" : "wfGroupProb", { n: gm.length }))}</span>` : ""}</div>
+        <div class="ag-wf-gtitle"><span class="ag-wf-gpill">${ic("repeat", 16)}<span>${esc(name ? this._t("grpTitleNamed", { name }) : this._t("grpTitle"))}</span></span><span class="ag-wf-gsum">${esc(this._groupSummary(f))}</span>${f.off ? this._offPill() : ""}${this._waitPill(f)}${gm.length ? `<span class="ag-wf-prob ${gTone} gsum">${esc(this._t(gm.length === 1 ? "wfGroupProbOne" : "wfGroupProb", { n: gm.length }))}</span>` : ""}</div>
         <div class="ag-wf-btns">${this._stepTestBtn(i, zone)}
           <button class="ag-iconbtn" data-wf="edit" data-index="${i}" aria-label="${esc(this._t("grpEdit"))}" title="${esc(this._t("grpEdit"))}">${ic("pencil", 18)}</button>
           <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone, 1 + steps.length) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
@@ -1060,6 +1106,7 @@ export class ActionsUi {
     const loop = mode !== "count";
     return steps.map((step) => {
       const f = fromStep(step);
+      if (f.off) return null;
       const undo = undoAfter(f);
       if (undo) {
         // Jede Runde ersetzt das vorgemerkte Gegenteil desselben Geräts: ist die Runde kürzer, wird es jedes Mal hinausgeschoben
@@ -1067,6 +1114,11 @@ export class ActionsUi {
         const v = waitVariant(f);
         const vars = { time: fmtDur(undo), backNoun: this._t(`wwNoun_${WAIT_BACK[v]}`), stays: this._t(`wwStays_${v}`) };
         return { text: this._t(loop ? "gwDevLoop" : "gwDevCount", vars), fix: true };
+      }
+      if (blinks(f)) {
+        if (f.blinkUntil) return { text: this._t("gwBlinkEndless"), fix: false };
+        if (f.wait || !(blinkSeconds(f) > round)) return null;
+        return { text: loop ? this._t("gwBlinkLoop") : this._t("gwBlinkCount", { time: fmtDur(blinkSeconds(f)) }), fix: true };
       }
       if (!isTone(f.kind)) return null;
       if (endless(step)) return { text: this._t("gwEndless"), fix: false };
@@ -1079,7 +1131,7 @@ export class ActionsUi {
   // Sekundentakt, eine Meldung darin geht jede Sekunde hinaus), oder ihre "Dauer" ist kürzer als eine Runde (die erste Runde läuft immer ganz).
   // Gesperrt wird nichts. Nie in der Überwachung (dort gibt es keine Gruppen).
   _groupOwnNotes(group, i, zone) {
-    const steps = Array.isArray(group?.steps) ? group.steps : [];
+    const steps = (Array.isArray(group?.steps) ? group.steps : []).filter((x) => !x?.off);
     if (this.trigger === "monitor" || !steps.length) return "";
     const sum = groupWaitSum(steps);
     const mode = group.mode;
@@ -1160,12 +1212,13 @@ export class ActionsUi {
   // Pille auf dem Schritt, wenn der Ablauf auf sein Ende wartet (die Ausnahme; standardmässig läuft alles weiter). Eingestellt wird
   // das im Fenster des Schritts.
   _waitPill(f) {
-    if (!f.wait || !["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind) || (f.kind === "sound" && f.until) || (f.kind === "group" && f.gMode === "until_disarmed")) return "";
+    if (!f.wait || !["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind) || (f.kind === "sound" && f.until) || (blinks(f) && f.blinkUntil) || (f.kind === "group" && f.gMode === "until_disarmed")) return "";
     // Die Pille sagt genau, worauf gewartet wird (1.141.1 mit Rückgängig, seit 1.143.0 bei jedem Schritt): dieselben Worte wie der Reiter im Fenster
     const undo = undoAfter(f);
     let text;
     if (TONE_KINDS.includes(f.kind)) text = this._t("wfWaitsTone");
     else if (f.kind === "group") text = this._t("wfWaitsGroup");
+    else if (blinks(f)) text = this._t("wfWaitsBlink");
     else if (f.kind !== "device") text = this._t("wfWaitsDone", { state: this._t("wwPart_toggle") });
     else {
       const v = waitVariant(f);
@@ -1407,6 +1460,7 @@ export class ActionsUi {
         if (dlg.open) return; // gleich wieder geöffnet (neuer Editor): ein spätes Ereignis leert ihn nicht
         this._stopPreview();
         this.edit = null;
+        this.testPick = null;
       });
     }
     return dlg;
@@ -1489,7 +1543,7 @@ export class ActionsUi {
     if (isShortTone(f.kind) || (f.kind === "sound" && zone !== "main")) {
       return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestoreTone"))}</b><small>${txt(this._t("fldRestoreToneHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestoreTone")}</div>${this._waitRow(f)}`;
     }
-    const row = zone !== "main" ? "" : `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestore"))}</b><small>${txt(this._t(f.kind === "sound" ? "fldRestoreSoundHint" : "fldRestoreHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestore")}</div>`;
+    const row = zone !== "main" || blinks(f) ? "" : `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestore"))}</b><small>${txt(this._t(f.kind === "sound" ? "fldRestoreSoundHint" : "fldRestoreHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestore")}</div>`;
     // Rückgängig vor dem Warten (1.141.1): mit Rückgängig wird aus dem Schalter "Warten" die Wahl, worauf gewartet wird, direkt darunter
     return `${row}${this._undoRow(f)}${this._waitRow(f)}`;
   }
@@ -1505,13 +1559,15 @@ export class ActionsUi {
     if (f.kind === "group" && f.gMode === "until_disarmed") return "grpFlowUntil";
     if ((f.kind === "chime" || f.kind === "prealarm") && f.delay) return "wfFlowDelay";
     if (f.kind === "sound" && f.until) return "wfFlowUntil";
+    if (blinks(f) && f.blinkUntil && blinkMayFollow(this.edit?.zone)) return "wfFlowBlink";
     return "";
   }
 
   // Die Reiter: "Gleichzeitig" und die Enden, auf die der Schritt warten kann, je mit Symbol
   _waitItems(f) {
     const items = [["side", this._t("wwSide"), "flowSide"]];
-    if (f.kind === "device") {
+    if (blinks(f)) items.push(["done", this._t("wwUntilBlink"), ACTION_ICON.blink]);
+    else if (f.kind === "device") {
       const v = waitVariant(f);
       // Die beiden Enden tragen das Symbol ihres Knopfs unter "Aktion" (Einschalten, Ausschalten, Umschalten)
       const [doneIcon, backIcon] = waitIcons(f);
@@ -1539,6 +1595,7 @@ export class ActionsUi {
     const mode = this._waitMode(f);
     if (TONE_KINDS.includes(f.kind)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneTone");
     if (f.kind === "group") return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneGroup");
+    if (blinks(f)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneBlink");
     if (f.kind !== "device") return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneCall");
     const v = waitVariant(f);
     const back = WAIT_BACK[v];
@@ -1551,7 +1608,7 @@ export class ActionsUi {
 
   // "Danach wieder rückgängig machen" (1.37.0): Gerät schalten, zum Beispiel eine Steckdose mit Sirene: ein, nach N Sekunden aus
   _undoRow(f) {
-    if (f.kind !== "device" || !UNDO_SERVICES[toStep(f, this.edit?.zone || "main").action?.split(".")[1]]) return "";
+    if (f.kind !== "device" || blinks(f) || !UNDO_SERVICES[toStep(f, this.edit?.zone || "main").action?.split(".")[1]]) return "";
     const domains = [...new Set(f.targets.map((e) => e.split(".")[0]))];
     const back = UNDO_ACTION[f.action];
     const label = this._t(cap(domains.length === 1 ? domains[0] : "", back));
@@ -1563,6 +1620,34 @@ export class ActionsUi {
     return `${head}<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldUndoAfter"))}</div><span class="ag-num"><input type="number" min="1" max="3600" data-wf="f" data-key="undoSeconds" value="${esc(f.undoSeconds)}" aria-label="${esc(this._t("fldUndoAfter"))}"><span class="ag-t2">s</span></span><div class="ag-zline">${quick}</div>${group}</div>`;
   }
 
+  // Blinken (2.43.0): Takt (so lange an und ebenso lange aus) und Dauer. Ohne eigene Dauer nur, wo etwas das Blinken beendet (blinkMayFollow)
+  _blinkFields(f) {
+    const zone = this.edit?.zone || "main";
+    const num = (key, max, label) => `<span class="ag-num"><input type="number" min="1" max="${max}" data-wf="f" data-key="${key}" value="${esc(f[key])}" aria-label="${esc(this._t(label))}"><span class="ag-t2">s</span></span>`;
+    const chips = (key, list) => `<div class="ag-zline">${list.map((s) => `<button class="ag-chip ${Number(f[key]) === s ? "on" : ""}" data-wf="blinkset" data-key="${key}" data-value="${s}">${esc(fmtDur(s))}</button>`).join("")}</div>`;
+    const every = `<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldBlinkEvery"))}</div><div class="ag-ef-h">${esc(this._t("fldBlinkEveryHint"))}</div>${num("blinkEvery", BLINK_MAX, "fldBlinkEvery")}${chips("blinkEvery", [1, 2, 3, 5])}</div>`;
+    let follow = "";
+    if (blinkMayFollow(zone)) {
+      const label = baseZone(zone) === "main" ? "fldPlayUntil" : zone === "arming" ? "fldDelayArming" : "fldDelayEntry";
+      follow = `<div class="ag-ef-row ag-blinkfollow"><div class="ag-settx"><b>${esc(this._t(label))}</b></div>${this._toggle('data-wf="blinkuntil"', f.blinkUntil, label)}</div>`;
+    }
+    const time = follow && f.blinkUntil ? "" : `${num("blinkSeconds", 3600, "fldBlinkFor")}${chips("blinkSeconds", [10, 30, 60, 300])}`;
+    // Viele Funkbefehle im Sekundentakt überlasten manche Bridge; ein Relais nutzt sich ab. Nur ein Hinweis, gesperrt wird nichts
+    const fast = blinkEvery(f) < 2 && (f.targets.length > 3 || f.targets.some((e) => !e.startsWith("light."))) ? `<div class="ag-pv-note">${ic("info", 14)} ${esc(this._t("blinkFast"))}</div>` : "";
+    return this._field("actBlink", `${every}${fast}<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldBlinkFor"))}</div>${follow}${time}</div><div class="ag-ef-h">${esc(this._t("blinkBack"))}</div>`);
+  }
+
+  // Farbe einer Lampe: fertige Farben und eine freie Wahl
+  _colorRow(label, value) {
+    const rgb = rgbOf(value) || COLORS[0][1];
+    const dots = COLORS.map(([name, c]) => {
+      const on = String(c) === String(rgb);
+      return `<button type="button" class="ag-swatch ${on ? "on" : ""}" data-wf="optcolor" data-rgb="${c.join(",")}" style="background:rgb(${c.join(",")})" aria-pressed="${on}" aria-label="${esc(this._t(`monColor_${name}`))}" title="${esc(this._t(`monColor_${name}`))}">${on ? ic("check", 18) : ""}</button>`;
+    }).join("");
+    return `<div class="ag-ef-l ag-colorhead"><b class="ag-ef-val">${esc(this._optText("rgb_color", rgb))}</b></div>
+      <div class="ag-swatches">${dots}<input type="color" class="ag-swatch ag-colorin" data-wf="opt" data-key="rgb_color" value="${rgbHex(rgb)}" aria-label="${esc(`${label}: ${this._t("optColorOwn")}`)}" title="${esc(this._t("optColorOwn"))}"></div>`;
+  }
+
   _rangeRow(attr, label, value, min, max, step, text) {
     return `<div class="ag-ef-range"><label><span>${esc(label)}</span><b class="ag-ef-val">${esc(text)}</b></label><input type="range" class="ag-range" ${attr} min="${esc(attrNum(min))}" max="${esc(attrNum(max))}" step="${esc(attrStep(step, "1"))}" value="${esc(value)}" aria-label="${esc(label)}"></div>`;
   }
@@ -1570,14 +1655,14 @@ export class ActionsUi {
   _deviceFields(f) {
     const domains = [...new Set(f.targets.map((e) => e.split(".")[0]))];
     const single = domains.length === 1 ? domains[0] : null;
-    const actions = f.targets.length ? Object.keys(single ? DEVICE[single] : MIXED) : [];
+    const actions = f.targets.length ? [...Object.keys(single ? DEVICE[single] : MIXED), ...(canBlink(f.targets) ? ["blink"] : [])] : [];
     if (actions.length && !actions.includes(f.action)) f.action = actions[0];
     const picker = actions.length
       ? `<div class="ag-actions">${actions.map((a) => `<button class="ag-act ${f.action === a ? "on" : ""}" data-wf="action" data-value="${a}" aria-pressed="${f.action === a}">${ic(ACTION_ICON[a], 18)}${esc(this._t(cap(single || "", a)))}</button>`).join("")}</div>`
       : `<div class="ag-t2 ag-small">${txt(this._t("fldChooseFirst"))}</div>`;
     let options = "";
     const mixed = f.action !== "toggle" && domains.length > 1 ? `<div class="ag-t2 ag-small">${txt(this._t("optsMixed"))}</div>` : "";
-    if (f.action === "on" && single) {
+    if ((f.action === "on" || f.action === "blink") && single) {
       options = deviceOptions(this.states, f.targets).map((sp) => {
         const on = !!f.optsOn[sp.key];
         const label = this._t(sp.label);
@@ -1585,6 +1670,7 @@ export class ActionsUi {
         if (on) {
           const val = f.opts[sp.key] ?? (sp.type === "choice" ? sp.values[0] : sp.min);
           if (sp.type === "choice") control = `<select class="ag-input" data-wf="opt" data-key="${sp.key}" aria-label="${esc(label)}">${sp.values.map((v) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(this._hvacLabel(v))}</option>`).join("")}</select>`;
+          else if (sp.type === "color") control = this._colorRow(label, val);
           else control = this._rangeRow(`data-wf="opt" data-key="${sp.key}"`, label, val, sp.min, sp.max, sp.step || 1, this._optText(sp.key, val));
         }
         return `<div class="ag-opt"><div class="ag-ef-row"><div class="ag-settx"><b>${esc(label)}</b>${on ? "" : `<small>${txt(this._t("optUnchanged"))}</small>`}</div>${this._toggle(`data-wf="opt-on" data-key="${sp.key}"`, on, sp.label)}</div>${control}</div>`;
@@ -1592,6 +1678,7 @@ export class ActionsUi {
     }
     return this._field("fldDevices", this._combo(Object.keys(DEVICE), f, "fldSearchDevice"))
       + this._field("fldAction", picker + mixed)
+      + (blinks(f) ? this._blinkFields(f) : "")
       + (options ? this._field("optsTitle", options) : "")
       + this._restoreRow(f);
   }
@@ -1961,8 +2048,8 @@ export class ActionsUi {
     else if (f.kind === "scene") fields = this._sceneFields(f);
     else fields = this._customFields(f);
     this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-step-ed"><div class="ag-sys-top"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><h3>${esc(this._t(k.label))}</h3></div>
-      ${fields}<div class="ag-dlg-err" aria-live="polite">${esc(this.edit.error || "")}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
+      ${f.off ? `<div class="ag-offnote" role="note">${ic("cancel", 18)}<span>${esc(this._t("stepOffNote"))}</span></div>` : ""}${fields}<div class="ag-dlg-err" aria-live="polite">${esc(this.edit.error || "")}</div>
+      <div class="ag-dlg-btns ag-step-foot">${["end", "notice"].includes(f.kind) ? "" : `<button class="ag-btn ag-offbtn" data-wf="step-off">${ic(f.off ? "power" : "cancel", 18)}${esc(this._t(f.off ? "stepOn" : "stepOff"))}</button>`}<button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
     if (f.kind === "group" || undoAfter(f)) this.host._placePills?.(); // Kapsel der Reiterleisten "Wie lange wiederholen?" und "Ablauf"
   }
 
@@ -2120,12 +2207,13 @@ export class ActionsUi {
     }
   }
 
-  async test(stop, step, source) {
+  async test(stop, step, source, steps) {
     const h = this.host;
     const s = this.system;
     try {
       const msg = stop ? { type: "alarmageddon/stop_workflow", entry_id: s.entry_id } : { type: "alarmageddon/test_workflow", entry_id: s.entry_id, trigger: this.trigger };
       if (step) msg.step = step;
+      if (steps) msg.steps = steps;
       await h._hass.callWS(msg);
       this.testSource = stop ? null : source || { kind: "all" };
       s.workflow_running = stop ? null : this.trigger;
@@ -2153,6 +2241,95 @@ export class ActionsUi {
         /* nächste Abfrage */
       }
     }, 2500);
+  }
+
+  // "Testen" unten (2.43.0, Wunsch des Nutzers 2026-12-29): zuerst ein Fenster mit allen Schritten, vorab angewählt; einzelne lassen sich für diesen Test
+  // abwählen. Gemerkt und gespeichert wird nichts: beim nächsten Mal sind wieder alle angewählt, ein echter Alarm läuft immer ganz. Ein deaktivierter Schritt
+  // steht ohne Haken da und lässt sich dazunehmen. Schlüssel: "2" für einen Schritt der Liste, "2:0" für einen Schritt einer Gruppe.
+  openTest() {
+    const steps = JSON.parse(JSON.stringify(this.steps("main")));
+    if (!steps.length) return;
+    this.edit = null;
+    const pick = { steps, sel: new Set() };
+    steps.forEach((step, i) => this._testKeys(step, i).forEach(([key, inner]) => { if (!step.off && !inner.off) pick.sel.add(key); }));
+    this.testPick = pick;
+    this._renderTest();
+    if (!this._dlg().open) this._dlg().showModal();
+  }
+
+  // Die anwählbaren Teile eines Schritts: er selbst, oder die Schritte seiner Gruppe (eine leere Gruppe hat nichts zu testen)
+  _testKeys(step, i) {
+    return step.type === "group" ? (step.steps || []).map((inner, j) => [`${i}:${j}`, inner]) : [[String(i), step]];
+  }
+
+  _testAll() {
+    return this.testPick.steps.flatMap((step, i) => this._testKeys(step, i).map(([key]) => key));
+  }
+
+  // Was wirklich gesendet wird: genau die angewählten Schritte, ohne "deaktiviert" (wer ihn hier anwählt, will ihn testen)
+  _testSelected() {
+    const { steps, sel } = this.testPick;
+    const plain = ({ off, ...rest }) => rest;
+    return steps.flatMap((step, i) => {
+      const inner = this._testKeys(step, i).filter(([key]) => sel.has(key)).map(([, s]) => plain(s));
+      if (!inner.length) return [];
+      return step.type === "group" ? [{ ...plain(step), steps: inner }] : inner;
+    });
+  }
+
+  _renderTest() {
+    const { steps, sel } = this.testPick;
+    const all = this._testAll();
+    const box = (keys) => {
+      const n = keys.filter((k) => sel.has(k)).length;
+      return n && n < keys.length ? ["mixed", "minus"] : n ? ["on", "check"] : ["", ""];
+    };
+    const row = (keys, step, cls, sub) => {
+      const [state, icon] = box(keys);
+      const text = step ? `<span class="ag-wf-icon k-${this.xfKind(step)}">${ic(this.xfIcon(step), 18)}</span><span class="ag-tp-tx"><b>${esc(this.xfName(step))}</b><small>${txt(sub)}</small></span>` : `<b class="ag-tp-tx">${esc(this._t("testPickAll"))}</b>`;
+      return `<button type="button" class="ag-erow ${cls}" data-wf="tp-toggle" data-keys="${keys.join(" ")}" role="checkbox" aria-checked="${state === "mixed" ? "mixed" : state === "on"}"><span class="ag-box ${state}">${icon ? ic(icon, 18) : ""}</span>${text}</button>`;
+    };
+    const off = (step) => (step.off ? `${this._t("stepOffPill")} · ` : "");
+    const rows = steps.map((step, i) => {
+      const keys = this._testKeys(step, i);
+      if (!keys.length) return "";
+      const head = row(keys.map(([k]) => k), step, "", off(step) + (step.type === "group" ? this.xfGroupSummary(step) : this._summary(fromStep(step))));
+      return head + (step.type === "group" ? keys.map(([key, inner]) => row([key], inner, "sub", off(inner) + this._summary(fromStep(inner)))).join("") : "");
+    }).join("");
+    this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-tp">${iconTitle("play", "on", this._t("testPickTitle"))}
+      <div class="ag-t2">${esc(this._t("testPickText"))}</div>
+      <div class="ag-elist ag-tp-list">${all.length > 1 ? row(all, null, "ag-tp-all") : ""}${rows}</div>
+      <div class="ag-dlg-btns ag-tp-foot"><span class="ag-tp-count ag-t2" aria-live="polite">${esc(this._t("testPickCount", { n: sel.size, total: all.length }))}</span><button class="ag-btn" data-wf="tp-close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="tp-go" ${sel.size ? "" : "disabled"}>${ic("play", 18)}${esc(this._t("stepTestRun"))}</button></div></div>`);
+  }
+
+  _onTestPick(act, el) {
+    if (!this.testPick) return;
+    if (act === "tp-toggle") {
+      const keys = el.dataset.keys.split(" ");
+      const on = !keys.every((k) => this.testPick.sel.has(k));
+      keys.forEach((k) => (on ? this.testPick.sel.add(k) : this.testPick.sel.delete(k)));
+      this._renderTest();
+      return;
+    }
+    const steps = act === "tp-go" ? this._testSelected() : null;
+    this.testPick = null;
+    this._dlg().close();
+    if (steps?.length) this.test(false, null, null, steps);
+  }
+
+  // "Deaktivieren" im Fenster eines Schritts (2.43.0, Wunsch des Nutzers 2026-12-29): rote Warnung davor; "Aktivieren" fragt nicht. Beides ändert nur das
+  // Formular, wie jede andere Einstellung: es gilt mit "Übernehmen" und "Speichern"
+  async _toggleOff() {
+    const edit = this.edit;
+    const f = edit?.form;
+    if (!f) return;
+    if (!f.off) {
+      const group = f.kind === "group";
+      if (!(await this.host._confirm(this._t(group ? "stepOffGroupTitle" : "stepOffTitle"), this._t("stepOffText"), this._t("stepOff"), true, "cancel", this._t("stepOffWarn"), true))) return;
+      if (this.edit !== edit) return; // inzwischen geschlossen oder ein anderer Schritt
+    }
+    f.off = !f.off;
+    this.renderEditor();
   }
 
   // Einzelner Schritt: läuft wirklich auf den Geräten, darum vorher fragen
@@ -2715,6 +2892,7 @@ export class ActionsUi {
       this.renderEditor();
     } else if (act === "action") {
       form.action = el.dataset.value;
+      if (form.action === "blink" && form.blinkUntil) form.wait = false; // endet nie von selbst: darauf lässt sich nicht warten
       this.renderEditor();
     } else if (act === "ins") {
       // Platzhalter an der Schreibmarke des zuletzt benutzten Textfelds einfügen
@@ -2811,6 +2989,20 @@ export class ActionsUi {
       this._waitForEnd(zone, i);
     } else if (act === "gwait") {
       this._addWait(zone, i);
+    } else if (act === "step-off") {
+      this._toggleOff();
+    } else if (act.startsWith("tp-")) {
+      this._onTestPick(act, el);
+    } else if (act === "blinkset") {
+      form[el.dataset.key] = Number(el.dataset.value);
+      this.renderEditor();
+    } else if (act === "blinkuntil") {
+      form.blinkUntil = !form.blinkUntil;
+      if (form.blinkUntil) form.wait = false;
+      this.renderEditor();
+    } else if (act === "optcolor") {
+      form.opts.rgb_color = el.dataset.rgb.split(",").map(Number);
+      this.renderEditor();
     } else if (act === "undosecs") {
       form.undoSeconds = Number(el.dataset.value);
       this.renderEditor();
@@ -2823,6 +3015,9 @@ export class ActionsUi {
     } else if (act === "opt-on") {
       const key = el.dataset.key;
       form.optsOn[key] = !form.optsOn[key];
+      // Farbe und Farbtemperatur schliessen sich aus: Home Assistant nimmt in einem Aufruf nur eine davon
+      if (form.optsOn[key] && key === "rgb_color") form.optsOn.color_temp_kelvin = false;
+      if (form.optsOn[key] && key === "color_temp_kelvin") form.optsOn.rgb_color = false;
       if (form.optsOn[key] && form.opts[key] == null) {
         const spec = deviceOptions(this.states, form.targets).find((sp) => sp.key === key);
         form.opts[key] = spec ? (spec.type === "choice" ? spec.values[0] : key === "brightness_pct" ? 100 : spec.min) : "";
@@ -2892,7 +3087,7 @@ export class ActionsUi {
     } else if (act === "draft-undo") this.undo();
     else if (act === "draft-redo") this.redo();
     else if (act === "save") this.save();
-    else if (act === "test") this.test(false);
+    else if (act === "test") this.openTest();
     else if (act === "test-stop") this.test(true);
     else return false;
     return true;
@@ -3048,7 +3243,11 @@ export class ActionsUi {
     }
     if (act === "opt") {
       const key = el.dataset.key;
-      f.opts[key] = el.tagName === "SELECT" ? el.value : Number(el.value);
+      if (el.type === "color") {
+        const hex = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : "#ff0000";
+        f.opts[key] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+        el.closest(".ag-swatches")?.querySelectorAll("button.on").forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); b.textContent = ""; });
+      } else f.opts[key] = el.tagName === "SELECT" ? el.value : Number(el.value);
       const val = el.closest(".ag-opt")?.querySelector(".ag-ef-val");
       if (val) val.textContent = this._optText(key, f.opts[key]);
       return true;
