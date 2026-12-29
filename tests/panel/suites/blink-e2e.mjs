@@ -45,6 +45,10 @@ for (const lang of ["de", "en"]) {
     await click('#ag-step [data-value="blink"]');
     await s.waitFor("return !!r.querySelector('#ag-step [data-key=\"blinkEvery\"]')");
     check(`${tag}: Blinken: kein Rückgängig-Schalter, Ablauf nur "Gleichzeitig" (endet mit dem Deaktivieren)`, await s.ev("return !r.querySelector('#ag-step [data-wf=\"undo\"]') && !r.querySelector('#ag-step [data-wf=\"restore\"]') && r.querySelector('#ag-step [data-wf=\"blinkuntil\"]').getAttribute('aria-checked') === 'true' && r.querySelector('#ag-step [data-wf=\"waitmode\"][data-value=\"done\"]').disabled"));
+    // Halbe Sekunden (2.45.0): Knopf und Feld; die Karte nennt sie ungerundet
+    await click('#ag-step [data-wf="blinkset"][data-key="blinkEvery"][data-value="0.5"]');
+    check(`${tag}: Takt 0.5 s wählbar und gültig, Beschriftung nicht gerundet`, await s.ev("const b=r.querySelector('#ag-step [data-key=\"blinkEvery\"][data-value=\"0.5\"]'); const i=r.querySelector('#ag-step input[data-key=\"blinkEvery\"]'); return b.classList.contains('on') && /^0[.,]5\\ss$/.test(b.textContent.trim()) && i.value === '0.5' && i.validity.valid"));
+    check(`${tag}: 0.5 s wird so gespeichert und genannt`, await s.ev("const a=r.host.actions; const f=a.edit.form; return /0[.,]5\\ss/.test(a._summary(f, 'main'))"));
     await click('#ag-step [data-wf="blinkset"][data-key="blinkEvery"][data-value="2"]');
     await click('#ag-step [data-wf="opt-on"][data-key="color_temp_kelvin"]');
     await click('#ag-step [data-wf="opt-on"][data-key="rgb_color"]');
@@ -67,6 +71,7 @@ for (const lang of ["de", "en"]) {
     await click(`${card(5)} [data-wf="edit"]`);
     await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"blinkuntil\"]')");
     check(`${tag}: Fenster zeigt die gespeicherten Werte`, await s.ev("return r.querySelector('#ag-step [data-value=\"blink\"]').getAttribute('aria-pressed') === 'true' && r.querySelector('#ag-step [data-key=\"blinkEvery\"]').value === '2' && r.querySelector('#ag-step input[type=color]').value === '#12ab34'"));
+    await click('#ag-step [data-wf="blinkset"][data-key="blinkEvery"][data-value="0.5"]');
     await click('#ag-step [data-wf="blinkuntil"]');
     await click('#ag-step [data-wf="blinkset"][data-key="blinkSeconds"][data-value="10"]');
     await click('#ag-step [data-wf="waitmode"][data-value="done"]');
@@ -78,7 +83,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: beim Scharfschalten nur mit Dauer`, await s.ev("return !r.querySelector('#ag-step [data-wf=\"blinkuntil\"]') && !!r.querySelector('#ag-step [data-key=\"blinkSeconds\"]')"));
     await click('#ag-step [data-wf="apply"]');
     msg = await saved();
-    check(`${tag}: Dauer und Warten gespeichert, beim Scharfschalten nie ohne Ende`, JSON.stringify(msg.workflows.away[5].blink) === '{"every":2,"seconds":10}' && msg.workflows.away[5].wait === true && JSON.stringify(msg.workflows_armed.away[0].blink) === '{"every":1,"seconds":30}', JSON.stringify([msg.workflows.away[5], msg.workflows_armed.away]));
+    check(`${tag}: Dauer und Warten gespeichert, beim Scharfschalten nie ohne Ende`, JSON.stringify(msg.workflows.away[5].blink) === '{"every":0.5,"seconds":10}' && msg.workflows.away[5].wait === true && JSON.stringify(msg.workflows_armed.away[0].blink) === '{"every":1,"seconds":30}', JSON.stringify([msg.workflows.away[5], msg.workflows_armed.away]));
 
     // ----- Deaktivieren -----
     await click(`${card(1)} [data-wf="edit"]`);

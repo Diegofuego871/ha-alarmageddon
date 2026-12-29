@@ -1831,7 +1831,7 @@ export const TEXTS = {
   fldBlinkFor: "Durée",
   blinkRhythm: "{time} allumé, {time} éteint",
   blinkBack: "Ensuite, l’appareil revient à l’état d’avant le clignotement. Désarmer ou acquitter arrête immédiatement le clignotement.",
-  blinkFast: "De nombreuses lampes ou un relais à chaque seconde sollicitent la passerelle et le relais : préférez 2 secondes ou plus.",
+  blinkFast: "De nombreuses lampes ou un relais à un rythme aussi rapide sollicitent la passerelle et le relais : préférez 2 secondes ou plus.",
   wwUntilBlink: "Jusqu’à la fin du clignotement",
   wfWaitsBlink: "Attend la fin du clignotement",
   wwHintDoneBlink: "Jusqu’à la fin du clignotement : l’étape suivante démarre uniquement lorsque l’appareil est revenu à son état d’avant.",

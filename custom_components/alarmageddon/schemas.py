@@ -66,6 +66,7 @@ from .const import (
     ARMED_STEP_TYPES,
     BLINK_DOMAINS,
     BLINK_MAX_EVERY,
+    BLINK_MIN_EVERY,
     DISARMED_STEP_TYPES,
     ARMING_STEP_TYPES,
     CHIME_MAX_SECONDS,
@@ -118,6 +119,15 @@ NOTIFY_TARGETS = vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+\Z"))], vo
 # Lautstärke je Medienplayer (1.16.0): eigene Werte für einzelne Lautsprecher; wer hier fehlt, bekommt "volume" des Schritts
 PLAYER_VOLUMES = {vol.All(str, vol.Match(r"^media_player\.[a-z0-9_]+\Z")): vol.All(vol.Coerce(float), vol.Range(min=0, max=1))}
 
+
+def _valid_rhythm(value: Any) -> int | float:
+    """Takt eines Blinkens in halben Sekunden (2.45.0); ganze Werte bleiben ganze Zahlen, wie früher gespeichert."""
+    seconds = vol.Coerce(float)(value)
+    if not BLINK_MIN_EVERY <= seconds <= BLINK_MAX_EVERY or seconds % 0.5:  # so herum fällt auch NaN durch
+        raise vol.Invalid("the rhythm must be a multiple of 0.5 seconds")
+    return int(seconds) if seconds.is_integer() else seconds
+
+
 STEP_SCHEMAS = {
     # Eigener Titel und Text der Alarmmeldung (0.19.0); fehlt eine Angabe, gilt der Standardtext. Platzhalter: {name} {sensor} {type} {area} {time} {mode} {alarm}
     "notify": vol.Schema({
@@ -168,7 +178,7 @@ STEP_SCHEMAS = {
         # Blinken (2.43.0): so viele Sekunden an und ebenso viele aus, "seconds" lang; 0 = bis zum Deaktivieren, in den Listen der Verzögerungen bis zu
         # deren Ende (wie die Dauer 0 eines Alarmtons). Danach steht das Gerät wie vor dem Blinken (workflow._blink); die Regeln dazu: _valid_blink
         vol.Optional("blink"): vol.Schema({
-            vol.Required("every"): vol.All(vol.Coerce(int), vol.Range(min=1, max=BLINK_MAX_EVERY)),
+            vol.Required("every"): _valid_rhythm,
             vol.Required("seconds"): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DELAY)),
         }),
     }),

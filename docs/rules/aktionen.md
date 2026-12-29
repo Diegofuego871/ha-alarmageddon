@@ -86,6 +86,8 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   mit Schritten; es darf nie Klicks oder das Ziehen stören (Suite `notices-e2e.mjs`, `group-e2e.mjs`).
 - **Gewählter Auslöser und offene Änderungen (seit 2.40.0, Review LOG-34 und LOG-35):** `actions.trigger` ist nach `ensureDraft` immer einer aus `triggers(s)`; Rückfall "Abwesend", sonst der erste. `_changedTriggers` vergleicht nur
   `triggers(s)`, nie die gespeicherten Listen abgeschalteter Auslöser (sie bleiben beim Server liegen und kommen mit dem Modus zurück). Suite `drafts-e2e.mjs`.
+- **Takt in halben Sekunden (seit 2.45.0, Wunsch des Nutzers 2026-12-29):** 0.5 bis 60 (`schemas._valid_rhythm`, `BLINK_MIN_EVERY`), im Panel über `_halfDur` genannt (`fmtDur` rundet auf ganze). Schneller nie: an und aus zusammen füllen gerade eine
+  Runde (`GROUP_MIN_ROUND`). Der Schritt "Warten" rechnet darum mit Kommazahlen; ganzzahlig wäre 0.5 keine Pause.
 - **Blinken und Farbe bei "Gerät schalten" (seit 2.43.0, Wunsch des Nutzers 2026-12-29):** `blink: {every, seconds}` an einem Schritt `turn_on`, nur wenn alle Ziele in `BLINK_DOMAINS` stehen (`schemas._valid_blink`). `seconds` 0 heisst "bis deaktiviert",
   direkt in den Listen der Verzögerungen "solange sie läuft"; wo danach niemand deaktiviert, braucht es eine Dauer (`_blink_ends`). Es läuft intern als Aktions-Gruppe (`workflow.blink_group`, `as_group`), nie als eigener Takt daneben: so gelten Aufsicht je
   Aufruf, Ende mit dem Lauf und Rest nach Neustart ohne zweiten Weg. Danach steht das Gerät **immer** wie vor dem Blinken, nie zufällig an oder aus (Vermerk `run["blinks"]`, übersteht einen Neustart). Ein Schritt auf der Zeitachse, nicht einer je Wechsel. Farbe

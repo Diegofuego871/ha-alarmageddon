@@ -7,7 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.45.0] - 2026-12-29
+
+Doppelt so schnell blinken.
+
+### Hinzugefügt
+
+- **Takt von 0.5 Sekunden:** "Blinken" kann jetzt jede halbe Sekunde umschalten, als Knopf oder von Hand eingetragen; andere halbe Werte wie 1.5 gehen auch. Wie gleichmässig es blinkt, hängt davon ab, wie schnell die Lampe und ihre Bridge reagieren.
+
 ## [2.44.0] - 2026-12-29
+
+Nicht veröffentlicht; enthalten in 2.45.0.
 
 Teste den ganzen Ablauf: jede Phase, jede Gruppe und jeden Schritt, mit einem Ergebnis für jeden.
 
@@ -4812,7 +4822,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.44.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.44.0
+[2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0

@@ -27,12 +27,14 @@ const ACTION_LABEL = {
 };
 const ACTION_ICON = { on: "power", off: "powerOff", toggle: "restore", blink: "flash" };
 const cap = (domain, action) => ACTION_LABEL[domain]?.[action] || { on: "actOn", off: "actOff", toggle: "actToggle", blink: "actBlink" }[action];
-// Blinken (2.43.0, Wunsch des Nutzers 2026-12-29): nur Lampen, Steckdosen und Schalter (wie der Server: BLINK_DOMAINS, BLINK_MAX_EVERY)
+// Blinken (2.43.0, Wunsch des Nutzers 2026-12-29): nur Lampen, Steckdosen und Schalter (wie der Server: BLINK_DOMAINS, BLINK_MIN_EVERY, BLINK_MAX_EVERY)
 const BLINK_DOMAINS = ["light", "switch", "input_boolean"];
+const BLINK_MIN = 0.5;
 const BLINK_MAX = 60;
 const canBlink = (targets) => targets.length > 0 && targets.every((e) => BLINK_DOMAINS.includes(e.split(".")[0]));
 const blinks = (f) => f?.kind === "device" && f.action === "blink" && canBlink(f.targets);
-const blinkEvery = (f) => Math.min(BLINK_MAX, Math.max(1, Math.round(Number(f.blinkEvery) || 1)));
+// Takt in halben Sekunden (2.45.0, Wunsch des Nutzers)
+const blinkEvery = (f) => Math.min(BLINK_MAX, Math.max(BLINK_MIN, Math.round((Number(f.blinkEvery) || 1) * 2) / 2));
 const blinkSeconds = (f) => Math.min(3600, Math.max(1, Math.round(Number(f.blinkSeconds) || 30)));
 // Ohne eigene Dauer nur, wo etwas das Blinken beendet: beim Alarm das Deaktivieren, in den Listen der Verzögerungen deren Ende (dort nicht in einer Gruppe)
 const blinkMayFollow = (path) => baseZone(path) === "main" || (DELAY_ZONES.includes(baseZone(path)) && !inGroup(path));
@@ -1016,7 +1018,7 @@ export class ActionsUi {
       const word = this._t(cap(domains.size === 1 ? [...domains][0] : "", f.action));
       const opts = Object.entries(f.optsOn).filter(([, on]) => on).map(([k]) => this._optText(k, f.opts[k])).filter(Boolean);
       const undo = f.undoOn && UNDO_SERVICES[toStep(f).action?.split(".")[1]] ? [this._t("undoSummary", { action: this._t(cap(domains.size === 1 ? [...domains][0] : "", UNDO_ACTION[f.action])), time: fmtDur(f.undoSeconds) })] : [];
-      const rhythm = blinks(f) ? [this._t("blinkRhythm", { time: fmtDur(blinkEvery(f)) }), ...(!f.blinkUntil ? [fmtDur(blinkSeconds(f))] : baseZone(zone) === "main" ? [this._t("fldPlayUntilShort")] : [])] : [];
+      const rhythm = blinks(f) ? [this._t("blinkRhythm", { time: this._halfDur(blinkEvery(f)) }), ...(!f.blinkUntil ? [fmtDur(blinkSeconds(f))] : baseZone(zone) === "main" ? [this._t("fldPlayUntilShort")] : [])] : [];
       return [word, names, ...opts, ...rhythm, ...undo].join(" · ");
     }
     return `${this._serviceName(f.domain, f.service)} · ${names}`;
@@ -1622,12 +1624,17 @@ export class ActionsUi {
     return `${head}<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldUndoAfter"))}</div><span class="ag-num"><input type="number" min="1" max="3600" data-wf="f" data-key="undoSeconds" value="${esc(f.undoSeconds)}" aria-label="${esc(this._t("fldUndoAfter"))}"><span class="ag-t2">s</span></span><div class="ag-zline">${quick}</div>${group}</div>`;
   }
 
+  // Dauer, auch mit halben Sekunden ("0.5 s"); fmtDur rundet auf ganze
+  _halfDur(seconds) {
+    return Number.isInteger(seconds) ? fmtDur(seconds) : `${seconds.toLocaleString(this.host._locale)} s`;
+  }
+
   // Blinken (2.43.0): Takt (so lange an und ebenso lange aus) und Dauer. Ohne eigene Dauer nur, wo etwas das Blinken beendet (blinkMayFollow)
   _blinkFields(f) {
     const zone = this.edit?.zone || "main";
-    const num = (key, max, label) => `<span class="ag-num"><input type="number" min="1" max="${max}" data-wf="f" data-key="${key}" value="${esc(f[key])}" aria-label="${esc(this._t(label))}"><span class="ag-t2">s</span></span>`;
-    const chips = (key, list) => `<div class="ag-zline">${list.map((s) => `<button class="ag-chip ${Number(f[key]) === s ? "on" : ""}" data-wf="blinkset" data-key="${key}" data-value="${s}">${esc(fmtDur(s))}</button>`).join("")}</div>`;
-    const every = `<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldBlinkEvery"))}</div><div class="ag-ef-h">${esc(this._t("fldBlinkEveryHint"))}</div>${num("blinkEvery", BLINK_MAX, "fldBlinkEvery")}${chips("blinkEvery", [1, 2, 3, 5])}</div>`;
+    const num = (key, max, label, min = 1) => `<span class="ag-num"><input type="number" min="${min}" max="${max}" step="${min}" ${min < 1 ? 'inputmode="decimal"' : ""} data-wf="f" data-key="${key}" value="${esc(f[key])}" aria-label="${esc(this._t(label))}"><span class="ag-t2">s</span></span>`;
+    const chips = (key, list) => `<div class="ag-zline">${list.map((s) => `<button class="ag-chip ${Number(f[key]) === s ? "on" : ""}" data-wf="blinkset" data-key="${key}" data-value="${s}">${esc(this._halfDur(s))}</button>`).join("")}</div>`;
+    const every = `<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldBlinkEvery"))}</div><div class="ag-ef-h">${esc(this._t("fldBlinkEveryHint"))}</div>${num("blinkEvery", BLINK_MAX, "fldBlinkEvery", BLINK_MIN)}${chips("blinkEvery", [0.5, 1, 2, 3, 5])}</div>`;
     let follow = "";
     if (blinkMayFollow(zone)) {
       const label = baseZone(zone) === "main" ? "fldPlayUntil" : zone === "arming" ? "fldDelayArming" : "fldDelayEntry";

@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ALL_SOUNDS,
     BLINK_MAX_EVERY,
+    BLINK_MIN_EVERY,
     CUSTOM_SOUND_ID_RE,
     DATA_CUSTOM_SOUNDS,
     DATA_HEALTHCHECK,
@@ -158,7 +159,7 @@ def blink_group(step: dict[str, Any]) -> dict[str, Any] | None:
     if step.get("type") != "action" or not isinstance(blink, dict):
         return None
     try:
-        every = min(BLINK_MAX_EVERY, max(1, int(blink.get("every") or 1)))
+        every = min(BLINK_MAX_EVERY, max(BLINK_MIN_EVERY, float(blink.get("every") or 1)))
         seconds = max(0, int(blink.get("seconds") or 0))
     except (TypeError, ValueError):
         every, seconds = 1, 1  # beschädigter Stand: kurz statt ohne Ende
@@ -1737,7 +1738,8 @@ class WorkflowRunner:
         if kind == "group":
             await self._group(step, test, resumable, place)
         elif kind == "wait":
-            seconds = max(0, int(step.get("seconds", 0) or 0))
+            # Auch halbe Sekunden: der Takt eines Blinkens (2.45.0). Ganzzahlig gerechnet wäre 0.5 keine Pause, die Lampe ginge sofort wieder aus
+            seconds = max(0.0, float(step.get("seconds", 0) or 0))
             await self._sleep(self._remaining(seconds) if resumable else seconds)
         elif kind == "notify":
             self._notifier.send_alarm(test=test, step=step)

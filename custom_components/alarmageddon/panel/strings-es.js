@@ -1830,7 +1830,7 @@ export const TEXTS = {
   fldBlinkFor: "Duración",
   blinkRhythm: "{time} encendido, {time} apagado",
   blinkBack: "Después, el dispositivo vuelve a estar como antes del parpadeo. Desarmar y reconocer detienen el parpadeo de inmediato.",
-  blinkFast: "Muchas lámparas o un relé cada segundo sobrecargan el puente y el relé: es mejor 2 segundos o más.",
+  blinkFast: "Muchas lámparas o un relé a un ritmo tan rápido sobrecargan el puente y el relé: es mejor 2 segundos o más.",
   wwUntilBlink: "Hasta que acabe el parpadeo",
   wfWaitsBlink: "Espera hasta que acabe el parpadeo",
   wwHintDoneBlink: "Hasta que acabe el parpadeo: el siguiente paso no empieza hasta que el dispositivo vuelva a estar como antes.",

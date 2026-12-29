@@ -87,10 +87,13 @@ async def _tick(hass: HomeAssistant, freezer, seconds: int) -> None:
 
 def test_only_lights_plugs_and_switches_can_blink() -> None:
     assert valid_step(_blink())["blink"] == {"every": 1, "seconds": 0}
+    for given, kept in ((0.5, 0.5), (1.5, 1.5), (2.0, 2), (60, 60)):
+        saved = valid_step(_blink(every=given))["blink"]["every"]
+        assert saved == kept and type(saved) is type(kept)
     assert valid_step(_blink(action="switch.turn_on", targets=[PLUG]))
     assert valid_step(_blink(action="homeassistant.turn_on", targets=[PLUG, LAMP, "input_boolean.test"]))
     for bad in (_blink(action="light.turn_off"), _blink(action="siren.turn_on", targets=["siren.haus"]), _blink(action="homeassistant.turn_on", targets=[LAMP, "cover.rollladen"]),
-                _blink(action="light.toggle"), {**_blink(), "target": []}, _blink(every=0), _blink(every=61), _blink(seconds=-1), _blink(seconds=3601), {**_blink(), "blink": True},
+                _blink(action="light.toggle"), {**_blink(), "target": []}, _blink(every=0), _blink(every=61), _blink(every=0.4), _blink(every=0.7), _blink(every=60.5), _blink(every=float("nan")), _blink(every="x"), _blink(seconds=-1), _blink(seconds=3601), {**_blink(), "blink": True},
                 {**_blink(), "blink": {"every": 1}}, _blink(action="script.turn_on", targets=["script.x"])):
         with pytest.raises(vol.Invalid):
             valid_step(bad)
@@ -179,6 +182,22 @@ async def test_after_the_set_time_the_lamp_is_as_before_the_blinking(hass: HomeA
     await call(hass, "alarm_disarm")
     await settle(hass)
     assert hass.states.get(LAMP).state == "off"
+
+
+async def test_half_a_second_is_a_real_pause(hass: HomeAssistant) -> None:
+    """In echter Zeit: die Zeitgeber der Testumgebung runden selbst auf halbe Sekunden und fänden einen Takt ohne Pause nicht."""
+    dev = Devices(hass)
+    times: list[float] = []
+    hass.bus.async_listen("state_changed", lambda event: times.append(hass.loop.time()) if event.data["entity_id"] == LAMP else None)
+    await _alarm(hass, [_blink(every=0.5)])
+    for _ in range(60):
+        if len(times) >= 5:
+            break
+        await asyncio.sleep(0.05)
+    assert dev.of()[:5] == ["on", "off", "on", "off", "on"]
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    assert all(0.45 <= gap <= 0.9 for gap in gaps[:4]), gaps
+    await call(hass, "alarm_disarm")
 
 
 async def test_a_colour_is_saved_sent_with_every_round_and_the_old_one_returns(hass: HomeAssistant, freezer) -> None:

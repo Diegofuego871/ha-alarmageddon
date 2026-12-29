@@ -7,7 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.45.0] - 2026-12-29
+
+Blinking twice as fast.
+
+### Added
+
+- **Rhythm of 0.5 seconds:** "Blink" can now switch every half second, as a button or typed in; other half values such as 1.5 work too. How evenly it blinks depends on how fast the lamp and its bridge react.
+
 ## [2.44.0] - 2026-12-29
+
+Not released; included in 2.45.0.
 
 Test the whole flow: every phase, every group and every step, with a result for each.
 
@@ -4812,7 +4822,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.44.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.44.0
+[2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0

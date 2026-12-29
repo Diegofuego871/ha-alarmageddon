@@ -1830,7 +1830,7 @@ export const TEXTS = {
   fldBlinkFor: "Durata",
   blinkRhythm: "{time} acceso, {time} spento",
   blinkBack: "Dopo, il dispositivo torna com'era prima del lampeggio. Disinserire e riconoscere fermano subito il lampeggio.",
-  blinkFast: "Molte lampade o un relè ogni secondo affaticano il bridge e il relè: meglio 2 secondi o più.",
+  blinkFast: "Molte lampade o un relè a un ritmo così veloce affaticano il bridge e il relè: meglio 2 secondi o più.",
   wwUntilBlink: "Quando il lampeggio finisce",
   wfWaitsBlink: "Attende la fine del lampeggio",
   wwHintDoneBlink: "Quando il lampeggio finisce: il passo successivo parte solo quando il dispositivo è tornato com'era prima.",
