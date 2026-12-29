@@ -2245,12 +2245,12 @@ export class ActionsUi {
 
   // "Testen" unten (2.43.0, Wunsch des Nutzers 2026-12-29): zuerst ein Fenster mit allen Schritten, vorab angewählt; einzelne lassen sich für diesen Test
   // abwählen. Gemerkt und gespeichert wird nichts: beim nächsten Mal sind wieder alle angewählt, ein echter Alarm läuft immer ganz. Ein deaktivierter Schritt
-  // steht ohne Haken da und lässt sich dazunehmen. Schlüssel: "2" für einen Schritt der Liste, "2:0" für einen Schritt einer Gruppe.
-  openTest() {
+  // steht ohne Haken da und lässt sich dazunehmen. `after`: läuft nach dem Start (der Assistent zeichnet sich selbst neu). Schlüssel: "2" für einen Schritt der Liste, "2:0" für einen Schritt einer Gruppe.
+  openTest(after = null) {
     const steps = JSON.parse(JSON.stringify(this.steps("main")));
     if (!steps.length) return;
     this.edit = null;
-    const pick = { steps, sel: new Set() };
+    const pick = { steps, sel: new Set(), after };
     steps.forEach((step, i) => this._testKeys(step, i).forEach(([key, inner]) => { if (!step.off && !inner.off) pick.sel.add(key); }));
     this.testPick = pick;
     this._renderTest();
@@ -2312,9 +2312,10 @@ export class ActionsUi {
       return;
     }
     const steps = act === "tp-go" ? this._testSelected() : null;
+    const after = this.testPick.after;
     this.testPick = null;
     this._dlg().close();
-    if (steps?.length) this.test(false, null, null, steps);
+    if (steps?.length) this.test(false, null, null, steps).then(() => after?.());
   }
 
   // "Deaktivieren" im Fenster eines Schritts (2.43.0, Wunsch des Nutzers 2026-12-29): rote Warnung davor; "Aktivieren" fragt nicht. Beides ändert nur das

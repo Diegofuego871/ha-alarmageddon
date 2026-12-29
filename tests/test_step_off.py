@@ -139,6 +139,25 @@ async def test_an_always_flow_without_active_steps_leaves_the_flow_of_the_mode(h
     assert ctl.alarm_plan() == ["home"]
 
 
+async def test_a_backup_keeps_deactivated_and_blinking_steps(hass: HomeAssistant, hass_ws_client, switched) -> None:
+    """Ginge "off" beim Wiederherstellen verloren, liefe ein nur vorbereiteter Schritt im nächsten Alarm."""
+    steps = [valid_step(step) for step in (
+        _on("a", off=True), _group(_on("b", off=True), _on("c")),
+        {"type": "action", "action": "light.turn_on", "target": ["light.flur"], "data": {"rgb_color": [255, 0, 0]}, "blink": {"every": 2, "seconds": 0}, "off": True})]
+    entry = await setup_alarm(hass, workflows={"home": steps}, workflows_armed={"home": [valid_armed_step(_on("d", off=True))]})
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "alarmageddon/export"})
+    data = (await client.receive_json())["result"]
+    before = {key: entry.options[key] for key in ("workflows", "workflows_armed")}
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {}, "workflows_armed": {}})
+    await hass.async_block_till_done()
+    await client.send_json({"id": 2, "type": "alarmageddon/import", "data": data})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert {key: entry.options[key] for key in before} == before
+    assert before["workflows"]["home"][0]["off"] is True and before["workflows"]["home"][2]["blink"] == {"every": 2, "seconds": 0}
+
+
 async def test_the_selftest_ignores_deactivated_steps(hass: HomeAssistant, switched) -> None:
     from custom_components.alarmageddon.selftest import _workflow_steps
 

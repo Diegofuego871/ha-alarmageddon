@@ -181,6 +181,26 @@ async def test_after_the_set_time_the_lamp_is_as_before_the_blinking(hass: HomeA
     assert hass.states.get(LAMP).state == "off"
 
 
+async def test_a_colour_is_saved_sent_with_every_round_and_the_old_one_returns(hass: HomeAssistant, freezer) -> None:
+    """Farbe beim Einschalten (2.43.0): einmal eingeschaltet und beim Blinken in jeder Runde; nach dem Alarm wieder die Farbe von vorher."""
+    red = {"rgb_color": [255, 0, 0]}
+    steps = [valid_step(_blink(data=red)), valid_step({"type": "action", "action": "light.turn_on", "target": ["light.treppe"], "data": red, "restore": True, "wait": False})]
+    assert [step["data"] for step in steps] == [red, red]
+    dev = Devices(hass)
+    for lamp in (LAMP, "light.treppe"):
+        hass.states.async_set(lamp, "on", {"brightness": 40, "color_mode": "rgb", "rgb_color": (0, 0, 255), "supported_color_modes": ["rgb"]})
+    await _alarm(hass, steps)
+    await _tick(hass, freezer, 5)
+    sent = [(name, data) for (name, value), data in zip(dev.log, dev.data, strict=True) if value == "on"]
+    assert sum(name == LAMP for name, _ in sent) >= 2 and sum(name == "light.treppe" for name, _ in sent) == 1
+    assert all(data["rgb_color"] == [255, 0, 0] for _, data in sent)
+    start = len(dev.log)
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    back = {name: data for (name, value), data in zip(dev.log[start:], dev.data[start:], strict=True) if value == "on"}
+    assert {name: list(data["rgb_color"]) for name, data in back.items()} == {LAMP: [0, 0, 255], "light.treppe": [0, 0, 255]}
+
+
 async def test_the_timeline_names_blinking_once(hass: HomeAssistant, freezer) -> None:
     Devices(hass)
     entry = await _alarm(hass, [_blink()])

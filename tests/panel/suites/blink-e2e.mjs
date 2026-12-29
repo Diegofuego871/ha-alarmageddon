@@ -152,8 +152,34 @@ for (const lang of ["de", "en"]) {
     await click('#ag-step [data-wf="apply"]');
     msg = await saved();
     check(`${tag}: wieder aktiv, ohne Rest der Angabe`, !("off" in msg.workflows.away[1]), JSON.stringify(msg.workflows.away[1]));
+    // ----- Endloses, deaktiviertes Blinken in andere Listen: verschieben und kopieren passen es an, statt dass das Speichern scheitert -----
+    await s.sim("const x=window.__systems.find((v) => v.entry_id === 'e_haus'); const b={ type: 'action', action: 'light.turn_on', target: ['light.flur'], data: {}, restore: true, wait: false, blink: { every: 1, seconds: 0 }, off: true }; x.workflows.away = [b, { ...b }]; x.workflows_armed = {}; x.workflows_disarmed = {}; return 1");
+    await s.ev("r.host._fetch(); return 1");
+    await s.waitFor("return r.querySelectorAll('.ag-wf-main > .ag-wf-step.ag-stepoff').length === 2");
+    await s.ev("const a=r.host.actions; return a._moveAcross(0, 'main', 'armed', 0).then(() => a._relocate({ trigger: 'away', zone: 'main', index: 0 }, { trigger: 'away', zone: 'disarmed', at: 0 }, true)).then(() => 1)");
+    const calls = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').length");
+    msg = await saved();
+    const moved = [msg.workflows_armed?.away?.[0], msg.workflows_disarmed?.away?.[0], msg.workflows.away?.[0]];
+    check(`${tag}: beim Verschieben und Kopieren bekommt endloses Blinken eine Dauer, "deaktiviert" wandert mit`, JSON.stringify(moved.map((x) => [x?.blink?.seconds, x?.off])) === "[[30,true],[30,true],[0,true]]", JSON.stringify(moved));
+    check(`${tag}: das Speichern gelingt`, calls + 1 === await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').length") && await s.waitFor("const b=r.querySelector('.ag-foot [data-wf=\"save\"]'); return !b || b.disabled"));
     check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
     await s.ctx.close();
+
+    // ----- Assistent, Schritt "Fertig": derselbe Test mit derselben Auswahl -----
+    const w = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=notify" });
+    await w.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'notify'");
+    await w.ev("r.host.wizard.go('done'); return 1");
+    await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"]:not([disabled])')");
+    await w.tap('[data-wz="wf-test"]');
+    check(`${tag}: Assistent: zuerst die Auswahl, noch kein Test`, await w.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')") && await w.sim("return !window.__calls.some((c) => c.type === 'alarmageddon/test_workflow')"));
+    await w.page.screenshot({ path: `${outDir}blink-assistent-${lang}-${mobile ? "handy" : "desktop"}.png` });
+    await w.tap('#ag-step [data-keys="0"]');
+    await w.tap('#ag-step [data-wf="tp-go"]');
+    check(`${tag}: Assistent: der Knopf wird zu Stopp, gesendet ist die Auswahl`, await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"].ag-running')") && await w.sim("const t=window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1); return t.steps.length > 0 && t.steps[0].type !== 'notify'"));
+    await w.tap('[data-wz="wf-test"]');
+    check(`${tag}: Assistent: Stopp beendet den Test ohne Fenster`, await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"]:not(.ag-running)')") && await w.ev("return !r.getElementById('ag-step').open"));
+    check(`${tag}: Assistent: keine Fehler`, !w.errors.length, w.errors.join(" | "));
+    await w.ctx.close();
   }
 }
 await browser.close();

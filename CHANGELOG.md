@@ -15,7 +15,7 @@ Lights in colour, blinking in one step, and a test that runs only what you selec
 
 - **Colour:** "Switch device" sets the colour of a light when switching it on, with six ready-made colours or one of your own. Shown for lights that support colours.
 - **Blink:** lights, sockets and switches blink in one step, with a rhythm of 1 to 60 seconds, for a fixed time or until the alarm system is disarmed. After that the device is as it was before. No more groups of on, wait and off.
-- **Choose what to test:** "Test" now first opens a window with all steps selected. Untick single steps, for example the siren, and run the rest. The selection is never saved: a real alarm always runs all active steps.
+- **Choose what to test:** "Test" now first opens a window with all steps selected. Untick single steps, for example the siren, and run the rest. The same applies to the test in the setup wizard. The selection is never saved: a real alarm always runs all active steps.
 - **Deactivate a step:** every step and every group has the button "Deactivate" at the bottom of its window, for example to prepare something. It is greyed out in the list and does not run, not even in a real alarm, until you press "Activate". A warning says so before.
 
 ## [2.42.0] - 2026-12-24

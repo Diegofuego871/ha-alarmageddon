@@ -126,7 +126,12 @@ for (const lang of ["de", "en"]) {
       await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done' && !!r.querySelector('[data-wz=\"wf-test\"]')");
       await cycle(s, "Assistent: Testmeldung Alarm bei Fertig", '[data-wz="nt-test"][data-group="alarm"]');
       await cycle(s, "Assistent: Testmeldung Wartung bei Fertig", '[data-wz="nt-test"][data-group="maintenance"]');
-      await cycle(s, "Assistent: Alarmaktionen testen", '[data-wz="wf-test"]');
+      // Auch hier zuerst die Auswahl der Schritte (2.43.0)
+      const go = async () => {
+        await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')");
+        await s.ev("r.querySelector('#ag-step [data-wf=\"tp-go\"]').click(); return 1");
+      };
+      await cycle(s, "Assistent: Alarmaktionen testen", '[data-wz="wf-test"]', '[data-wz="wf-test"]', { before: go });
       check(`${tag}: keine Fehler in der Konsole (Assistent)`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }

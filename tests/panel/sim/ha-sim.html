@@ -1384,6 +1384,12 @@
       for (const key of ["workflows", "workflows_armed", "workflows_after", "workflows_arming", "workflows_entry", "workflows_disarmed", "workflows_report"]) {
         if (Object.values(msg[key] || {}).some((list) => (list || []).some(badWaitUndo))) throw err("invalid_format", "wait_undo only on an action, true or false");
       }
+      // Blinken ohne Dauer (2.43.0): wie der Server nur im Alarm und direkt in den Listen der Verzögerungen (schemas._blink_ends)
+      const forever = (x) => x.blink?.seconds === 0;
+      for (const key of ["workflows_armed", "workflows_after", "workflows_disarmed", "workflows_report", "workflows_arming", "workflows_entry"]) {
+        const delay = ["workflows_arming", "workflows_entry"].includes(key);
+        if (Object.values(msg[key] || {}).some((list) => (list || []).some((x) => (!delay && forever(x)) || (x.steps || []).some(forever)))) throw err("invalid_format", "blinking outside the alarm actions needs a duration");
+      }
       const state = () => JSON.stringify([sys.workflows, sys.workflows_armed || {}, sys.workflows_after || {}, sys.workflow_end || {}, sys.workflows_arming || {}, sys.workflows_entry || {}, sys.workflows_disarmed || {}, sys.workflows_report || {}, sys.event_notify_own || {}]);
       const before = state();
       sys.workflows = keep(msg.workflows);

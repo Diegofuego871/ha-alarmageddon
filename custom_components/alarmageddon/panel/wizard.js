@@ -1221,9 +1221,9 @@ export class WizardUi {
     } else if (act === "wf-test") {
       // Die Ansicht der Aktionen ist hier nicht eingebettet: danach den Schritt selbst neu zeichnen (Knopf rot bzw. wieder Play)
       const s = this.system;
-      h.actions.test(Boolean(s?.workflow_running && s?.workflow_test)).then(() => {
-        if (this.active && this.step === "done") this.render();
-      });
+      const redraw = () => this.active && this.step === "done" && this.render();
+      if (s?.workflow_running && s?.workflow_test) h.actions.test(true).then(redraw);
+      else h.actions.openTest(redraw); // dieselbe Auswahl der Schritte wie unter "Aktionen" (2.43.0)
     } else return false;
     return true;
   }
