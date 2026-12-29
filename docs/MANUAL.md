@@ -531,7 +531,7 @@ Details for those who want to know exactly.
 | First step after the alarm triggers | 8 s at most (watchdog) |
 | Wait and sound duration | 0 to 3600 s per step, up to 40 steps per flow |
 | Action group | 1 to 100 rounds or 1 to 3600 s, at most 10 actions, at least 1 s per round |
-| Test of the alarm actions | Ends after 60 s at the latest |
+| Test of the alarm actions | Step by step: at most 10 s per step. As in an alarm: at most 60 s per phase |
 | Low battery, sensor unreachable | Below 20 % at 3 checks in a row (every 15 minutes), after 60 minutes (all adjustable) |
 | HealthCheck | Up to 5 services, interval 1 minute to 24 hours, at most 10 s per call, on a change of the self-test at most once a minute per service; log: single calls 24 hours, hourly values 30 days, daily values and events one year (at most 1000 events per service) |
 | Kept per alarm system | Events and alarms for one year (at most 5000 events and 200 alarms with 300 entries each, with actions and notifications at most 600); backups are shared by all alarm systems: 10 of your own plus the automatic ones (5 by default) |
@@ -586,9 +586,14 @@ Details for those who want to know exactly.
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/blink-en.png" alt="Switch device with the action Blink: rhythm 2 seconds, until the alarm system is disarmed, colour red" width="100%"></p>
 
 - **Deactivate a step (since 2.43.0):** every step and every group has the button "Deactivate" at the bottom of its window, for example to prepare something. After a confirmation the step no longer runs, **not even in a real alarm**, until you switch it on again with the same button, which is then called "Activate". It keeps its settings and stands greyed out in the list with the pill "Deactivated". This applies once you save. If the push message of the flow is deactivated, the standard message goes out in an alarm. If you only want to leave something out while testing, untick it in the window of the test.
-- **Test:** "Test" first opens a window with all steps, all active ones are selected (since 2.43.0). Untick what should not run, for example the siren, and start with "Run test". The selection applies only to this one test and is never saved. The test runs the saved flow without an alarm and stops after 60 seconds at the latest. A real alarm during a test starts the real flow at once.
+- **Test (rebuilt in 2.44.0):** "Test actions" opens a full-screen window with every phase of the flow, from arming to disarmed: its message and its steps. Everything active is selected. Switch off a whole phase, a whole group or single steps, also inside a group, and press "Start test". The selection applies only to this one test and is never saved. The test runs the saved flow without an alarm.
+  - **Step by step** (default): every selected step runs on its own for at most 10 seconds. Waits and repetitions are left out, so every step gets its turn. "Skip" goes to the next step.
+  - **As in an alarm:** with the real waits and repetitions, for at most 60 seconds per phase. "Next phase" goes on. What did not get its turn is marked as skipped.
+  - **Result:** a check mark means that Home Assistant accepted the command, not that the device really did it. On an error the cause is shown, for example "Hall light: not available". The play button runs a single step again, "New selection" leads back.
+  - **What really happens:** messages go to their real recipients, health check reports to their service, sirens sound. Afterwards the devices are put back as they were. **Locks, scenes and scripts are not put back.** "Acknowledge alarm" never runs in a test.
+  - **Priority:** arming, disarming, a silent alarm or an alarm ends the test at once and starts the real flow. Closing the window ends the test too. If you close the app, the test runs to its end; "Stop test" at the bottom ends it.
 
-<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/test-pick-en.png" alt="The window before the test: all steps with check boxes, Wait is unticked, 4 of 5 selected" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/test-pick-en.png" alt="Test actions in full screen: the phases with their messages and steps, one step is switched off" width="100%"></p>
 
 - **Media players** fetch the sounds from Home Assistant, so they must reach its local URL (Settings → System → Network).
 - **Buttons of the alarm notification:** "Open" (on by default), "Silence alarm sound" (stops the steps, the alarm stays; on a locked phone protected like "Acknowledge" since 2.40.0), "Acknowledge" (on by default; ends the alarm, the alarm system stays armed and alarms again at the next trigger; if acknowledging asks for the code, iOS asks for Face ID or the passcode on a locked phone since 2.17.4, as for "Disarm", Android does not) and "Disarm" (iOS asks for Face ID or the passcode, Android does not).

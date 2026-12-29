@@ -1034,7 +1034,7 @@ export class WizardUi {
     const trig = h.actions.trigger;
     // Wie jeder Play-Knopf (Vorgabe des Nutzers 2026-11-17): rot mit Stopp, solange der Test läuft; ohne Aktionen gesperrt
     const running = Boolean(s.workflow_running && s.workflow_test);
-    const steps = h.actions.ensureDraft() ? h.actions.steps().length : 0;
+    const steps = Boolean(h.actions.ensureDraft() && h.actions.testrun.any());
     const testLabel = this._t(running ? "playStop" : "wzTestActions");
     const testBtn = `<button type="button" class="ag-btn ${running ? "ag-running" : ""}" data-wz="wf-test" aria-label="${esc(testLabel)}" title="${esc(testLabel)}" ${!running && (s.workflow_running || !steps) ? "disabled" : ""}>${ic(running ? "stop" : "play", 16)}${esc(testLabel)}</button>`;
     // Ohne "Aktionen pro Modus" gilt ein Ablauf für alle Modi: dann ohne Namen des Modus
@@ -1223,7 +1223,7 @@ export class WizardUi {
       const s = this.system;
       const redraw = () => this.active && this.step === "done" && this.render();
       if (s?.workflow_running && s?.workflow_test) h.actions.test(true).then(redraw);
-      else h.actions.openTest(redraw); // dieselbe Auswahl der Schritte wie unter "Aktionen" (2.43.0)
+      else h.actions.openTest(redraw); // dasselbe Fenster wie unter "Aktionen" (2.44.0)
     } else return false;
     return true;
   }

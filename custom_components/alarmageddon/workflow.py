@@ -41,6 +41,7 @@ from .const import (
     GROUP_MAX_ROUNDS,
     GROUP_MIN_ROUND,
     MAX_CUSTOM_SECONDS,
+    CONF_WORKFLOW_END,
     CONF_WORKFLOWS,
     CONF_WORKFLOWS_AFTER,
     CONF_WORKFLOWS_ARMED,
@@ -60,6 +61,7 @@ from .schemas import active_steps, split_mixed
 from . import selftest
 from .sound_loop import LOOP_MAX_SECONDS, loop_url
 from .startup import STARTUP_POLL, async_get_startup, is_there
+from .testrun import TEST_REF, TestRun
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -261,6 +263,8 @@ _LANE: ContextVar[str | None] = ContextVar("alarmageddon_lane", default=None)
 # Läuft der Code in einer Aktions-Gruppe? Dort gilt je Gerät nur ein vorgemerkter Gegendienst (siehe _plan_undo). Die Aufgabe der Gruppe
 # setzt die Marke, die Aufgaben ihrer Schritte erben sie.
 _IN_GROUP: ContextVar[bool] = ContextVar("alarmageddon_in_group", default=False)
+# Der Schritt eines Testlaufs (testrun.py), zu dem der laufende Code gehört: so gehört jeder gescheiterte Aufruf zu seinem Schritt
+_TESTED: ContextVar[str | None] = ContextVar("alarmageddon_tested", default=None)
 
 
 def _retrieve(task: asyncio.Task) -> None:
@@ -287,6 +291,15 @@ def step_entities(step: dict[str, Any]) -> list[str]:
     if step.get("type") == "action" and (step.get("restore", False) or "blink" in step):
         return [e for e in step.get("target", []) if e.split(".")[0] in RESTORABLE_DOMAINS]
     return []
+
+
+def switched_entities(step: dict[str, Any]) -> list[str]:
+    """Alle Geräte, die ein Schritt schaltet und deren Stand sich wieder herstellen lässt, auch ohne "Rückgängig" (für einen Testlauf)."""
+    if step.get("type") == "group":
+        return sorted({entity for item in group_steps(step) for entity in switched_entities(item)})
+    if step.get("type") in ("sound", "chime", "dechime", "prealarm"):
+        return list(step.get("players", []))
+    return [e for e in step.get("target", []) if e.split(".")[0] in RESTORABLE_DOMAINS] if step.get("type") == "action" else []
 
 
 class WorkflowRunner:
@@ -337,6 +350,82 @@ class WorkflowRunner:
         # Nachalarme des laufenden Alarms (1.87.0, Entscheid des Nutzers 2026-11-24), höchstens realarm_count
         self._realarms = 0
         self._busy_event = asyncio.Event()
+        self._test_lock = asyncio.Lock()  # zwei Testläufe beginnen nie zugleich (zwei offene Fenster, ein doppelter Tipp)
+        self.testrun: TestRun | None = None  # der laufende oder letzte Testlauf über mehrere Phasen (2.44.0)
+
+    # ----- Testlauf über alle Phasen (2.44.0, testrun.py) -----
+
+    @property
+    def state(self) -> str:
+        return str(self._ctl.state)
+
+    @property
+    def testing(self) -> str | None:
+        """Der Auslöser, solange ein Testlauf läuft und kein echter Ablauf begonnen hat; auch zwischen zwei Schritten."""
+        if self.testrun is None or not self.testrun.active or (self._run is not None and not self._run.get("test") and not self._run.get("after")):
+            return None
+        return self.testrun.trigger
+
+    async def async_test(self, trigger: str, mode: str, phases: list[dict[str, Any]], again: bool = False) -> TestRun | None:
+        """
+        Einen Testlauf starten; ein laufender Test endet zuerst. `again`: einzelne Schritte nochmals, die übrigen Ergebnisse bleiben stehen. None: es
+        läuft schon etwas Echtes (Alarm, eine Verzögerung mit ihren Tönen, Aktionen nach dem Quittieren).
+        """
+        async with self._test_lock:
+            before = self.testrun
+            if before is not None and before.active:
+                await before.async_stop()
+            await self.async_leave_test()
+            if self._run is not None or self.state == AlarmControlPanelState.TRIGGERED:
+                return None  # auch, wenn während des Wartens etwas Echtes begann
+            self.testrun = TestRun(self, trigger, mode, phases, before if again else None)
+            self.testrun.start()
+            return self.testrun
+
+    async def async_leave_test(self) -> None:
+        """Den laufenden Test beenden und seine Geräte zurückstellen. Nie einen echten Ablauf."""
+        if self._run is not None and self._run.get("test"):
+            await self.async_stop()
+
+    async def _yield_test(self) -> None:
+        """
+        Eine Verzögerung, das Scharfschalten, das Deaktivieren oder ein stiller Alarm beginnt: ihre Aktionen warten nie auf einen Testlauf, der Minuten dauern
+        kann. Er ist schon abgebrochen (_on_change, _on_event), hier kehren seine Geräte zurück, höchstens HANDOVER_TIMEOUT lang.
+        """
+        if self.testrun is None or self.testrun.state != "aborted" or self._run is None or not self._run.get("plan"):
+            return
+        try:
+            await self._watched(self.async_leave_test(), HANDOVER_TIMEOUT, "test")
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - das Ende des Testlaufs hält die Aktionen nie auf
+            _LOGGER.exception("%s: ending the test of the alarm actions failed", self.entry.title)
+
+    @callback
+    def _abort_test(self) -> None:
+        if self.testrun is not None:
+            self.testrun.abort()
+
+    async def async_sleep(self, seconds: float) -> None:
+        await self._sleep(seconds)
+
+    def test_delay(self, phase: str, mode: str) -> int:
+        """Die eingestellte Verzögerung einer Phase ("arming", "entry") in einem Modus; 0: keine."""
+        if mode not in self._ctl.modes:
+            return 0
+        return self._ctl.exit_delay(mode) if phase == "arming" else self._ctl.longest_entry_delay(mode) or self._ctl.entry_delay_for(mode)
+
+    def alarm_recipients(self, step: dict[str, Any]) -> list[str]:
+        return self._notifier.alarm_recipients(step)
+
+    def send_test_notice(self, kind: str | None, trigger: str) -> list[str]:
+        """Die gespeicherte feste Meldung einer Phase als Testmeldung senden; gibt ihre Empfänger zurück."""
+        if kind == "end":
+            own = ((self.entry.options.get(CONF_WORKFLOW_END) or {}).get(trigger) or {}).get("notify")
+            own = own if isinstance(own, dict) and own.get("enabled") else {}
+            self._notifier.send_alarm_end(None, test=True, own=own or {"enabled": True})
+            return self._notifier.alarm_recipients(own)
+        return self._notifier.send_event_test(kind, trigger, self._notifier.notice(kind, trigger))
 
     # ----- Konfiguration -----
 
@@ -580,6 +669,7 @@ class WorkflowRunner:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        self._abort_test()
         self._cancel_timers()
         self._cancel_guard()
         self._hc_release(False)  # ein Neuladen beendet den Alarm nicht: die Pause bleibt nicht hängen, nach dem Start gilt sie wieder
@@ -625,6 +715,7 @@ class WorkflowRunner:
             self._mode_seen = self._ctl.mode
         if state == previous:
             return
+        self._abort_test()  # die Anlage wurde wirklich geschaltet oder löst aus: ein Testlauf endet, bevor irgendetwas davon startet
         if state == AlarmControlPanelState.TRIGGERED:
             self._realarms = 0
             # Hauptablauf des Alarms (Modus oder "Immer aktiv"); ein zweiter Ablauf kommt in async_run aus demselben Plan dazu
@@ -723,6 +814,7 @@ class WorkflowRunner:
         Quittieren: unter Aufsicht, endet von selbst, stellt nichts zurück. Ein Alarm hat Vorrang und bricht ihn ab, Deaktivieren
         ebenso; läuft noch ein solcher Lauf (rasch hintereinander scharf geschaltet), ersetzt ihn der neue.
         """
+        await self._yield_test()
         if self._run is not None and self._run.get("phase") in ("arming", "disarmed"):
             # Die Ausgangsverzögerung ist um: ihre Aktionen enden hier, auch wenn danach nichts folgt. Ebenso der Ton beim
             # Deaktivieren, der noch läuft, wenn wieder scharf geschaltet wird (1.27.0)
@@ -805,6 +897,7 @@ class WorkflowRunner:
     async def _start_delay(self, mode: str | None, resumed: bool = False) -> None:
         """Aktionen einer Verzögerung starten. Sie sind Zusatz: scheitert ihr Start, steht es im Log, Automat und Alarm laufen weiter."""
         try:
+            await self._yield_test()
             await self.async_run_delay(mode, resumed)
         except asyncio.CancelledError:
             raise
@@ -836,12 +929,7 @@ class WorkflowRunner:
 
     def _test_delay(self, step: dict[str, Any]) -> int:
         """Die eingestellte Verzögerung des Modus, den der Test gerade prüft: Ausgang beim Aktivierungston, Eingang beim Voralarm."""
-        mode = (self._run or {}).get("trigger")
-        if mode not in self._ctl.modes:
-            return 0
-        if step.get("type") == "chime":
-            return self._ctl.exit_delay(mode)
-        return self._ctl.longest_entry_delay(mode) or self._ctl.entry_delay_for(mode)
+        return self.test_delay("arming" if step.get("type") == "chime" else "entry", str((self._run or {}).get("trigger")))
 
     def steps_after(self, trigger: str) -> list[dict[str, Any]]:
         return active_steps((self.entry.options.get(CONF_WORKFLOWS_AFTER) or {}).get(trigger))
@@ -875,6 +963,7 @@ class WorkflowRunner:
     @callback
     def _on_event(self, kind: str, data: dict[str, Any]) -> None:
         if kind == "sensor_report":
+            self._abort_test()
             self.hass.async_create_task(self._start_report(data.get("scope")))
         elif kind == "sensor_again":
             self.hass.async_create_task(self._realarm())
@@ -928,6 +1017,7 @@ class WorkflowRunner:
     async def _start_report(self, scope: str | None) -> None:
         """Aktionen eines stillen Alarms starten. Sie sind Zusatz: scheitert ihr Start, steht es im Log, Automat und Alarm laufen weiter."""
         try:
+            await self._yield_test()
             await self.async_run_report(scope)
         except asyncio.CancelledError:
             raise
@@ -979,6 +1069,7 @@ class WorkflowRunner:
         es im Log, Automat und Alarm laufen weiter.
         """
         try:
+            await self._yield_test()
             if self._run is not None and self._run.get("phase") in SIDE_PHASES:
                 await self._stop_side_run()
             await self.async_run_disarmed(mode)
@@ -1045,10 +1136,12 @@ class WorkflowRunner:
 
     # ----- Ablauf -----
 
-    async def async_run(self, trigger: str, test: bool = False, steps: list[dict[str, Any]] | None = None, previous: dict[str, Any] | None = None) -> bool:
+    async def async_run(self, trigger: str, test: bool = False, steps: list[dict[str, Any]] | None = None, previous: dict[str, Any] | None = None,
+                        limit: float = TEST_SECONDS, plan: TestRun | None = None) -> bool:
         """
         Ablauf starten. Mit `steps` (nur im Test) läuft genau diese Liste statt des gespeicherten Ablaufs: so lässt sich ein
         einzelner Schritt testen, auch einer, der noch nicht gespeichert ist. Test und Stopp wie beim ganzen Ablauf.
+        `plan`: der Testlauf, zu dem dieser Test gehört; er endet spätestens nach `limit` Sekunden.
 
         Jedes Warten hier steht unter Aufsicht des Wächters (`_watched`): nichts vor dem ersten Schritt kann ihn länger als
         seine Grenze aufhalten (tests/test_action_hang.py prüft das auch am Quelltext).
@@ -1093,6 +1186,8 @@ class WorkflowRunner:
         run: dict[str, Any] = {"trigger": trigger, "index": 0, "test": test, "snapshot": {}, "sonos": [], "steps": override}
         if not test:
             self._mark_alarm(run)
+        elif plan is not None:
+            run["plan"] = plan.id
         also = None if test else self._also(trigger)
         if also:
             # Zweiter Ablauf neben dem Hauptablauf, mit eigenem Stand (Schritt, Ende einer Wartezeit) für den Neustart
@@ -1109,7 +1204,8 @@ class WorkflowRunner:
             return False  # währenddessen deaktiviert: nichts mehr starten
         self._begin(run)
         if test:
-            self._test_timer = async_call_later(self.hass, TEST_SECONDS, partial(self._test_over))
+            # Ein Testlauf beendet seine Tests selbst; der Zeitgeber ist dort nur die Absicherung und kommt darum etwas später
+            self._test_timer = async_call_later(self.hass, limit if plan is None else limit + WATCHDOG_GRACE, partial(self._test_over))
         return True
 
     async def _end_test(self) -> None:
@@ -1127,11 +1223,16 @@ class WorkflowRunner:
         Vor dem ersten Schritt: Zustand der Geräte merken (für die Wiederherstellung beim Deaktivieren) und den Lauf speichern
         (für den Neustart). Alles hier ist Zusatz: scheitert oder hängt es, starten die Schritte trotzdem (Wächter).
         """
-        entities = sorted({e for s in steps for e in step_entities(s)})
+        # Nach einem Testlauf steht jedes Gerät wieder wie vorher, auch eines ohne "Rückgängig" (das gilt für den Alarm, nicht für eine Probe)
+        entities = sorted({e for s in steps for e in (switched_entities(s) if run.get("plan") else step_entities(s))})
         # Ein Ton des abgelösten Laufs, der noch spielt oder seinen Lautsprecher gerade zurückstellt: es gilt dessen Stand vor dem Ton (2.40.0, LOG-75).
         # Nur für Geräte dieses Alarms, die übrigen stellt der Ton selbst zurück
         tones, tones_sonos = self._tone_state(inherited)
         before = {**{e: saved for e, saved in tones.items() if e in entities}, **((inherited or {}).get("snapshot") or {})}
+        if (inherited or {}).get("plan"):
+            # Ein Testlauf merkt sich alle Geräte. Eines, das der Alarm selbst schaltet und das laut Einstellung danach so bleiben soll, stellt er nicht zurück
+            stays = {e for s in steps for e in switched_entities(s)} - set(entities)
+            before = {e: saved for e, saved in before.items() if e not in stays}
         sonos_before = [e for e in (inherited or {}).get("sonos") or [] if isinstance(e, str)] + [e for e in tones_sonos if e in entities]
         # Geräte, die ein endender Lauf (voriger Alarm, Voralarm) noch zurückstellen wollte: es gilt ihr Zustand vor jenem Lauf, nicht der
         # jetzige (der ist noch der Alarmzustand). Ihr Schnappschuss bei Sonos ist schon gemacht: nicht mit dem Alarmzustand überschreiben.
@@ -1235,6 +1336,8 @@ class WorkflowRunner:
         ob im Alarm oder im Test (Entscheid des Nutzers, 2026-11-18).
         """
         try:
+            if not ok and self.testrun is not None and self.testrun.active:
+                self.testrun.failed(_TESTED.get(), reason, targets)
             subject = selftest.call_subject(label, targets)
             if ok:
                 selftest.async_resolve(self.hass, self.entry.entry_id, "step_failed", subject)
@@ -1306,6 +1409,8 @@ class WorkflowRunner:
         if error is None:
             if run.get("after"):
                 self._finish_after(run)
+            elif run.get("plan"):
+                self._background(self._end_test_when_idle(run))
             elif run.get("test") and self._sound_only(run):
                 # Test von Tönen: ist alles gespielt, endet der Test (der Stopp-Knopf im Panel verschwindet), nicht erst nach dem Zeitfenster
                 self._background(self._end_test_when_idle(run))
@@ -1415,7 +1520,10 @@ class WorkflowRunner:
         pending = {task for task in self._side_tasks if not task.done()}
         if pending:
             await asyncio.wait(pending)
-        if self._run is run and run.get("test"):
+        if self._run is run and run.get("plan"):
+            if self.testrun is not None and self.testrun.id == run["plan"]:
+                self.testrun.idle()  # der Testlauf beendet seinen Test selbst (er lässt die Geräte noch einen Moment so stehen)
+        elif self._run is run and run.get("test"):
             self.hass.async_create_task(self.async_stop())
 
     @callback
@@ -1516,7 +1624,10 @@ class WorkflowRunner:
         """
         try:
             healthcheck = self.hass.data.get(DATA_HEALTHCHECK)
-            if healthcheck is None or healthcheck.async_report(str(step.get("check_id") or ""), str(step.get("suffix") or ""), test=test) is None:
+            sent = healthcheck.async_report(str(step.get("check_id") or ""), str(step.get("suffix") or ""), test=test) if healthcheck is not None else None
+            if test and self.testrun is not None:
+                self.testrun.watch(_TESTED.get(), sent)
+            if sent is None:
                 _LOGGER.warning("%s: a health check step of the alarm actions found no service or its suffix does not fit", self.entry.title)
                 self._selftest(False, "healthcheck.report", [], "no_service")
             else:
@@ -1606,6 +1717,22 @@ class WorkflowRunner:
         Einen Schritt ausführen. `resumable`: abgewarteter Schritt (seine Dauer zählt über Neuladen und Neustart hinweg). `place`: Stelle eines
         Schritts, der im Ablauf nebenher läuft (nur die Gruppe braucht sie, für ihren Vermerk im Lauf).
         """
+        ref, plan = step.get(TEST_REF) if test else None, self.testrun
+        if ref is None or plan is None:
+            await self._do_step(step, test, resumable, place)
+            return
+        token = _TESTED.set(ref)  # gilt für diesen Schritt und alle Aufgaben, die er startet
+        plan.began(ref)
+        try:
+            await self._do_step(step, test, resumable, place)
+        except Exception:
+            plan.failed(ref, "error")
+            raise
+        finally:
+            _TESTED.reset(token)
+            plan.ended(ref)
+
+    async def _do_step(self, step: dict[str, Any], test: bool, resumable: bool, place: int | None) -> None:
         kind = step.get("type")
         if kind == "group":
             await self._group(step, test, resumable, place)
@@ -2711,6 +2838,9 @@ class WorkflowRunner:
         # Hintergrundaufgabe (1.141.0, Code-Review N7): ein hängender Aufruf läuft nach der Grenze weiter und hielte als verfolgte Aufgabe
         # (async_create_task) Start und Stopp von Home Assistant auf, die auf alle verfolgten Aufgaben warten. Deaktivieren beendet ihn weiter (_late).
         task = self.hass.async_create_background_task(coro, f"alarmageddon step call {self.entry.entry_id}")
+        if (plan := self.testrun) is not None and plan.active and (ref := _TESTED.get()) is not None:
+            plan.calling(ref, label, True)
+            task.add_done_callback(lambda _task: plan.calling(ref, label, False))
         try:
             done, _pending = await asyncio.wait({task}, timeout=limit)
         except asyncio.CancelledError:
@@ -2885,6 +3015,11 @@ class WorkflowRunner:
                     out.update(p for p in step.get("players") or [] if isinstance(p, str))
         return out
 
+    def _alarm_restores(self, entity_id: str) -> bool:
+        """Stellt der laufende Alarm dieses Gerät beim Deaktivieren selbst zurück ("Rückgängig" an, oder ein Ton)?"""
+        plan = self._plan or self._ctl.alarm_plan()
+        return any(entity_id in step_entities(step) for flow in plan for step in self.steps(flow))
+
     def _owned_by_alarm(self, owner: dict[str, Any] | None, entity_id: str) -> bool:
         """Gehört dieses Gerät eines endenden Laufs inzwischen dem neuen Alarm? Nie ein Fehler: im Zweifel stellt der alte Lauf zurück."""
         try:
@@ -2942,10 +3077,15 @@ class WorkflowRunner:
         owner = run if owner is None else owner
         snapshot: dict[str, Any] = run.get("snapshot") or {}
         sonos = set(run.get("sonos") or [])
+
+        def give(entity_id: str, saved: dict[str, Any]) -> None:
+            if not owner.get("plan") or self._alarm_restores(entity_id):  # ein Testlauf merkt sich alle Geräte: siehe _prepare
+                self._hand_over({entity_id: saved}, [entity_id] if entity_id in sonos else [])
+
         for entity_id, saved in snapshot.items():
             if self._owned_by_alarm(owner, entity_id):
                 # Vor jedem Gerät neu gefragt: der neue Alarm kann mitten im Zurückstellen beginnen
-                self._hand_over({entity_id: saved}, [entity_id] if entity_id in sonos else [])
+                give(entity_id, saved)
                 continue
             self._mark_busy(owner, [entity_id])
             try:
@@ -2953,7 +3093,7 @@ class WorkflowRunner:
             finally:
                 self._mark_idle(owner, [entity_id])
             if self._owned_by_alarm(owner, entity_id):
-                self._hand_over({entity_id: saved}, [entity_id] if entity_id in sonos else [])  # der Alarm begann mitten darin: der Stand geht an ihn
+                give(entity_id, saved)  # der Alarm begann mitten darin: der Stand geht an ihn
 
     async def _restore_one(self, entity_id: str, saved: dict[str, Any], sonos: bool, owner: dict[str, Any] | None = None) -> None:
         """

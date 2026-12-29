@@ -1,5 +1,5 @@
-// 2.43.0 (Wünsche des Nutzers 2026-12-29): Farbe und Blinken bei "Gerät schalten", Auswahl der Schritte vor dem Test, Schritt deaktivieren.
-// Geprüft wird, was gespeichert und gesendet wird, die rote Warnung, der ausgegraute Schritt, und dass am Handy nichts aus dem Bild ragt. Je Sprache, Computer und Handy.
+// 2.43.0 (Wünsche des Nutzers 2026-12-29): Farbe und Blinken bei "Gerät schalten", Schritt deaktivieren (das Fenster "Aktionen testen" prüft testrun-e2e).
+// Geprüft wird, was gespeichert wird, die rote Warnung, der ausgegraute Schritt, und dass am Handy nichts aus dem Bild ragt. Je Sprache, Computer und Handy.
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const FITS = "const d=r.querySelector(arg); const w=d.getBoundingClientRect(); return [...d.querySelectorAll('button, input, b, small, span')].filter((e) => e.offsetParent).every((e) => { const b=e.getBoundingClientRect(); return b.left >= w.left - 0.5 && b.right <= w.right + 0.5; })";
@@ -106,45 +106,11 @@ for (const lang of ["de", "en"]) {
     await s.ev("r.querySelector(arg).scrollIntoView({ block: 'center' }); return 1", card(1));
     await shot("liste");
 
-    // ----- Auswahl vor dem Test -----
-    await s.waitFor("return !r.querySelector('.ag-foot [data-wf=\"test\"]').disabled");
-    const before = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').length");
-    await s.tap('.ag-foot [data-wf="test"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')");
-    const state = () => s.ev("return [...r.querySelectorAll('#ag-step .ag-erow:not(.ag-tp-all)')].map((x) => x.getAttribute('aria-checked')).join()");
-    check(`${tag}: alle aktiven Schritte vorgewählt, der deaktivierte nicht`, await state() === "true,false,true,true,true,true", await state());
-    check(`${tag}: das Fenster startet noch keinen Test`, await s.sim("return !window.__calls.some((c) => c.type === 'alarmageddon/test_workflow')"));
-    check(`${tag}: Fenster passt`, await s.ev(FITS, "#ag-step .ag-dlg-body"));
-    await shot("test");
-    await s.tap('#ag-step [data-keys="0"]');
-    check(`${tag}: abgewählt, die Zahl stimmt, "Alle Schritte" halb`, await state() === "false,false,true,true,true,true" && await s.ev("return r.querySelector('.ag-tp-count').textContent.includes('4') && r.querySelector('.ag-tp-all').getAttribute('aria-checked') === 'mixed'"));
-    await s.tap("#ag-step .ag-tp-all");
-    await s.tap("#ag-step .ag-tp-all");
-    check(`${tag}: ohne Schritt lässt sich nichts starten`, await state() === "false,false,false,false,false,false" && await s.ev("return r.querySelector('#ag-step [data-wf=\"tp-go\"]').disabled"));
-    for (const k of ["1", "4"]) await s.tap(`#ag-step [data-keys="${k}"]`);
-    await s.tap('#ag-step [data-wf="tp-go"]');
-    await s.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test-stop\"]')");
-    const test = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1)");
-    check(`${tag}: gesendet werden genau die gewählten Schritte, ohne "off"`, test.steps?.length === 2 && test.steps.every((x) => !("off" in x)) && test.steps[0].action === "cover.open_cover" && test.steps[1].type === "sound" && test.steps[1].sound === msg.workflows.away[4].sound && test.trigger === "away", JSON.stringify(test));
-    await s.tap('.ag-foot [data-wf="test-stop"]');
-    await s.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test\"]') && !r.querySelector('.ag-foot [data-wf=\"test\"]').disabled");
-    await s.tap('.ag-foot [data-wf="test"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')");
-    check(`${tag}: nichts gemerkt: wieder alle aktiven vorgewählt, nichts gespeichert`, await state() === "true,false,true,true,true,true" && before === await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').length"));
-    await click('#ag-step [data-wf="tp-close"]');
-
     // ----- Gruppe: einzelne Schritte darin; Aktivieren fragt nicht -----
     await s.sim("const w=window.__systems.find((x) => x.entry_id === 'e_haus').workflows; w.away[0] = { type: 'group', mode: 'count', count: 2, seconds: 60, wait: true, steps: [{ type: 'wait', seconds: 5 }, { type: 'action', action: 'light.turn_on', target: ['light.flur'], data: {}, restore: false, wait: false, off: true }] }; return 1");
     await s.ev("const p=r.host; p._fetch(); return 1");
     await s.waitFor("return !!r.querySelector('.ag-wf-main > .ag-wf-group')");
     check(`${tag}: deaktivierter Schritt in der Gruppe ausgegraut`, await s.ev("const g=r.querySelector('.ag-wf-main > .ag-wf-group'); return !g.classList.contains('ag-stepoff') && [...g.querySelectorAll('.ag-wf-glist > .ag-wf-step')].map((x) => x.classList.contains('ag-stepoff')).join() === 'false,true'"));
-    await s.tap('.ag-foot [data-wf="test"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-keys=\"0:0\"]')");
-    check(`${tag}: Gruppe halb gewählt, ihre Schritte einzeln`, await s.ev("const v=(k) => r.querySelector(`#ag-step [data-keys=\"${k}\"]`).getAttribute('aria-checked'); return [v('0:0 0:1'), v('0:0'), v('0:1')].join() === 'mixed,true,false'"));
-    await s.tap('#ag-step [data-wf="tp-go"]');
-    await s.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test-stop\"]')");
-    check(`${tag}: die Gruppe läuft im Test nur mit dem gewählten Schritt`, await s.sim("const t=window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1); return t.steps[0].type === 'group' && t.steps[0].count === 2 && t.steps[0].steps.length === 1 && t.steps[0].steps[0].type === 'wait'"));
-    await s.tap('.ag-foot [data-wf="test-stop"]');
     await click(`${card(1)} [data-wf="edit"]`);
     await s.waitFor("return !!r.querySelector('#ag-step .ag-offnote')");
     await s.tap('#ag-step [data-wf="step-off"]');
@@ -164,22 +130,6 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: das Speichern gelingt`, calls + 1 === await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').length") && await s.waitFor("const b=r.querySelector('.ag-foot [data-wf=\"save\"]'); return !b || b.disabled"));
     check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
     await s.ctx.close();
-
-    // ----- Assistent, Schritt "Fertig": derselbe Test mit derselben Auswahl -----
-    const w = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=notify" });
-    await w.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'notify'");
-    await w.ev("r.host.wizard.go('done'); return 1");
-    await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"]:not([disabled])')");
-    await w.tap('[data-wz="wf-test"]');
-    check(`${tag}: Assistent: zuerst die Auswahl, noch kein Test`, await w.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')") && await w.sim("return !window.__calls.some((c) => c.type === 'alarmageddon/test_workflow')"));
-    await w.page.screenshot({ path: `${outDir}blink-assistent-${lang}-${mobile ? "handy" : "desktop"}.png` });
-    await w.tap('#ag-step [data-keys="0"]');
-    await w.tap('#ag-step [data-wf="tp-go"]');
-    check(`${tag}: Assistent: der Knopf wird zu Stopp, gesendet ist die Auswahl`, await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"].ag-running')") && await w.sim("const t=window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1); return t.steps.length > 0 && t.steps[0].type !== 'notify'"));
-    await w.tap('[data-wz="wf-test"]');
-    check(`${tag}: Assistent: Stopp beendet den Test ohne Fenster`, await w.waitFor("return !!r.querySelector('[data-wz=\"wf-test\"]:not(.ag-running)')") && await w.ev("return !r.getElementById('ag-step').open"));
-    check(`${tag}: Assistent: keine Fehler`, !w.errors.length, w.errors.join(" | "));
-    await w.ctx.close();
   }
 }
 await browser.close();

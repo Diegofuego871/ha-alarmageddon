@@ -83,9 +83,9 @@ for (const lang of ["de", "en"]) {
     await s.tap('.ag-wf-step [data-wf="test-step-stop"]');
     check(`${tag}: Stopp am Schritt beendet den Test, alles wieder bedienbar`, await s.waitFor("return !r.querySelector('[data-wf=\"test-step-stop\"]') && !r.querySelector('.ag-wf-step [data-wf=\"test-step\"]').disabled") && await s.sim("return window.__calls.some((x) => x.type === 'alarmageddon/stop_workflow')"));
     // Ganzer Ablauf: der Knopf unten wird zum Stopp
-    await s.tap('.ag-foot [data-wf="test"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')"); // Auswahl vor dem Test (2.43.0)
-    await s.tap('#ag-step [data-wf="tp-go"]');
+    // Der Lauf im Fenster steht in testrun-e2e; hier der Stopp unten, wenn ein Test ohne Fenster weiterläuft (App neu geöffnet, anderes Gerät)
+    await s.sim("const x=window.__systems.find((v) => v.entry_id === 'e_haus'); x.workflow_running='away'; x.workflow_test=true; return 1");
+    await s.ev("r.host.actions.testSource=null; return r.host._fetch().then(() => 1)");
     check(`${tag}: Test des ganzen Ablaufs: unten Stopp, an den Schritten kein Stopp`, await s.waitFor("return !!r.querySelector('.ag-foot [data-wf=\"test-stop\"]') && !r.querySelector('[data-wf=\"test-step-stop\"]') && [...r.querySelectorAll('.ag-wf-main [data-wf=\"test-step\"]')].every((b) => !b.disabled)"));
     check(`${tag}: der Stopp-Knopf unten ist rot und pulsiert, wie der am Schritt (1.40.0); nach dem Stopp ist "Testen" wieder normal`, await s.ev("const b=r.querySelector('.ag-foot [data-wf=\"test-stop\"]'); const c=getComputedStyle(b); const v=c.backgroundColor.match(/[\\d.]+/g).map(Number); const k=c.backgroundColor.startsWith('color(') ? 255 : 1; return v[0]*k > 150 && v[0]*k > 2*v[1]*k && c.color === 'rgb(255, 255, 255)' && c.animationName !== 'none'"));
     await s.tap('.ag-foot [data-wf="test-stop"]');
@@ -319,18 +319,21 @@ for (const lang of ["de", "en"]) {
 
     // Test starten und stoppen
     check(`${tag}: Test frei nach Speichern`, await s.waitFor("return !r.querySelector('[data-wf=\"test\"]').disabled"));
+    await s.sim("window.__trms = 5000; return 1");
     await s.tap('[data-wf="test"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')"); // Auswahl vor dem Test (2.43.0)
-    await s.tap('#ag-step [data-wf="tp-go"]');
+    await s.waitFor("return !!r.querySelector('#ag-testrun [data-wf=\"tp-go\"]')"); // Fenster "Aktionen testen" (2.44.0)
+    await s.tap('#ag-testrun [data-wf="tp-go"]');
     check(`${tag}: Test läuft`, await s.waitFor("return !!r.querySelector('[data-wf=\"test-stop\"]') && !!r.querySelector('.ag-wf-head .ag-tag.warn')"));
-    const test = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/test_workflow').at(-1)");
-    check(`${tag}: Test für "Abwesend"`, test?.trigger === "away" && test?.entry_id === "e_haus" && !test?.step, JSON.stringify(test));
-    await s.tap('[data-wf="test-stop"]');
+    const test = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/test_run').at(-1)");
+    check(`${tag}: Test für "Abwesend"`, test?.trigger === "away" && test?.entry_id === "e_haus" && test?.mode === "step", JSON.stringify(test));
+    await s.tap('#ag-testrun [data-wf="tp-stop"]');
+    await s.waitFor("return !!r.querySelector('#ag-testrun .ag-tr-sum')");
+    await s.tap('#ag-testrun [data-wf="tp-close"]');
     check(`${tag}: Test gestoppt`, await s.waitFor("return !!r.querySelector('[data-wf=\"test\"]') && !r.querySelector('.ag-wf-head .ag-tag')"));
 
     // Auslöser wechseln: "Nacht" leer, gemerkt
     await s.tap('.ag-wf-head [data-trigger="night"]');
-    check(`${tag}: leerer Ablauf: nur das Plus, kein Hinweisfeld (1.26.1)`, await s.waitFor("return !r.querySelector('.ag-wf-empty, .ag-wf-main .ag-empty') && !!r.querySelector('.ag-wf-main [data-wf=\"add\"][data-at=\"0\"]') && r.querySelector('[data-wf=\"test\"]').disabled"));
+    check(`${tag}: leerer Ablauf: nur das Plus, kein Hinweisfeld (1.26.1)`, await s.waitFor("return !r.querySelector('.ag-wf-empty, .ag-wf-main .ag-empty') && !!r.querySelector('.ag-wf-main [data-wf=\"add\"][data-at=\"0\"]')"));
     // 1.63.0: die Karte unter "Alarm endet" ist aufgebaut wie die anderen festen Meldungen: "Meldung: Abschlussmeldung", darunter die Empfänger
     const closing = lang === "de" ? "Meldung: Abschlussmeldung" : "Message: closing message";
     const standard = lang === "de" ? "Standard-Empfänger" : "Standard recipients";

@@ -113,7 +113,7 @@ export function installWindows(host, root) {
     }
     if (ev.pointerType !== "mouse" || !active()) return;
     const dlg = topDialog();
-    if (!dlg) return;
+    if (!dlg || dlg.classList.contains("ag-fulldlg")) return;
     const edge = edgeAt(dlg.getBoundingClientRect(), ev.clientX, ev.clientY);
     const target = ev.composedPath().find((n) => n instanceof win.Element) || null;
     const cursor = edge && !onScrollbar(target, ev.clientX) ? CURSOR[edge] : (target?.closest?.(GRAB) && !target.closest(NOT_GRAB) && ev.composedPath().includes(dlg) ? "move" : "");

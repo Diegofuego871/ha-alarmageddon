@@ -8,7 +8,7 @@ const PLAY = "M8,5.14V19.14L19,12.14L8,5.14Z";
 const STOP = "M18,18H6V6H18V18Z";
 // Zustand eines Knopfs: rot wie --ag-error, weiss, Stopp-Symbol, Name nennt das Anhalten; oder wieder Play
 const LOOK = `const b=r.querySelector(arg); if (!b) return null; const c=getComputedStyle(b); const probe=document.createElement('i'); probe.style.color='var(--ag-error)'; r.appendChild(probe);
-  const red=getComputedStyle(probe).color; probe.remove(); return { bg: c.backgroundColor, red, fg: c.color, d: b.querySelector('svg path')?.getAttribute('d') || '', label: b.getAttribute('aria-label') || '', running: b.classList.contains('ag-running'), disabled: b.disabled };`;
+  const red=getComputedStyle(probe).color; probe.remove(); return { bg: c.backgroundColor, red, fg: c.color, d: b.querySelector('svg path')?.getAttribute('d') || '', label: b.getAttribute('aria-label') || b.textContent.trim(), running: b.classList.contains('ag-running'), disabled: b.disabled };`;
 const stopLabel = /stop|beenden|Stoppen/i;
 
 const browser = await launch();
@@ -19,7 +19,7 @@ for (const lang of ["de", "en"]) {
     const isStop = (x) => !!x && x.running && x.bg === x.red && x.fg === "rgb(255, 255, 255)" && x.d === STOP && stopLabel.test(x.label) && !x.disabled;
     const isPlay = (x) => !!x && !x.running && x.bg !== x.red && x.d === PLAY && !stopLabel.test(x.label);
     // Ein Knopf: drücken, rot und Stopp sehen, Stopp drücken, wieder Play sehen. `running`/`idle`: Selektor im jeweiligen Zustand
-    const cycle = async (s, name, idle, running = idle, { before = null } = {}) => {
+    const cycle = async (s, name, idle, running = idle, { before = null } = {}) => { // `before`: nach dem Drücken
       check(`${tag}: ${name}: vorher ein Play-Knopf`, isPlay(await look(s, idle)), JSON.stringify(await look(s, idle)));
       await s.ev("r.querySelector(arg).click(); return 1", idle);
       if (before) await before();
@@ -47,13 +47,18 @@ for (const lang of ["de", "en"]) {
       // Einmalige Tests der Meldungen lange genug "unterwegs", damit Stopp zu drücken ist
       await s.sim("window.__delay = { 'alarmageddon/test_event_notify': 4000, 'alarmageddon/test_end_notify': 4000, 'alarmageddon/test_monitor_step': 4000, 'alarmageddon/test_notify': 4000 }; return 1");
       const confirm = async () => {
-        // "Testen" unten: zuerst die Auswahl der Schritte (2.43.0)
-        if (await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')", 800)) return s.ev("r.querySelector('#ag-step [data-wf=\"tp-go\"]').click(); return 1");
         if (await s.waitFor("return r.getElementById('ag-confirm').open", 800)) await s.ev("r.querySelector('#ag-confirm [data-c=\"yes\"]').click(); return 1");
       };
       await cycle(s, "Schritt testen", '.ag-wf-main > .ag-wf-step[data-index="0"] [data-wf="test-step"]', '.ag-wf-main > .ag-wf-step[data-index="0"] [data-wf="test-step-stop"]', { before: confirm });
       await s.page.waitForTimeout(300);
-      await cycle(s, '"Testen" unten', '.ag-foot [data-wf="test"]', '.ag-foot [data-wf="test-stop"]', { before: confirm });
+      // Der Knopf öffnet das Fenster "Aktionen testen" (2.44.0, testrun-e2e); zum Stopp wird er, wenn ein Test ohne Fenster läuft (App neu geöffnet)
+      const go = async () => {
+        await s.waitFor("return r.getElementById('ag-testrun').open");
+        await s.ev("r.getElementById('ag-testrun').close(); return 1");
+        await s.sim("const x=window.__systems.find((v) => v.entry_id === 'e_haus'); x.workflow_running='away'; x.workflow_test=true; return 1");
+        await s.ev("return r.host._fetch().then(() => 1)");
+      };
+      await cycle(s, '"Testen" unten', '.ag-foot [data-wf="test"]', '.ag-foot [data-wf="test-stop"]', { before: go });
       await s.page.waitForTimeout(300);
       for (const kind of ["armed", "sensor_report"]) {
         if (await s.ev(`return r.querySelector('[data-notice="${kind}"] [data-wf="notice-on"]').getAttribute('aria-checked') !== 'true'`)) await s.tap(`[data-notice="${kind}"] [data-wf="notice-on"]`);
@@ -126,10 +131,12 @@ for (const lang of ["de", "en"]) {
       await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done' && !!r.querySelector('[data-wz=\"wf-test\"]')");
       await cycle(s, "Assistent: Testmeldung Alarm bei Fertig", '[data-wz="nt-test"][data-group="alarm"]');
       await cycle(s, "Assistent: Testmeldung Wartung bei Fertig", '[data-wz="nt-test"][data-group="maintenance"]');
-      // Auch hier zuerst die Auswahl der Schritte (2.43.0)
+      // Der Knopf öffnet das Fenster "Aktionen testen" (2.44.0, testrun-e2e); zum Stopp wird er, wenn ein Test ohne Fenster läuft (App neu geöffnet)
       const go = async () => {
-        await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"tp-go\"]')");
-        await s.ev("r.querySelector('#ag-step [data-wf=\"tp-go\"]').click(); return 1");
+        await s.waitFor("return r.getElementById('ag-testrun').open");
+        await s.ev("r.getElementById('ag-testrun').close(); return 1");
+        await s.sim("const x=window.__systems.find((v) => v.entry_id === 'e_haus'); x.workflow_running='away'; x.workflow_test=true; return 1");
+        await s.ev("return r.host._fetch().then(() => 1)");
       };
       await cycle(s, "Assistent: Alarmaktionen testen", '[data-wz="wf-test"]', '[data-wz="wf-test"]', { before: go });
       check(`${tag}: keine Fehler in der Konsole (Assistent)`, s.errors.length === 0, s.errors.join(" | "));

@@ -1423,7 +1423,52 @@
       sys.workflow_test = true;
       return { ok: true };
     }
+    // Testlauf (2.44.0) wie testrun.py: jeder Schritt der Reihe nach, Ergebnis je Kennung. window.__trfail: Kennung -> { reason, entity }; window.__trms: Dauer je Schritt
+    if (msg.type === "alarmageddon/test_run") {
+      if (sys.workflow_running && !sys.workflow_test) throw err("busy");
+      const count = (list) => list.reduce((n, x) => n + (x.type === "group" ? x.steps.length : 1), 0);
+      const known = msg.trigger === "always" ? ["report", "alarm", "end"] : ["arming", "armed", "report", "entry", "alarm", "end", "disarmed"];
+      if (!msg.phases.length || msg.phases.some((p) => !known.includes(p.phase) || count(p.steps) !== p.refs.length || (!p.notice && !p.refs.length))) throw err("invalid_format", "phases");
+      if (msg.phases.some((p) => p.steps.some((x) => x.off || (x.steps || []).some((y) => y.off)))) throw err("invalid_format", "deactivated step"); // das Panel sendet nie einen
+      const before = msg.again && window.__trun ? window.__trun.items : {};
+      const queue = msg.phases.flatMap((p) => [...(p.notice ? [[p.notice, p.phase, "notify"]] : []), ...p.steps.flatMap((x) => (x.type === "group" ? x.steps : [x])).map((x, i) => [p.refs[i], p.phase, x.type])]);
+      const run = { id: `run${Date.now()}${Math.random()}`, trigger: msg.trigger, mode: msg.mode, state: "run", items: { ...before, ...Object.fromEntries(queue.map(([ref]) => [ref, { state: "wait", reason: null, entity: null }])) } };
+      const set = (ref, state, more = {}) => (run.items[ref] = { state, reason: null, entity: null, ...more });
+      run.next = (skip = false) => {
+        clearTimeout(run.timer);
+        const now = queue.find(([ref]) => run.items[ref].state === "run");
+        if (now) skip ? set(now[0], "skip") : set(now[0], window.__trfail?.[now[0]] ? "bad" : "ok", window.__trfail?.[now[0]]);
+        if (skip && msg.mode === "real") queue.filter((q) => q[1] === now?.[1] && run.items[q[0]].state === "wait").forEach((q) => set(q[0], "skip"));
+        for (const [ref, , type] of queue) {
+          if (run.items[ref].state !== "wait") continue;
+          if (type === "acknowledge" || (type === "wait" && msg.mode === "step")) { set(ref, "skip", { reason: type }); continue; }
+          set(ref, "run");
+          run.timer = setTimeout(() => run.next(), window.__trms ?? 60);
+          return;
+        }
+        run.end("done");
+      };
+      run.end = (state) => {
+        clearTimeout(run.timer);
+        for (const [ref] of queue) if (["wait", "run"].includes(run.items[ref].state)) set(ref, "skip");
+        run.state = state;
+        sys.workflow_running = null;
+        sys.workflow_test = false;
+      };
+      window.__trun?.state === "run" && window.__trun.end("stopped");
+      window.__trun = run;
+      sys.workflow_running = msg.trigger;
+      sys.workflow_test = true;
+      run.next();
+      return JSON.parse(JSON.stringify(run));
+    }
+    if (msg.type === "alarmageddon/test_run_status") return window.__trun ? JSON.parse(JSON.stringify(window.__trun)) : null;
+    if (msg.type === "alarmageddon/test_run_skip") {
+      if (window.__trun?.state === "run") window.__trun.next(true);
+      return { ok: true };
+    }
     if (msg.type === "alarmageddon/stop_workflow") {
+      if (window.__trun?.state === "run") window.__trun.end("stopped");
       sys.workflow_running = null;
       sys.workflow_test = false;
       return { ok: true };

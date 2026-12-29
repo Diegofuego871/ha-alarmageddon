@@ -993,6 +993,10 @@ class Notifier:
                                "authenticationRequired": True, "destructive": True})
         self._send("triggered", title, message, tag=self._tag(), actions=actions, critical=step.get("critical"), volume=step.get("volume"), url=target, targets=step.get("targets"))
 
+    def alarm_recipients(self, own: dict[str, Any]) -> list[str]:
+        """Empfänger einer Alarm- oder Abschlussmeldung: die eigenen des Schritts, sonst die der Art "Alarm"."""
+        return [t for t in own.get("targets") or [] if isinstance(t, str)] or self._targets("triggered")
+
     def _ack_needs_unlock(self) -> bool:
         """Verlangt das Quittieren den Code? Nie ein Fehler: im Zweifel mit Abfrage am Handy."""
         try:

@@ -177,7 +177,7 @@ for (const lang of ["en", "de"]) {
     await page.waitForTimeout(800);
     await click('.ag-foot [data-wf="test"]')({ frame });
     await page.waitForTimeout(400);
-    await click('#ag-step [data-keys="3"]')({ frame });
+    await click('#ag-testrun [data-phase="alarm"] .ag-tr-row:last-of-type')({ frame });
     await frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.activeElement?.blur());
     await page.waitForTimeout(400);
   } });

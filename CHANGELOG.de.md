@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.44.0] - 2026-12-29
+
+Teste den ganzen Ablauf: jede Phase, jede Gruppe und jeden Schritt, mit einem Ergebnis für jeden.
+
+### Hinzugefügt
+
+- **Aktionen testen, im Vollbild:** das Fenster zeigt jetzt jede Phase des Ablaufs, vom Scharfschalten bis zum Deaktivieren, mit ihrer Meldung und ihren Schritten. Schalte ganze Phasen, ganze Gruppen oder einzelne Schritte ab, auch innerhalb einer Gruppe. Zuerst ist alles gewählt, deaktivierte Schritte laufen nie, und die Auswahl wird nie gespeichert.
+- **Zwei Arten zu testen:** "Schritt für Schritt" führt jeden gewählten Schritt einzeln höchstens 10 Sekunden aus und lässt Wartezeiten und Wiederholungen weg, so kommt jeder an die Reihe. "Wie im Alarm" behält die echten Wartezeiten und Wiederholungen, höchstens 60 Sekunden je Phase.
+- **Sehen, was geschieht:** jeder Schritt zeigt, ob er läuft, angenommen wurde, gescheitert ist oder übersprungen wurde. Du kannst einen Schritt oder eine Phase überspringen und jederzeit beenden.
+- **Ergebnis mit Ursache:** zum Beispiel "Licht Flur: nicht erreichbar" oder "Keine Antwort innerhalb von 10 s". Ein einzelner Schritt lässt sich mit einem Tipp nochmals ausführen.
+
+### Geändert
+
+- **Knopf "Aktionen testen":** er trägt jetzt auch auf dem Handy Symbol und Text und testet auch einen Ablauf, der nur Meldungen hat. Der Einrichtungsassistent nutzt dasselbe Fenster.
+- **Meldungen gehören zum Test:** die Meldungen der Phasen gehen an ihre echten Empfänger, HealthCheck-Berichte an ihren Dienst. Nach dem Test stehen die Geräte wieder wie vorher, ausser Schlösser, Szenen und Skripte. Scharfschalten, Deaktivieren, ein stiller Alarm oder ein Alarm beendet einen Test sofort.
+
 ## [2.43.0] - 2026-12-29
 
 Licht in Farbe, Blinken in einem Schritt und ein Test, der nur ausführt, was du anwählst.
@@ -4791,6 +4807,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.44.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.44.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0

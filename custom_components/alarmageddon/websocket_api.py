@@ -161,6 +161,7 @@ from .devices import battery_of, device_field, device_sensors, display_name, fre
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
+from .testrun import phases_fit, valid_phases
 from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
@@ -201,6 +202,9 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_test_end_notify)
     websocket_api.async_register_command(hass, ws_save_workflows)
     websocket_api.async_register_command(hass, ws_test_workflow)
+    websocket_api.async_register_command(hass, ws_test_run)
+    websocket_api.async_register_command(hass, ws_test_run_status)
+    websocket_api.async_register_command(hass, ws_test_run_skip)
     websocket_api.async_register_command(hass, ws_stop_workflow)
     websocket_api.async_register_command(hass, ws_acknowledge)
     websocket_api.async_register_command(hass, ws_delete_recording)
@@ -488,6 +492,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         ctl = entry.runtime_data.controller
         zones = {mode: ctl.zone(mode) for mode in ctl.modes}
         chosen |= {e for members in zones.values() for e in members} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or []) | ctl.locks()
+        testing = entry.runtime_data.workflow.testing if entry.runtime_data.workflow else None  # Testlauf, auch zwischen zwei Schritten
         systems.append(
             {
                 "entry_id": entry.entry_id,
@@ -552,8 +557,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                     for trigger in WORKFLOW_TRIGGERS
                 } if entry.runtime_data.notifier else {},
                 # Läuft gerade ein Alarm oder ein Test (die Aktionen nach dem Quittieren zählen nicht dazu)
-                "workflow_running": _alarm_run(entry).get("trigger"),
-                "workflow_test": bool((entry.runtime_data.workflow.running or {}).get("test")) if entry.runtime_data.workflow else False,
+                "workflow_running": _alarm_run(entry).get("trigger") or testing,
+                "workflow_test": bool(testing or (entry.runtime_data.workflow and (entry.runtime_data.workflow.running or {}).get("test"))),
                 "has_code": ctl.has_code,
                 # Der neueste Alarm, den noch niemand gesehen hat (roter Kreis im Kopf des Panels, 1.82.0): nur Kennung und ob er noch läuft
                 "alarm_unseen": ({"id": unseen["id"], "running": unseen.get("end") is None} if (unseen := entry.runtime_data.recorder.unseen if entry.runtime_data.recorder else None) else None),
@@ -1639,6 +1644,8 @@ async def ws_test_workflow(hass: HomeAssistant, connection, msg: dict[str, Any])
     if (entry := _entry(hass, connection, msg)) is None:
         return
     runner = entry.runtime_data.workflow
+    if runner.testing:
+        await runner.testrun.async_stop()  # auch zwischen zwei Schritten eines Testlaufs
     if runner.running and runner.running.get("test"):
         # Ein neuer Test beendet den laufenden (die Geräte kehren zurück): es läuft immer nur einer, und ein Test, der längst fertig ist
         # und nur noch auf sein Zeitfenster wartet, sperrt keinen weiteren
@@ -1651,6 +1658,57 @@ async def ws_test_workflow(hass: HomeAssistant, connection, msg: dict[str, Any])
     if steps == [] or not await runner.async_run(msg["trigger"], test=True, steps=steps):
         connection.send_error(msg["id"], "empty", "No steps for this alarm")
         return
+    connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/test_run",
+        vol.Required("entry_id"): str,
+        vol.Required("trigger"): vol.In(WORKFLOW_TRIGGERS),
+        # "step": jeder Schritt für sich, ohne Wartezeiten; "real": wie im Alarm
+        vol.Required("mode"): vol.In(("step", "real")),
+        vol.Required("phases"): valid_phases,
+        # Einzelne Schritte nach einem Testlauf nochmals: die übrigen Ergebnisse bleiben stehen
+        vol.Optional("again", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_run(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Testlauf über die gewählten Phasen und Schritte (2.44.0). Gespeichert wird nichts; den Stand liefert test_run_status."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    if not phases_fit(msg["trigger"], msg["phases"]):
+        connection.send_error(msg["id"], "invalid_format", "This phase does not exist for this trigger")
+        return
+    run = await entry.runtime_data.workflow.async_test(msg["trigger"], msg["mode"], msg["phases"], msg["again"])
+    if run is None:
+        connection.send_error(msg["id"], "busy", "Alarm actions are already running")
+        return
+    connection.send_result(msg["id"], run.as_dict())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_run_status", vol.Required("entry_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_run_status(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Stand des laufenden oder letzten Testlaufs; None ohne einen (auch nach einem Neuladen der Anlage)."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    run = entry.runtime_data.workflow.testrun
+    connection.send_result(msg["id"], run.as_dict() if run is not None else None)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_run_skip", vol.Required("entry_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_run_skip(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Im Testlauf zum nächsten Schritt (Schritt für Schritt) oder zur nächsten Phase (wie im Alarm)."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    if entry.runtime_data.workflow.testing:
+        entry.runtime_data.workflow.testrun.skip()
     connection.send_result(msg["id"], {"ok": True})
 
 
@@ -1793,7 +1851,10 @@ async def ws_stop_workflow(hass: HomeAssistant, connection, msg: dict[str, Any])
     if runner.running and not runner.running.get("test"):
         connection.send_error(msg["id"], "alarm_running", "Disarm to stop a real alarm")
         return
-    await runner.async_stop()
+    if runner.testing:
+        await runner.testrun.async_stop()
+    else:
+        await runner.async_stop()
     connection.send_result(msg["id"], {"ok": True})
 
 

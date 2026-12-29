@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.44.0] - 2026-12-29
+
+Test the whole flow: every phase, every group and every step, with a result for each.
+
+### Added
+
+- **Test actions, in full screen:** the window now shows every phase of the flow, from arming to disarmed, with its message and its steps. Switch off whole phases, whole groups or single steps, also inside a group. Everything is selected at first, deactivated steps never run, and the selection is never saved.
+- **Two ways to test:** "Step by step" runs every selected step one at a time for at most 10 seconds and leaves out waits and repetitions, so every step gets its turn. "As in an alarm" keeps the real waits and repetitions, for at most 60 seconds per phase.
+- **See what happens:** each step shows whether it is running, was accepted, failed or was skipped. You can skip a step or a phase and stop at any time.
+- **Result with cause:** for example "Hall light: not available" or "No answer within 10 s". Run a single step again with one tap.
+
+### Changed
+
+- **Button "Test actions":** it now has an icon and text on the phone too, and also tests a flow that only has messages. The setup wizard uses the same window.
+- **Messages are part of the test:** the messages of the phases go to their real recipients, health check reports to their service. After the test the devices are put back as they were, except locks, scenes and scripts. Arming, disarming, a silent alarm or an alarm ends a test at once.
+
 ## [2.43.0] - 2026-12-29
 
 Lights in colour, blinking in one step, and a test that runs only what you select.
@@ -4791,6 +4807,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.44.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.44.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0

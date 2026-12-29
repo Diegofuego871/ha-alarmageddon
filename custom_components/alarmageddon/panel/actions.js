@@ -7,6 +7,7 @@ const V = new URL(import.meta.url).search;
 const { ic, esc, txt, fmtDur, soundSrc, dropSoundSrc, stopSound, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
+const { TestRunUi } = await import(`./testrun.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
 const { isCustom, customList, customName, uploadHtml, uploadError, uploadSound } = await import(`./customsounds.js${V}`);
 
@@ -479,6 +480,7 @@ export class ActionsUi {
     this.edit = null; // { index, insert, form, q, error, open }
     this.drag = null;
     this.mon = new MonitorUi(this); // Reiter "Überwachung" (1.48.0)
+    this.testrun = new TestRunUi(this); // Fenster "Aktionen testen" (2.44.0)
     this.xfer = new XferUi(this); // Aktion verschieben oder kopieren (1.85.0)
     this._rev = 0; // zählt jede Änderung der Listen im Entwurf ("Rückgängig" gilt nur, solange nichts anderes geändert wurde)
     this.previewing = null; // URL des Tons, der gerade auf diesem Gerät läuft
@@ -1246,16 +1248,14 @@ export class ActionsUi {
     return `<button class="ag-iconbtn" data-wf="test-step" data-index="${i}" ${busy ? "disabled" : ""} aria-label="${esc(this._t("stepTest"))}" title="${esc(busy ? this._t("stepTestBusy") : this._t("stepTest"))}">${ic("play", 18)}</button>`;
   }
 
-  // "Testen" steht unten bei den anderen Knöpfen (auf dem Handy nur das Symbol, damit alle drei Platz haben)
+  // "Aktionen testen" steht unten bei den anderen Knöpfen, seit 2.44.0 auch auf dem Handy mit Text (Wunsch des Nutzers 2026-12-29)
   _testBtnHtml(dirty) {
     const s = this.system;
     const running = s?.workflow_running;
-    const label = this._t(running && s.workflow_test ? "wfTestStop" : "wfTest");
-    const text = this.host.hasAttribute("narrow") ? "" : esc(label);
-    // Läuft der Test eines einzelnen Schritts, hat dieser Schritt den Stopp-Knopf; "Test" unten startet den ganzen Ablauf und ersetzt ihn
-    if (running && s.workflow_test && this.testSource?.kind === "step") return `<button class="ag-btn" data-wf="test" aria-label="${esc(this._t("wfTest"))}" ${dirty || !this.steps().length ? "disabled" : ""} title="${esc(dirty ? this._t("wfSaveFirst") : this._t("wfTestHint"))}">${ic("play", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfTest"))}</button>`;
-    if (running && s.workflow_test) return `<button class="ag-btn ag-running" data-wf="test-stop" aria-label="${esc(label)}">${ic("stop", 18)}${text}</button>`;
-    return `<button class="ag-btn" data-wf="test" aria-label="${esc(label)}" ${dirty || running || !this.steps().length ? "disabled" : ""} title="${esc(dirty ? this._t("wfSaveFirst") : this._t("wfTestHint"))}">${ic("play", 18)}${text}</button>`;
+    // Läuft der Test eines einzelnen Schritts, hat dieser Schritt den Stopp-Knopf; hier öffnet sich das Fenster, sein Test löst den laufenden ab
+    if (running && s.workflow_test && this.testSource?.kind !== "step") return `<button class="ag-btn ag-testbtn ag-running" data-wf="test-stop">${ic("stop", 18)}${esc(this._t("wfTestStop"))}</button>`;
+    const off = dirty || (running && !s.workflow_test) || !this.testrun.any();
+    return `<button class="ag-btn ag-testbtn" data-wf="test" ${off ? "disabled" : ""} title="${esc(this._t(dirty ? "wfSaveFirst" : "wfTestHint"))}">${ic("play", 18)}${esc(this._t("testPickTitle"))}</button>`;
   }
 
   // Merkt bei jedem Zeichnen den Stand des Entwurfs: hat er sich seit dem letzten Zeichnen geändert, kommt der vorige Stand auf den Stapel. Ohne
@@ -1336,8 +1336,8 @@ export class ActionsUi {
       : "";
     const now = this._phaseNow();
     const phase = `<select class="ag-input ag-phasefilter" data-wf="phase" aria-label="${esc(this._t("wfPhaseLabel"))}"><option value="">${esc(this._t("wfPhaseAll"))}</option>${this._phases().map(([key, label]) => `<option value="${key}" ${key === now ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}</select>`;
-    const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
-      <button class="ag-btn ag-undobtn" data-wf="draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
+    const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : `<span class="ag-undotx">${esc(this._t("wfUndo"))}</span>`}</button>
+      <button class="ag-btn ag-undobtn" data-wf="draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : `<span class="ag-undotx">${esc(this._t("wfRedo"))}</span>`}</button>`;
     h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<span class="ag-footact"><button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${ic("close", 18)}${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-wf="save" ${n && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button></span>`);
   }
@@ -1460,7 +1460,6 @@ export class ActionsUi {
         if (dlg.open) return; // gleich wieder geöffnet (neuer Editor): ein spätes Ereignis leert ihn nicht
         this._stopPreview();
         this.edit = null;
-        this.testPick = null;
       });
     }
     return dlg;
@@ -2243,79 +2242,23 @@ export class ActionsUi {
     }, 2500);
   }
 
-  // "Testen" unten (2.43.0, Wunsch des Nutzers 2026-12-29): zuerst ein Fenster mit allen Schritten, vorab angewählt; einzelne lassen sich für diesen Test
-  // abwählen. Gemerkt und gespeichert wird nichts: beim nächsten Mal sind wieder alle angewählt, ein echter Alarm läuft immer ganz. Ein deaktivierter Schritt
-  // steht ohne Haken da und lässt sich dazunehmen. `after`: läuft nach dem Start (der Assistent zeichnet sich selbst neu). Schlüssel: "2" für einen Schritt der Liste, "2:0" für einen Schritt einer Gruppe.
+  // "Aktionen testen" (2.44.0): das Fenster mit allen Phasen, auch vom Einrichtungsassistenten aus
   openTest(after = null) {
-    const steps = JSON.parse(JSON.stringify(this.steps("main")));
-    if (!steps.length) return;
-    this.edit = null;
-    const pick = { steps, sel: new Set(), after };
-    steps.forEach((step, i) => this._testKeys(step, i).forEach(([key, inner]) => { if (!step.off && !inner.off) pick.sel.add(key); }));
-    this.testPick = pick;
-    this._renderTest();
-    if (!this._dlg().open) this._dlg().showModal();
+    this.testrun.open(after);
   }
 
-  // Die anwählbaren Teile eines Schritts: er selbst, oder die Schritte seiner Gruppe (eine leere Gruppe hat nichts zu testen)
-  _testKeys(step, i) {
-    return step.type === "group" ? (step.steps || []).map((inner, j) => [`${i}:${j}`, inner]) : [[String(i), step]];
+  stepSummary(step) {
+    return this._summary(fromStep(step));
   }
 
-  _testAll() {
-    return this.testPick.steps.flatMap((step, i) => this._testKeys(step, i).map(([key]) => key));
-  }
-
-  // Was wirklich gesendet wird: genau die angewählten Schritte, ohne "deaktiviert" (wer ihn hier anwählt, will ihn testen)
-  _testSelected() {
-    const { steps, sel } = this.testPick;
-    const plain = ({ off, ...rest }) => rest;
-    return steps.flatMap((step, i) => {
-      const inner = this._testKeys(step, i).filter(([key]) => sel.has(key)).map(([, s]) => plain(s));
-      if (!inner.length) return [];
-      return step.type === "group" ? [{ ...plain(step), steps: inner }] : inner;
-    });
-  }
-
-  _renderTest() {
-    const { steps, sel } = this.testPick;
-    const all = this._testAll();
-    const box = (keys) => {
-      const n = keys.filter((k) => sel.has(k)).length;
-      return n && n < keys.length ? ["mixed", "minus"] : n ? ["on", "check"] : ["", ""];
-    };
-    const row = (keys, step, cls, sub) => {
-      const [state, icon] = box(keys);
-      const text = step ? `<span class="ag-wf-icon k-${this.xfKind(step)}">${ic(this.xfIcon(step), 18)}</span><span class="ag-tp-tx"><b>${esc(this.xfName(step))}</b><small>${txt(sub)}</small></span>` : `<b class="ag-tp-tx">${esc(this._t("testPickAll"))}</b>`;
-      return `<button type="button" class="ag-erow ${cls}" data-wf="tp-toggle" data-keys="${keys.join(" ")}" role="checkbox" aria-checked="${state === "mixed" ? "mixed" : state === "on"}"><span class="ag-box ${state}">${icon ? ic(icon, 18) : ""}</span>${text}</button>`;
-    };
-    const off = (step) => (step.off ? `${this._t("stepOffPill")} · ` : "");
-    const rows = steps.map((step, i) => {
-      const keys = this._testKeys(step, i);
-      if (!keys.length) return "";
-      const head = row(keys.map(([k]) => k), step, "", off(step) + (step.type === "group" ? this.xfGroupSummary(step) : this._summary(fromStep(step))));
-      return head + (step.type === "group" ? keys.map(([key, inner]) => row([key], inner, "sub", off(inner) + this._summary(fromStep(inner)))).join("") : "");
-    }).join("");
-    this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-tp">${iconTitle("play", "on", this._t("testPickTitle"))}
-      <div class="ag-t2">${esc(this._t("testPickText"))}</div>
-      <div class="ag-elist ag-tp-list">${all.length > 1 ? row(all, null, "ag-tp-all") : ""}${rows}</div>
-      <div class="ag-dlg-btns ag-tp-foot"><span class="ag-tp-count ag-t2" aria-live="polite">${esc(this._t("testPickCount", { n: sel.size, total: all.length }))}</span><button class="ag-btn" data-wf="tp-close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="tp-go" ${sel.size ? "" : "disabled"}>${ic("play", 18)}${esc(this._t("stepTestRun"))}</button></div></div>`);
-  }
-
-  _onTestPick(act, el) {
-    if (!this.testPick) return;
-    if (act === "tp-toggle") {
-      const keys = el.dataset.keys.split(" ");
-      const on = !keys.every((k) => this.testPick.sel.has(k));
-      keys.forEach((k) => (on ? this.testPick.sel.add(k) : this.testPick.sel.delete(k)));
-      this._renderTest();
-      return;
+  // Stand einer festen Meldung im gewählten Reiter: an oder aus, und an wen sie geht
+  noticeState(kind) {
+    if (kind === "end") {
+      const e = normEnd(this.draft?.end?.[this.trigger]);
+      return { on: e.send !== false, text: this._recipientsText(e.notify?.targets || []) };
     }
-    const steps = act === "tp-go" ? this._testSelected() : null;
-    const after = this.testPick.after;
-    this.testPick = null;
-    this._dlg().close();
-    if (steps?.length) this.test(false, null, null, steps).then(() => after?.());
+    const n = normNotice(kind, this.draft?.notices?.[this.trigger]?.[kind]);
+    return { on: n.enabled, text: this._recipientsText(n.targets) };
   }
 
   // "Deaktivieren" im Fenster eines Schritts (2.43.0, Wunsch des Nutzers 2026-12-29): rote Warnung davor; "Aktivieren" fragt nicht. Beides ändert nur das
@@ -2825,6 +2768,7 @@ export class ActionsUi {
     if (!act) return false;
     if (act.startsWith("mon-")) return this.mon.onClick(el);
     if (act.startsWith("xf-")) return this.xfer.onClick(el);
+    if (act.startsWith("tp-")) return this.testrun.onClick(el);
     if (act === "st-open") {
       this.host.selftest.openAt(el.dataset.key);
       return true;
@@ -2992,8 +2936,6 @@ export class ActionsUi {
       this._addWait(zone, i);
     } else if (act === "step-off") {
       this._toggleOff();
-    } else if (act.startsWith("tp-")) {
-      this._onTestPick(act, el);
     } else if (act === "blinkset") {
       form[el.dataset.key] = Number(el.dataset.value);
       this.renderEditor();
