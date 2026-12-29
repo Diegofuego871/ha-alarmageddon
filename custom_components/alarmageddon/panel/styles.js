@@ -852,11 +852,16 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-search:focus-within { border-color: var(--ag-primary); }
 .ag-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ag-text); font: inherit; height: 100%; }
 .ag-search input::-webkit-search-cancel-button { display: none; }
-.ag-combo-list { display: none; flex-direction: column; max-height: 220px; overflow: auto; margin-top: 6px; border: 1px solid var(--ag-divider); border-radius: 12px; background: var(--ag-card); }
+/* Auswahllisten rollen nur nach unten, nie seitlich (2.44.0, Wunsch des Nutzers): ein langer Name oder eine Entitäts-ID ohne Leerzeichen bricht um,
+   sonst wird die Zeile breiter als die Liste, und der Finger zieht alles nach links und rechts */
+.ag-combo-list, .ag-elist, .ag-pl-trayrows, .ag-pl-sensorpick { overflow-wrap: anywhere; }
+.ag-combo-list > *, .ag-pl-trayrows > *, .ag-pl-sensorpick > * { flex-shrink: 0; }
+.ag-combo-list { display: none; flex-direction: column; max-height: 220px; overflow: hidden auto; margin-top: 6px; border: 1px solid var(--ag-divider); border-radius: 12px; background: var(--ag-card); }
 .ag-combo.open .ag-combo-list { display: flex; }
 .ag-combo-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; min-height: 44px; justify-content: center; border: 0; border-bottom: 1px solid var(--ag-divider); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ag-combo-item:last-child { border-bottom: 0; }
 .ag-combo-item:hover { background: var(--ag-hover); }
+.ag-combo-item > * { max-width: 100%; }
 .ag-combo-item small { color: var(--ag-text2); font-size: 11.5px; }
 .ag-combo-item.cur { background: var(--ag-primary-soft); }
 .ag-search.off { opacity: .5; }
@@ -1124,7 +1129,7 @@ dialog#ag-papply { width: min(1040px, calc(100vw - 32px)); }
 /* Pillen der Sensorliste (seit 1.72.0 eigener Behälter, den render() nachzeichnet): stehen in der Werkzeugzeile wie vorher */
 .ag-senfilters { display: contents; }
 .ag-step-ed .ag-sys-top h3 { margin: 0; }
-.ag-elist { display: flex; flex-direction: column; max-height: 260px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; }
+.ag-elist { display: flex; flex-direction: column; max-height: 260px; overflow: hidden auto; border: 1px solid var(--ag-divider); border-radius: 12px; }
 /* Zeilen einer Liste schrumpfen nie: in einer Liste mit fester Höhe drückte der Browser sie sonst auf ihre Mindesthöhe, und lange Namen liefen in
    die nächste Zeile (Bildschirmfoto des Nutzers 2026-11-20, 11:30, "Messwerte hinzufügen" auf dem Handy) */
 .ag-elist > * { flex-shrink: 0; }
@@ -2685,7 +2690,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 /* Wie "Sensoren hinzufügen": am Computer immer gleich hoch, nur die Liste rollt (Suche und Knöpfe springen nie) */
 #ag-ntex { height: min(92vh, 900px); }
 #ag-ntex > .ag-dlg-body { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
-#ag-ntex .ag-ntx-list { flex: 1 1 auto; min-height: 120px; overflow: auto; }
+#ag-ntex .ag-ntx-list { flex: 1 1 auto; min-height: 120px; overflow: hidden auto; }
 /* Pille in der Sensoransicht: für diesen Sensor geht eine Wartungsmeldung nicht hinaus (Tipp öffnet die Ausnahmen) */
 .ag-sv-exs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ag-sv-ex { height: 26px; border: 1px solid color-mix(in srgb, var(--ag-warning) 45%, transparent); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
@@ -3578,7 +3583,7 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-foot .ag-pl-cnt.dirty { display: inline-flex; align-items: center; gap: 8px; }
 .ag-pl-foot .ag-pl-cnt.dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ag-warning); }
 .ag-pl-foot .ag-err { color: var(--ag-error); flex: 1 1 100%; font-size: 13px; }
-.ag-pl-trayrows { display: flex; flex-direction: column; max-height: min(340px, 38vh); overflow: auto; overscroll-behavior: contain; }
+.ag-pl-trayrows { display: flex; flex-direction: column; max-height: min(340px, 38vh); overflow: hidden auto; overscroll-behavior: contain; }
 /* Zeilen der Liste "Bereiche und Zonen" unter ihrer Suche (1.176.0): Abstand wie vorher direkt in der Karte */
 .ag-pl-roomlist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 #ag-plfloor .ag-chap > input.ag-input, #ag-plroom .ag-chap > input.ag-input { width: 100%; box-sizing: border-box; }
@@ -3722,7 +3727,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-legend .l4 { border: 1px dashed var(--ag-error); }
 .ag-rp-side { min-width: 0; display: flex; flex-direction: column; }
 .ag-rp-sidet { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
-.ag-rp-list { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 250px); overflow: auto; }
+.ag-rp-list { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 250px); overflow: hidden auto; }
 .ag-rp-list > li + li { border-top: 1px solid var(--ag-divider); }
 .ag-rp-ev { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ag-rp-ev:hover { background: var(--ag-subtle); }
@@ -3758,7 +3763,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-seg.ag-pl-marklabel.ag-pl-stack > button { flex: 1 1 auto; min-width: 0; padding: 6px 6px; font-size: 13px; white-space: normal; text-align: center; }
 .ag-pl-lblpos { width: 100%; display: flex; }
 .ag-pl-lblpos > button { flex: 1 1 0; justify-content: center; }
-.ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }
+.ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: hidden auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }
 .ag-pl-sensorpick .ag-pl-row { cursor: pointer; }
 .ag-pl-sensorpick .ag-box { margin: 0; flex: none; width: 24px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { .ag-pl-mk, .ag-pl-room { transition: none; } }

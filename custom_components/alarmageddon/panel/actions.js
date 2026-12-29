@@ -235,6 +235,9 @@ export const badClickPath = (p) => {
   const v = String(p || "").trim();
   return !/^\/[^\s]*$/.test(v) || v.length > CLICK_PATH_MAX;
 };
+// Eine Entitäts-ID bricht nach "_" und "." um, nicht mitten im Wort
+const breakable = (id) => esc(id).replace(/[_.]/g, "$&<wbr>");
+
 const blank = () => ({ off: false, blinkEvery: 1, blinkUntil: true, blinkSeconds: 30, delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
@@ -1437,7 +1440,7 @@ export class ActionsUi {
     const list = this._entities(domains).filter((e) => !f.targets.includes(e.id));
     const shown = list.slice(0, 60);
     if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldNoMatch"))}</div>`;
-    return shown.map((e) => `<button type="button" class="ag-combo-item" role="option" data-wf="pick" data-ent="${esc(e.id)}"><span>${esc(e.name)}</span><small>${txt(e.id)}</small></button>`).join("")
+    return shown.map((e) => `<button type="button" class="ag-combo-item" role="option" data-wf="pick" data-ent="${esc(e.id)}"><span>${breakable(e.name)}</span><small>${breakable(e.id)}</small></button>`).join("")
       + (list.length > shown.length ? `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldMore", { count: list.length - shown.length }))}</div>` : "");
   }
 
@@ -1968,7 +1971,7 @@ export class ActionsUi {
     const shown = items.filter((it) => !q || it.label.toLowerCase().includes(q) || it.value.toLowerCase().includes(q));
     if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldNoMatch"))}</div>`;
     const cur = key === "domain" ? f.domain : f.service;
-    return shown.map((it) => `<button type="button" class="ag-combo-item ${it.value === cur ? "cur" : ""}" role="option" data-wf="cb-pick" data-key="${key}" data-value="${esc(it.value)}"><span>${esc(it.label)}</span><small>${txt(key === "domain" ? it.value : `${f.domain}.${it.value}`)}</small></button>`).join("");
+    return shown.map((it) => `<button type="button" class="ag-combo-item ${it.value === cur ? "cur" : ""}" role="option" data-wf="cb-pick" data-key="${key}" data-value="${esc(it.value)}"><span>${esc(it.label)}</span><small>${breakable(key === "domain" ? it.value : `${f.domain}.${it.value}`)}</small></button>`).join("");
   }
 
   _cbox(key, f, label) {

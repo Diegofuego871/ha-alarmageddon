@@ -24,6 +24,10 @@ Teste den ganzen Ablauf: jede Phase, jede Gruppe und jeden Schritt, mit einem Er
 - **Knopf "Aktionen testen":** er trägt jetzt auch auf dem Handy Symbol und Text und testet auch einen Ablauf, der nur Meldungen hat. Der Einrichtungsassistent nutzt dasselbe Fenster. Damit er Platz hat, zeigen "Rückgängig" und "Wiederholen" in der Leiste unten bei den Aktionen bis 1500 Pixel Fensterbreite nur ihr Symbol.
 - **Meldungen gehören zum Test:** die Meldungen der Phasen gehen an ihre echten Empfänger, HealthCheck-Berichte an ihren Dienst. Nach dem Test stehen die Geräte wieder wie vorher, ausser Schlösser, Ventile, Szenen und Skripte. Scharfschalten, Deaktivieren, ein stiller Alarm oder ein Alarm beendet einen Test sofort.
 
+### Behoben
+
+- **Listen zum Wählen von Geräten und Sensoren:** sie lassen sich nicht mehr seitlich verschieben, wenn ein Name oder eine Entitäts-ID lang ist. Der Text bricht stattdessen um, und die Liste rollt nur nach unten.
+
 ## [2.43.0] - 2026-12-29
 
 Licht in Farbe, Blinken in einem Schritt und ein Test, der nur ausführt, was du anwählst.

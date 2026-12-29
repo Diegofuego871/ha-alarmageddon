@@ -175,3 +175,5 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Reiter der Konfiguration gleiten beim Wechsel seitlich herein.
 - **Drag and Drop** mit Pointer-Ereignissen am Fenster und Tastatur-Ersatz
   (siehe LEARNINGS); auf Touch zusätzlich Antippen statt Ziehen.
+- **Auswahllisten rollen nur nach unten (seit 2.44.0, Wunsch des Nutzers 2026-12-30):** nie seitlich. Jede Liste zum Wählen (`.ag-combo-list`, `.ag-elist`, `.ag-pl-trayrows`, `.ag-pl-sensorpick`) hat `overflow: hidden auto` und `overflow-wrap: anywhere`, ihre Zeilen schrumpfen
+  nicht (`flex-shrink: 0`); eine Entitäts-ID bricht nach "_" und "." um (`actions.js breakable`). Nie abschneiden statt umbrechen. Suite `lists-e2e.mjs`.

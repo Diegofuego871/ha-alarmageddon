@@ -24,6 +24,10 @@ Test the whole flow: every phase, every group and every step, with a result for 
 - **Button "Test actions":** it now has an icon and text on the phone too, and also tests a flow that only has messages. The setup wizard uses the same window. To make room, "Undo" and "Redo" in the bar at the bottom of the actions show only their icon on windows up to 1500 pixels wide.
 - **Messages are part of the test:** the messages of the phases go to their real recipients, health check reports to their service. After the test the devices are put back as they were, except locks, valves, scenes and scripts. Arming, disarming, a silent alarm or an alarm ends a test at once.
 
+### Fixed
+
+- **Lists for choosing devices and sensors:** they no longer slide sideways when a name or an entity ID is long. The text wraps instead, and the list only scrolls down.
+
 ## [2.43.0] - 2026-12-29
 
 Lights in colour, blinking in one step, and a test that runs only what you select.
