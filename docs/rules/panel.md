@@ -101,3 +101,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   Dialoge (`<dialog>`) liegen ohnehin darüber. Auf dem Handy bleibt der Assistent im Inhalt. Suite `wizard-e2e.mjs`.
 - **Offene Änderungen beim Wechsel der Anlage (seit 2.40.0, Review LOG-36):** `_dirty` gilt in jedem Reiter; `_guard` steht vor allem, was `_resetConfig` ruft, nie vor einem Wechsel des Reiters oder einem Sprung in derselben Anlage.
   Suite `drafts-e2e.mjs`.
+- **Alarmansicht im Protokoll (seit 2.46.0, Wunsch des Nutzers 2026-12-31: "schreibe bei dieser alarm ansicht immer den namen der phase hin"; Mockup `alarm-ansicht-v1`, Variante A):** eine Spalte je Phase (`log.js _phases`, `_sequence`), am Handy
+  untereinander; Namen und Farben sind die der Zonen des Ablaufs (`zone_…`, `.ag-wf-…`), nie eigene. Ein Wechsel des Zustands ist der Titel einer Spalte, kein Eintrag. Der Kopf sagt "Alarm" nur, wenn die Anlage ausgelöst hat (`_wasAlarm`), sonst "Kein
+  Alarm, …". Ansprechen und Ruhe sind ein Eintrag mit Dauer; "bis zum Ende" steht nur bei vollständiger Aufzeichnung ohne Ausfall des Sensors. Ein Ton heisst nach Art und Klang (`_toneName`), nie allgemein "Alarmton". CSV und Wiedergabe behalten
+  einen Eintrag je Ereignis (`_text`). Ein Schritt aus einem Lauf neben dem Alarm trägt `phase` (`workflow._record`). Suite `alarmphases-e2e.mjs`.

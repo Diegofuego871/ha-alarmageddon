@@ -1681,6 +1681,10 @@ class WorkflowRunner:
             entry["count"] = group_rounds(step) if step.get("mode") == "count" else None
             entry["seconds"] = step.get("seconds") if step.get("mode") == "duration" else None
             entry["steps"] = len(group_steps(step))
+        # Phase im Protokoll (2.46.0): ein Lauf neben dem Alarm (etwa ein Stiller Alarm) nennt seine Liste; ohne Angabe gilt der Zustand der Anlage
+        run = self._run or {}
+        if phase := run.get("phase") or ("after" if run.get("after") else None):
+            entry["phase"] = phase
         self._ctl.record("step", **entry)
 
     def _remaining(self, seconds: float) -> float:

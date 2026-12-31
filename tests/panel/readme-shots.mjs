@@ -261,7 +261,23 @@ for (const lang of ["en", "de"]) {
     await page.waitForTimeout(800);
   } });
   // Beendete Alarme sind zugeklappt (1.17.9): fürs Bild den neuesten aufklappen
-  await shot(lang, "log", { tab: "log", prepare: click(".ag-inc-head") });
+  // Alarm mit zwei Phasen (2.46.0): Voralarm in der Eingangsverzögerung, danach der Alarm; neutraler Name des Medienplayers
+  await shot(lang, "log", { tab: "log", height: 1060, prepare: async ({ page, frame }) => {
+    await page.evaluate(() => {
+      window.__setState("media_player.sonos_kueche", "idle", { friendly_name: "Lautsprecher Küche" });
+      const t0 = Date.now() - 26 * 60e3;
+      const at = (s) => new Date(t0 + s * 1000).toISOString();
+      const door = "binary_sensor.haustuer", hall = "binary_sensor.bewegung_flur", player = ["media_player.sonos_kueche"];
+      window.__moreRecordings = [{ id: at(0), start: at(0), end: at(126), ended_by: "Leo", mode: "away", sensor: door, entries: [
+        { t: at(0), kind: "sensor", sensor: door, to: "on" }, { t: at(0), kind: "state", state: "pending", sensor: door },
+        { t: at(0.1), kind: "step", step: "prealarm", sound: "warning", targets: player, test: false }, { t: at(12), kind: "sensor", sensor: hall, to: "on" },
+        { t: at(45), kind: "state", state: "triggered", sensor: door }, { t: at(45), kind: "notified", type: "triggered" },
+        { t: at(45.2), kind: "step", step: "sound", sound: "siren", targets: player, test: false }, { t: at(46), kind: "step", step: "action", action: "light.turn_on", targets: ["light.flur"], test: false },
+        { t: at(58), kind: "sensor", sensor: hall, to: "off" }, { t: at(95), kind: "sensor", sensor: door, to: "off" }, { t: at(126), kind: "state", state: "disarmed", by: "Leo" }] }];
+    });
+    await frame.evaluate(() => document.querySelector("alarmageddon-panel").log.load());
+    await click('[data-alarm="true"] .ag-inc-head')({ frame });
+  } });
   await shot(lang, "mobile", { mobile: true });
   // Sensoransicht einer Tür über 7 Tage (1.9.0)
   await shot(lang, "sensor", { height: 900, prepare: async ({ page, frame }) => {

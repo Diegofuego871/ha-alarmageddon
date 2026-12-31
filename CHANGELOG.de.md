@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.46.0] - 2026-12-31
+
+Auf einen Blick: in welcher Phase ist was passiert, und war es überhaupt ein Alarm?
+
+### Geändert
+
+- **Neue Alarmansicht im Protokoll:** eine Spalte je Phase (Eingangsverzögerung, Alarm, Ende), am Handy untereinander, jede mit Name, Beginn und Dauer. Über der Grafik der Sensoren steht ein Band mit denselben Phasen und Farben.
+- **"Kein Alarm, rechtzeitig deaktiviert":** hast du schon in der Eingangsverzögerung deaktiviert, sagt das jetzt der Titel. Bisher hiess jede Aufzeichnung "Alarm". Am Ende steht, wer deaktiviert oder quittiert hat.
+- Ansprechen und Ruhe eines Sensors sind ein Eintrag mit seiner Dauer, zum Beispiel "1 min 35 s offen". Geräteaktionen stehen in Worten da, zum Beispiel "Einschalten" statt "light.turn_on".
+- "Auf dem Plan abspielen" steht jetzt unten bei den übrigen Knöpfen.
+
+### Behoben
+
+- Das Protokoll nannte jeden Ton "Alarmton", auch den Voralarm während der Eingangsverzögerung. Jetzt steht dort der richtige Name samt Klang, zum Beispiel "Voralarm (Warnung)", auch im CSV-Export und beim Abspielen auf dem Plan.
+
 ## [2.45.0] - 2026-12-29
 
 Doppelt so schnell blinken.
@@ -4822,6 +4837,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0

@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.46.0] - 2026-12-31
+
+At a glance: what happened in which phase, and was it an alarm at all?
+
+### Changed
+
+- **New alarm view in the log:** one column per phase (entry delay, alarm, end), stacked on the phone, each with its name, start and duration. A band with the same phases and colours sits above the chart of the sensors.
+- **"No alarm, disarmed in time":** if you disarmed during the entry delay, the title now says so. Until now every recording was called "Alarm". The end names who disarmed or acknowledged.
+- A sensor responding and calming down is one entry with its duration, for example "open for 1 min 35 s". Device actions are written in words, for example "Turn on" instead of "light.turn_on".
+- "Play on the plan" is now at the bottom with the other buttons.
+
+### Fixed
+
+- The log called every tone "alarm sound", including the pre-alarm during the entry delay. It now shows the right name and sound, for example "Pre-alarm (Warning)", also in the CSV export and when playing on the plan.
+
 ## [2.45.0] - 2026-12-29
 
 Blinking twice as fast.
@@ -4822,6 +4837,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0
 [2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0

@@ -44,14 +44,9 @@ for (const lang of ["de", "en"]) {
         // ----- Protokoll -----
         await s.tap('[data-tab="log"]');
         await s.waitFor("return r.querySelectorAll('.ag-seq-item').length >= 3");
-        const seq = await s.ev(`const list=r.querySelector('.ag-seq'); const items=[...list.querySelectorAll('.ag-seq-item')]; const whole=getComputedStyle(list, '::before').content;
-          const rows=items.map((li, i) => { const box=li.getBoundingClientRect(), ic=li.querySelector('.ag-mini').getBoundingClientRect(); const b=getComputedStyle(li, '::before'), a=getComputedStyle(li, '::after'); const px=(v) => parseFloat(v) || 0;
-            return { i, up: b.display === 'none' ? null : { end: box.top + px(b.top) + px(b.height), x: box.left + px(b.left) + px(b.width) / 2 }, down: a.display === 'none' ? null : { start: box.bottom - px(a.bottom) - px(a.height), x: box.left + px(a.left) + px(a.width) / 2 }, top: ic.top, bottom: ic.bottom, mid: ic.left + ic.width / 2 }; });
-          return { whole, n: rows.length, rows }`);
-        const clear = seq.rows.every((x) => (!x.up || (x.up.end <= x.top - 1 && Math.abs(x.up.x - x.mid) <= 1)) && (!x.down || (x.down.start >= x.bottom + 1 && Math.abs(x.down.x - x.mid) <= 1)));
-        const ends = seq.rows[0].up === null && seq.rows.at(-1).down === null && seq.rows.slice(1).every((x) => x.up) && seq.rows.slice(0, -1).every((x) => x.down);
-        check(`${tag}: Protokoll: keine durchgehende Linie mehr; jedes Linienstück endet vor dem Symbol und liegt auf seiner Achse`, (seq.whole === "none" || seq.whole === "normal") && clear, JSON.stringify(seq.rows.slice(0, 3)));
-        check(`${tag}: Protokoll: über dem ersten und unter dem letzten Symbol steht kein Linienstück, dazwischen ist alles verbunden`, ends && seq.n >= 3);
+        // Seit 2.46.0 Zeilen mit Trennlinie in der Spalte ihrer Phase, keine Linienstücke zwischen den Symbolen
+        const seq = await s.ev("const li=[...r.querySelectorAll('.ag-seq-item')]; return li.every((x) => !!x.closest('.ag-seq-ph') && getComputedStyle(x).borderTopWidth === '1px' && getComputedStyle(x, '::before').content === 'none')");
+        check(`${tag}: Protokoll: jeder Eintrag steht in der Spalte seiner Phase`, seq === true);
         await s.page.screenshot({ path: `${outDir}alarmview-log-${lang}-${mobile ? "mobile" : "desktop"}.png` });
 
         // Laufender Alarm: jede Sekunde nachladen (vorher alle 5 Sekunden); ohne laufenden Alarm bleibt es bei 5 Sekunden

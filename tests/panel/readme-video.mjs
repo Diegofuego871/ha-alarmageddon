@@ -36,6 +36,7 @@ async function scene(lang, mobile) {
   // Ausgangslage: Haus scharf (Abwesend), erfundener Name
   await alarm("armed_away", { arm_mode: "away", changed_by: "Leo", armed_by: "Leo", armed_at: iso(-95 * 60e3), triggered_by: null, deadline: null });
   await frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
+  await page.evaluate(() => window.__setState("media_player.sonos_kueche", "idle", { friendly_name: "Lautsprecher Küche" })); // neutraler Name
   await wait(page, 900);
   const t0 = (Date.now() - started) / 1000; // ab hier gilt der Film
 
@@ -46,11 +47,12 @@ async function scene(lang, mobile) {
   const reloadLog = async () => {
     await run("return p.log.load()");
     await wait(page, 350);
-    await run("const el = r.querySelector('.ag-inc'); const bar = r.querySelector('.ag-lg-tabs, .ag-seg'); if (el) p._content.scrollTop += el.getBoundingClientRect().top - 215;");
+    await run(`const el = r.querySelector('.ag-inc'); const bar = r.querySelector('.ag-lg-tabs, .ag-seg'); if (el) p._content.scrollTop += el.getBoundingClientRect().top - ${mobile ? 215 : 264};`);
   };
 
   await wait(page, 1500);
   // Die Haustür geht auf: Eingangsverzögerung läuft
+  const opened = iso();
   await page.evaluate(() => window.__setState("binary_sensor.haustuer", "on"));
   await alarm("pending", { arm_mode: "away", triggered_by: "binary_sensor.haustuer", deadline: iso(9000) });
   await wait(page, 3500);
@@ -59,12 +61,14 @@ async function scene(lang, mobile) {
   await wait(page, 2200);
   // Protokoll: die Zeitachse füllt sich
   await run("r.querySelector('[data-tab=\"log\"]').click()");
-  await add({ kind: "sensor", sensor: "binary_sensor.haustuer", to: "on" });
+  rec.start = opened;
+  await add({ t: opened, kind: "sensor", sensor: "binary_sensor.haustuer", to: "on" });
+  await add({ t: opened, kind: "state", state: "pending", sensor: "binary_sensor.haustuer" });
   await wait(page, 900);
   await run("p.log.touched = true; p.log.pane = 'alarms'; p.log.open = new Set(['live']);");
   await reloadLog();
   await wait(page, 900);
-  await add({ kind: "state", state: "pending", sensor: "binary_sensor.haustuer" });
+  await add({ kind: "step", step: "prealarm", targets: ["media_player.sonos_kueche"], sound: "warning", test: false });
   await reloadLog();
   await wait(page, 1100);
   await add({ kind: "state", state: "triggered", sensor: "binary_sensor.haustuer" });

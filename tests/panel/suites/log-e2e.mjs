@@ -2,8 +2,8 @@
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
-  de: { tab: "Protokoll", first: "Fenster Bad hat angesprochen", ack: "Quittiert von Leo", running: "Läuft", alarms: "Alarme", events: "Alle Ereignisse", calm: "wieder ruhig" },
-  en: { tab: "Log", first: "Fenster Bad responded", ack: "Acknowledged by Leo", running: "Running", alarms: "Alarms", events: "All events", calm: "calm again" },
+  de: { tab: "Protokoll", first: "Fenster Bad", ack: "Deaktiviert von Leo", running: "Läuft", alarms: "Alarme", events: "Alle Ereignisse", calm: "15 s lang angesprochen" },
+  en: { tab: "Log", first: "Fenster Bad", ack: "Disarmed by Leo", running: "Running", alarms: "Alarms", events: "All events", calm: "active for 15 s" },
 };
 
 const browser = await launch();
@@ -28,10 +28,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: zwei Bahnen (Fenster, Bewegung)`, await s.ev("const n=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow) .ag-lg-name')].map((e) => e.innerText.trim()); return n.length === 2 && n[0] === 'Fenster Bad' && n[1] === 'Bewegung Flur'"));
     check(`${tag}: Balken je Bahn, Fenster fast die ganze Dauer`, await s.ev("const rows=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)')]; const w=(row) => parseFloat(row.querySelector('.ag-lg-bar').style.width); return rows.every((x) => x.querySelectorAll('.ag-lg-bar').length === 1) && w(rows[0]) > 90 && w(rows[1]) < 20"));
     check(`${tag}: Bewegung beginnt nach dem Fenster`, await s.ev("const rows=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)')]; return parseFloat(rows[0].querySelector('.ag-lg-bar').style.left) === 0 && parseFloat(rows[1].querySelector('.ag-lg-bar').style.left) > 30"));
-    check(`${tag}: Marken für Alarm und Quittieren`, await s.ev("return r.querySelectorAll('.ag-lg-mark').length / r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)').length === 2"));
+    check(`${tag}: Band der Phasen über den Bahnen (nur Alarm, bis zum Ende)`, await s.ev("const b=r.querySelectorAll('.ag-lg-ph'); return b.length === 1 && b[0].classList.contains('ag-wf-main') && parseFloat(b[0].style.width) > 95"));
     check(`${tag}: Zeitachse mit drei Uhrzeiten`, await s.ev("return r.querySelectorAll('.ag-lg-axis span').length === 3 && /\\d{2}:\\d{2}:\\d{2}/.test(r.querySelector('.ag-lg-axis span').textContent)"));
-    check(`${tag}: Reihenfolge mit sechs Einträgen`, await s.ev(`const li=[...r.querySelectorAll('.ag-seq-item')]; return li.length === 6 && li[0].innerText.includes('${t.first}') && li[2].innerText.includes('Bewegung Flur') && li[5].innerText.includes('Leo') && li[3].innerText.includes('${t.calm}')`));
-    check(`${tag}: Abstand zum Anfang`, await s.ev("const li=[...r.querySelectorAll('.ag-seq-item time small')]; return li.length === 6 && /\\+/.test(li[2].textContent) && !/\\+/.test(li[0].textContent)"));
+    check(`${tag}: Alarm und Ende als Phasen, je Sensor ein Eintrag mit Dauer`, await s.ev(`const li=[...r.querySelectorAll('.ag-seq-item')]; const h=[...r.querySelectorAll('.ag-seq-h')]; return li.length === 2 && h.length === 2 && li[0].innerText.includes('${t.first}') && li[1].innerText.includes('Bewegung Flur') && li[1].innerText.includes('${t.calm}') && h[1].innerText.includes('${t.ack}')`));
+    check(`${tag}: Abstand zum Anfang`, await s.ev("const li=[...r.querySelectorAll('.ag-seq-item time small')]; return li.length === 2 && /\\+/.test(li[1].textContent) && !/\\+/.test(li[0].textContent)"));
     // Reiter "Alle Ereignisse": die Liste der Ereignisse mit ihren Filtern
     await s.tap('[data-log="pane"][data-pane="events"]');
     await s.waitFor("return !r.querySelector('[data-pane=\"events\"].ag-log-pane').hidden && r.querySelector('[data-pane=\"alarms\"].ag-log-pane').hidden");
@@ -123,7 +123,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: zwei Alarme, der laufende offen`, await r.waitFor("const h=r.querySelectorAll('.ag-inc-head'); return h.length === 2 && h[0].getAttribute('aria-expanded') === 'true' && h[1].getAttribute('aria-expanded') === 'false'"));
     check(`${tag}: laufender Alarm markiert`, await r.ev(`return r.querySelector('.ag-inc-head .ag-tag.err').textContent.trim() === '${t.running}'`));
     check(`${tag}: laufende Bahn reicht bis jetzt`, await r.ev("const b=r.querySelector('.ag-lg-bar'); return parseFloat(b.style.left) === 0 && parseFloat(b.style.width) > 95"));
-    check(`${tag}: Meldung und Aktionsschritt in der Reihenfolge`, await r.ev("const li=[...r.querySelectorAll('.ag-inc')[0].querySelectorAll('.ag-seq-item')]; return li.length === 5 && li[3].innerText.includes('Alarm') && li[4].innerText.includes('Sirene Flur') && li[4].innerText.includes('siren.turn_on')"));
+    check(`${tag}: Meldung und Aktionsschritt in der Phase Alarm`, await r.ev("const c=r.querySelectorAll('.ag-inc')[0]; const li=[...c.querySelectorAll('[data-phase=\"main\"] .ag-seq-item')]; return c.querySelectorAll('[data-phase=\"entry\"] .ag-seq-item').length === 1 && li.length === 2 && li[0].innerText.includes('Alarm') && li[1].innerText.includes('Sirene Flur') && !li[1].innerText.includes('siren.turn_on')"));
     await r.tap('.ag-inc:nth-of-type(2) .ag-inc-head');
     check(`${tag}: zweiter aufklappbar, erster bleibt`, await r.waitFor("return r.querySelectorAll('.ag-inc-body').length === 2"));
     check(`${tag}: keine Fehler (laufend)`, r.errors.length === 0, r.errors.join(" | "));

@@ -26,8 +26,8 @@ for (const mobile of [false, true]) {
     await s.waitFor("return r.querySelectorAll('[data-log=toggle]').length === 2");
     await expand();
     await s.waitFor("return r.querySelectorAll('[data-log=replay]').length === 2");
-    const btn = await s.ev("const b=[...r.querySelectorAll('[data-log=replay]')]; const c=b[0].closest('.ag-inc'); return { text: b[0].textContent.trim(), icon: !!b[0].querySelector('svg'), above: b[0].getBoundingClientRect().bottom <= c.querySelector('.ag-lg').getBoundingClientRect().top + 1 }");
-    check(`${tag}: jeder Alarm trägt oben in der Karte den Knopf "${t.btn}" mit Symbol`, btn.text === t.btn && btn.icon && btn.above, JSON.stringify(btn));
+    const btn = await s.ev("const b=[...r.querySelectorAll('[data-log=replay]')]; const c=b[0].closest('.ag-inc'); return { text: b[0].textContent.trim(), icon: !!b[0].querySelector('svg'), below: b[0].getBoundingClientRect().top >= c.querySelector('.ag-seq-cols').getBoundingClientRect().bottom - 1 }");
+    check(`${tag}: jeder Alarm trägt unten in der Karte den Knopf (2.46.0) "${t.btn}" mit Symbol`, btn.text === t.btn && btn.icon && btn.below, JSON.stringify(btn));
 
     // ----- Alarm mit Abbild und Vorlauf -----
     await s.ev("[...r.querySelectorAll('[data-log=replay]')].pop().click(); return 1");

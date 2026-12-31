@@ -4,8 +4,10 @@
 // darunter die Reihenfolge mit Uhrzeit und Abstand zum Anfang.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, DC, errText, isConnectionError, localTicks, yesterdayRange } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, DC, OPENINGS, errText, isConnectionError, localTicks, yesterdayRange } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
+const { SOUND_KEY, serviceLabel } = await import(`./actions.js${V}`);
+const { isCustom, customName } = await import(`./customsounds.js${V}`);
 // Grafik eines Vorfalls der Überwachung (1.146.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Zeiträume
 // "Vorfall" (die festgehaltenen Werte) und 1, 3, 24 Stunden, 7 Tage (Verlauf des Sensors bis zum Ende des Vorfalls, auf Abruf vom Server)
 const WT_RANGES = ["inc", 1, 3, 24, 168];
@@ -213,6 +215,13 @@ export function mergeLog(base, systems) {
   }
   return out;
 }
+
+// Alarmansicht (2.46.0, Wunsch des Nutzers 2026-12-31, Mockup alarm-ansicht-v1, Variante A): Phase je Zustand der Anlage, benannt und gefärbt wie die
+// Zonen des Ablaufs (`zone_…`, `.ag-wf-…`); ein Schritt aus einem Lauf neben dem Alarm nennt seine Liste selbst (Server: workflow._record)
+const STATE_PHASE = { pending: "entry", triggered: "main", disarmed: "disarmed" };
+const STEP_PHASE = { arming: "arming", pending: "entry", armed: "armed", report: "report", disarmed: "disarmed", after: "after" };
+const PHASE_ICON = { entry: "timer", main: "alert", disarmed: "shieldOff", after: "check" };
+const TONE_KEY = { sound: "stepSound", prealarm: "stepPrealarm", chime: "stepChime", dechime: "stepDechime" };
 
 const STATE_COLOR = { pending: "warn", triggered: "err", disarmed: "ok", restart: "none" };
 
@@ -804,6 +813,14 @@ export class LogUi {
     return (DC[dc] || ["sensor"])[0];
   }
 
+  // Welcher Ton lief (2.46.0): Art und Klang, etwa "Voralarm (Warnung)". Vorher hiess im Protokoll jeder Ton "Alarmton", auch der leise Voralarm
+  _toneName(e) {
+    const kind = this._t(TONE_KEY[e.step]);
+    if (isCustom(e.sound) && !customName(this.host, e.sound)) return `${kind} · ${this._t("customMissing")}`;
+    const sound = isCustom(e.sound) ? customName(this.host, e.sound) : SOUND_KEY[e.sound] ? this._t(SOUND_KEY[e.sound]) : "";
+    return sound ? `${kind} (${sound})` : kind;
+  }
+
   _text(e, record) {
     const sensor = e.sensor ? this.host._name(e.sensor) : "";
     if (e.kind === "sensor") return this._t(e.to === "on" ? "logSensorOn" : e.to === "off" ? "logSensorOff" : "logSensorGone", { sensor });
@@ -822,7 +839,7 @@ export class LogUi {
       if (e.step === "acknowledge") return this._t("logStepAck") + test;
       if (e.step === "wait") return this._t("logStepWait", { seconds: fmtDur(e.seconds) }) + test;
       if (e.step === "group") return this._t(e.mode === "until_disarmed" ? "logStepGroupUntil" : e.mode === "duration" ? "logStepGroupDuration" : "logStepGroupCount", { steps: e.steps ?? 0, n: e.count ?? 1, seconds: fmtDur(e.seconds ?? 0) }) + test;
-      if (e.step === "sound" || e.step === "chime" || e.step === "dechime" || e.step === "prealarm") return this._t("logStepSound", { targets }) + test;
+      if (TONE_KEY[e.step]) return this._t("logStepSound", { tone: this._toneName(e), targets }) + test;
       if (e.blink) return this._t("logStepBlink", { targets: targets || "–" }) + test;
       return this._t("logStepAction", { action: e.action || "?", targets: targets || "–" }) + test;
     }
@@ -841,7 +858,41 @@ export class LogUi {
 
   // ----- Zeitachse -----
 
-  _chart(record) {
+  // Die Phasen des Alarms der Reihe nach: { phase, start, end, state, entries }. Ein Zustandswechsel beginnt eine Phase und ist ihr Titel, kein eigener
+  // Eintrag; was vor dem ersten Wechsel steht (der auslösende Sensor), gehört zur ersten Phase. Die letzte ist bei einem beendeten Alarm sein Ende.
+  _phases(record) {
+    const list = [];
+    const early = [];
+    for (const e of record.entries || []) {
+      if (e.kind === "state") {
+        if (list.length) list.at(-1).end = e.t;
+        list.push({ phase: STATE_PHASE[e.state] || "after", start: list.length ? e.t : record.start, end: null, state: e, entries: list.length ? [] : [...early] });
+      } else (list.at(-1)?.entries || early).push(e);
+    }
+    if (!list.length && early.length) list.push({ phase: "main", start: record.start, end: null, state: null, entries: early });
+    // Ohne festgehaltenen letzten Wechsel (ältere oder fremde Aufzeichnung) endet der Alarm trotzdem sichtbar
+    if (record.end && list.length && ["entry", "main"].includes(list.at(-1).phase)) {
+      list.at(-1).end = record.end;
+      list.push({ phase: record.reason ? "after" : "disarmed", start: record.end, end: null, state: null, entries: [] });
+    }
+    return list;
+  }
+
+  // Gab es einen Alarm, oder wurde schon in der Eingangsverzögerung deaktiviert? Ohne Zustandswechsel ist es nicht bekannt: dann gilt "Alarm"
+  _wasAlarm(record) {
+    const states = (record.entries || []).filter((e) => e.kind === "state");
+    return !states.length || states.some((e) => e.state === "triggered");
+  }
+
+  _endText(record) {
+    const by = record.ended_by;
+    if (record.reason === "acknowledged") return by ? this._t("logAcknowledgedBy", { name: by }) : this._t("logAcknowledged");
+    if (record.reason) return this._t("logEnded");
+    return by ? this._t("logDisarmedBy", { name: by }) : this._t("evDisarmed");
+  }
+
+  // Zeitachse: oben das Band der Phasen, darunter je Sensor eine Bahn; die Farbe der Phase liegt auch hinter den Bahnen
+  _chart(record, phases) {
     const entries = record.entries || [];
     const t0 = new Date(record.start).getTime();
     const open = !record.end;
@@ -867,33 +918,104 @@ export class LogUi {
       if (from != null) out.push([from, open ? new Date(t1).toISOString() : record.end, false]);
       return out;
     };
-    const marks = entries.filter((e) => e.kind === "state" || e.kind === "restart").map((e) => {
-      const tone = this._tone(e);
-      return `<i class="ag-lg-mark ${tone}" style="left:${pos(e.t)}%" title="${esc(this._clock(e.t))} · ${esc(this._text(e, record))}"></i>`;
+    const parts = phases.filter((p) => p.phase === "entry" || p.phase === "main").map((p) => {
+      const left = pos(p.start);
+      return { ...p, left, width: Math.max(0, (p.end ? pos(p.end) : 100) - left) };
+    });
+    const place = (p) => `left:${p.left}%;width:${p.width}%`;
+    // Symbol, Name und Dauer stehen nur, soweit sie ganz hineinpassen (die Zeile bricht um, der Rest ist verdeckt; das leere <i> hält die erste Zeile); der volle Text steht im Tooltip
+    const band = parts.map((p) => {
+      const name = this._t(`zone_${p.phase}`);
+      const time = this._dur((p.end ? new Date(p.end).getTime() : t1) - new Date(p.start).getTime());
+      return `<span class="ag-lg-ph ag-wf-${p.phase}" style="${place(p)}" title="${esc(name)} · ${esc(time)}"><i></i>${ic(PHASE_ICON[p.phase], 15)}<b>${esc(name)}</b><b>· ${esc(time)}</b></span>`;
     }).join("");
+    const back = parts.map((p) => `<i class="ag-lg-back ag-wf-${p.phase}" style="${place(p)}"></i>`).join("");
+    const marks = entries.filter((e) => e.kind === "restart").map((e) =>
+      `<i class="ag-lg-mark" style="left:${pos(e.t)}%" title="${esc(this._clock(e.t))} · ${esc(this._text(e, record))}"></i>`).join("");
     const rows = [...lanes].map(([sensor, list]) => {
       const spans = bars(list).map(([a, b, gone]) => {
         const left = pos(a);
         const width = Math.max(pos(b) - left, 1.2);
         return `<i class="ag-lg-bar ${gone ? "gone" : ""}" style="left:${left}%;width:${width}%" title="${esc(this._clock(a))}"></i>`;
       }).join("");
-      return `<div class="ag-lg-row"><div class="ag-lg-name"><span class="ag-mini">${ic(this._icon(sensor), 14)}</span><span>${esc(this.host._name(sensor))}</span></div><div class="ag-lg-plot">${marks}${spans}</div></div>`;
+      return `<div class="ag-lg-row"><div class="ag-lg-name"><span class="ag-mini">${ic(this._icon(sensor), 14)}</span><span>${esc(this.host._name(sensor))}</span></div><div class="ag-lg-plot">${back}${marks}${spans}</div></div>`;
     }).join("");
     const axis = [0, 50, 100].map((p) => `<span style="left:${p}%">${esc(this._clock(new Date(t0 + (span * p) / 100).toISOString()))}</span>`).join("");
-    return `<div class="ag-lg" role="img" aria-label="${esc(this._t("logChart"))}">${rows || `<div class="ag-t2 ag-small">${txt(this._t("logNoSensors"))}</div>`}
-      <div class="ag-lg-row ag-lg-axisrow"><div class="ag-lg-name"></div><div class="ag-lg-axis">${axis}</div></div>
-      <div class="ag-t2 ag-small ag-lg-legend">${txt(this._t("logLegend"))}</div></div>`;
+    return `<div class="ag-lg" role="img" aria-label="${esc(this._t("logChart"))}">
+      <div class="ag-lg-phrow"><div class="ag-lg-name ag-t2">${esc(this._t("logPhase"))}</div><div class="ag-lg-band">${band}</div></div>
+      ${rows || `<div class="ag-t2 ag-small">${txt(this._t("logNoSensors"))}</div>`}
+      <div class="ag-lg-row ag-lg-axisrow"><div class="ag-lg-name"></div><div class="ag-lg-axis">${axis}</div></div></div>`;
   }
 
-  _sequence(record) {
+  // Ansprechen und Ruhe eines Sensors sind ein Eintrag mit seiner Dauer (2.46.0): je Eintrag "an" das passende Ende. Ohne Ende gilt "bis zum Ende"
+  // nur, wenn die Aufzeichnung vollständig ist und der Sensor nicht dazwischen ausfiel. Rückgabe: Eintrag "an" -> Text, und die verbrauchten "aus"
+  _spans(record) {
+    const text = new Map();
+    const used = new Set();
+    const on = new Map();
+    const say = (e, end) => {
+      const kind = OPENINGS.has(this.host._state(e.sensor)?.attributes?.device_class || this.host._sensor(e.sensor)?.device_class) ? "logOpen" : "logOn";
+      text.set(e, end ? this._t(`${kind}For`, { time: this._dur(Math.max(1000, new Date(end.t).getTime() - new Date(e.t).getTime())) })
+        : this._t(record.end && !record.truncated && !on.get(e.sensor)?.gone ? `${kind}End` : `${kind}Now`));
+    };
+    for (const e of record.entries || []) {
+      if (e.kind !== "sensor") continue;
+      const cur = on.get(e.sensor);
+      if (e.to === "on" && !cur) on.set(e.sensor, { e });
+      else if (e.to === "gone" && cur) cur.gone = true;
+      else if (e.to === "off" && cur) {
+        say(cur.e, e);
+        used.add(e);
+        on.delete(e.sensor);
+      }
+    }
+    for (const { e } of on.values()) say(e, null);
+    return { text, used };
+  }
+
+  // Titel, zweite Zeile und Symbol eines Eintrags
+  _parts(e, record, spans) {
+    if (e.kind === "sensor") {
+      const icon = this._icon(e.sensor);
+      return spans.has(e) ? { title: this.host._name(e.sensor), sub: spans.get(e), icon } : { title: this._text(e, record), icon };
+    }
+    if (e.kind === "notified") return { title: this._t("logSent"), sub: this._t(`ntT_${e.type}`), icon: "bell" };
+    if (e.kind === "step") {
+      const names = (e.targets || []).map((id) => this.host._name(id)).join(", ") || "–";
+      const test = e.test ? ` (${this._t("logTest")})` : "";
+      if (TONE_KEY[e.step]) return { title: this._toneName(e) + test, sub: names, icon: "speaker" };
+      if (e.step === "action") return { title: (e.blink ? this._t("actBlink") : serviceLabel(e.action) ? this._t(serviceLabel(e.action)) : e.action || "?") + test, sub: names, icon: e.blink ? "flash" : "power" };
+      return { title: this._text(e, record), icon: { notify: "bell", healthcheck: "heartPulse", wait: "timer", group: "repeat", acknowledge: "check" }[e.step] || "power" };
+    }
+    return { title: this._text(e, record), icon: e.kind === "restart" ? "refresh" : "alert" };
+  }
+
+  // Der Ablauf in Spalten, eine je Phase (am Handy untereinander)
+  _sequence(record, phases) {
     const t0 = new Date(record.start).getTime();
-    return `<ol class="ag-seq">${(record.entries || []).map((e) => {
+    const { text, used } = this._spans(record);
+    const item = (e, phase) => {
       const off = new Date(e.t).getTime() - t0;
-      const icon = e.kind === "sensor" ? this._icon(e.sensor) : e.state === "disarmed" ? "shieldOff" : e.kind === "restart" ? "refresh" : e.kind === "notified" ? "bell" : e.kind === "step" ? "power" : "alert";
-      return `<li class="ag-seq-item ${this._tone(e)}"><span class="ag-mini">${ic(icon, 16)}</span>
-        <div class="ag-seq-text"><b>${esc(this._text(e, record))}</b></div>
+      const p = this._parts(e, record, text);
+      const other = e.kind === "step" && STEP_PHASE[e.phase] && STEP_PHASE[e.phase] !== phase ? STEP_PHASE[e.phase] : "";
+      return `<li class="ag-seq-item ${this._tone(e)}"><span class="ag-mini">${ic(p.icon, 16)}</span>
+        <div class="ag-seq-text"><b>${esc(p.title)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ""}${other ? `<span class="ag-zone ag-wf-${other}">${esc(this._t(`zone_${other}`))}</span>` : ""}</div>
         <time>${esc(this._clock(e.t))}<small>${off > 0 ? `+${esc(this._dur(off))}` : esc(this._t("logStart"))}</small></time></li>`;
-    }).join("")}</ol>${record.truncated ? `<div class="ag-t2 ag-small">${txt(this._t("logTruncated"))}</div>` : ""}`;
+    };
+    const cols = phases.map((p, i) => {
+      const running = p.phase === "entry" || p.phase === "main";
+      const time = running ? this._dur((p.end ? new Date(p.end).getTime() : Date.now()) - new Date(p.start).getTime()) : "";
+      // Ein anderer Sensor als der erste, oder von Hand: das steht sonst nirgends
+      const cause = p.phase !== "main" || !p.state ? "" : !p.state.sensor ? this._t("evTriggeredManual") : p.state.sensor !== record.sensor ? this.host._name(p.state.sensor) : "";
+      const sub = running
+        ? [p.phase === "entry" ? this._t("logPhaseEntry") : cause, this._t(p.end ? "logPhaseTook" : "logPhaseSince", { time })].filter(Boolean).join(" · ")
+        : this._t(this._wasAlarm(record) ? "logEndAlarm" : "logEndEarly");
+      const title = running || i < phases.length - 1 ? this._t(`zone_${p.phase}`) : this._endText(record);
+      const list = p.entries.filter((e) => !used.has(e)).map((e) => item(e, p.phase)).join("");
+      return `<section class="ag-seq-ph ag-wf-${p.phase}" data-phase="${p.phase}"><div class="ag-seq-h">${ic(PHASE_ICON[p.phase], 20)}<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><time>${esc(this._clock(p.start))}</time></div>
+        ${list ? `<ol class="ag-seq">${list}</ol>` : ""}</section>`;
+    }).join("");
+    return `<div class="ag-seq-cols">${cols}</div>${record.truncated ? `<div class="ag-t2 ag-small ag-seq-cut">${txt(this._t("logTruncated"))}</div>` : ""}`;
   }
 
   // Was ohne Zutun aufgeklappt ist (1.17.9): beendete Alarme sind zu, auch der neueste (Vorgabe des Nutzers). Offen ist nur
@@ -903,28 +1025,34 @@ export class LogUi {
     return new Set(first && (!first.end || this.expandFirst) ? [first.id] : []);
   }
 
+  // Der Kopf sagt, was war (2.46.0): ein Alarm, oder kein Alarm, weil schon in der Eingangsverzögerung deaktiviert wurde
   _card(record, expanded) {
     const open = !record.end;
+    const alarm = this._wasAlarm(record);
+    const title = this._t(alarm ? "zone_main" : open ? "zone_entry" : record.reason ? "logNoAlarm" : "logNoAlarmInTime");
     const first = record.sensor ? this.host._name(record.sensor) : this._t("evTriggeredManual");
     const end = open ? new Date().getTime() : new Date(record.end).getTime();
     const tag = open
-      ? `<span class="ag-tag err">${esc(this._t("logRunning"))}</span>`
-      : `<span class="ag-tag ok">${esc(record.ended_by ? this._t("logAcknowledgedBy", { name: record.ended_by }) : this._t("logAcknowledged"))}</span>`;
+      ? `<span class="ag-tag ${alarm ? "err" : "warn"}">${esc(this._t("logRunning"))}</span>`
+      : `<span class="ag-tag ok">${esc(this._endText(record))}</span>`;
     // Ungelesen (Wunsch des Nutzers): fetter roter Punkt vor dem Titel, er pulsiert langsam
     const dot = record.seen === false ? `<i class="ag-unread-dot" role="img" aria-label="${esc(this._t("logUnread"))}" title="${esc(this._t("logUnread"))}"></i>` : "";
-    return `<div class="ag-card ag-inc ${expanded ? "open" : ""}">
+    const system = this.host._systems().length > 1 ? `${record.system} · ` : "";
+    const phases = expanded ? this._phases(record) : [];
+    return `<div class="ag-card ag-inc ${expanded ? "open" : ""}" data-alarm="${alarm}">
       <button class="ag-inc-head" data-log="toggle" data-id="${esc(record.id)}" aria-expanded="${expanded}">
-        <span class="ag-wf-icon k-notify">${ic("alert", 20)}</span>
-        <span class="ag-inc-text"><b>${dot}${esc(record.system)} · ${esc(this._day(record.start))}</b>
-          <span class="ag-t2 ag-small">${txt(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
+        <span class="ag-wf-icon k-notify ${alarm ? "" : "ag-inc-early"}">${ic(alarm ? "alert" : "timer", 20)}</span>
+        <span class="ag-inc-text"><b>${dot}${esc(title)}</b>
+          <span class="ag-t2 ag-small">${txt(system + this._day(record.start))} · ${txt(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
         ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
-      ${expanded ? `<div class="ag-inc-body">${this._replayBtn(record)}${this._chart(record)}${this._sequence(record)}<div class="ag-inc-foot">${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
+      ${expanded ? `<div class="ag-inc-body">${this._chart(record, phases)}${this._sequence(record, phases)}<div class="ag-inc-foot">${this._replayBtn(record)}${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
   }
 
-  // Auf dem Plan abspielen (1.121.0, replay.js): nur, wenn der Alarm ein Abbild des Plans trägt oder es heute einen Plan gibt
+  // Auf dem Plan abspielen (1.121.0, replay.js): nur, wenn der Alarm ein Abbild des Plans trägt oder es heute einen Plan gibt. Seit 2.46.0 unten links bei
+  // den übrigen Knöpfen, am Handy darüber über die ganze Breite
   _replayBtn(record) {
     if (!this.host.replay?.available(record)) return "";
-    return `<div class="ag-inc-top"><button class="ag-btn primary ag-inc-replay" data-log="replay" data-id="${esc(record.id)}">${ic("plan", 18)}${esc(this._t("rpBtn"))}</button></div>`;
+    return `<button class="ag-btn primary ag-inc-replay" data-log="replay" data-id="${esc(record.id)}">${ic("plan", 18)}${esc(this._t("rpBtn"))}</button>`;
   }
 
   // Wechsel zwischen "gelesen" und "ungelesen" (Wunsch des Nutzers 2026-11-22): Beschriftung und Symbol wechseln mit; "ungelesen" lässt den roten Kreis im Kopf als Erinnerung wieder erscheinen

@@ -174,3 +174,14 @@ async def test_steps_and_notifications_on_the_timeline(hass: HomeAssistant, hass
     assert ("notified", "triggered") in kinds and ("step", "action") in kinds
     step = next(e for e in _rec(entry).current["entries"] if e["kind"] == "step")
     assert step["action"] == "switch.turn_on" and step["targets"] == ["switch.sirene"]
+    assert "phase" not in step, "ein Schritt des Alarms selbst: die Phase ergibt sich aus dem Zustand der Anlage"
+    # Ein Lauf neben dem Alarm (Stiller Alarm, Aktionen nach dem Quittieren) nennt seine Liste, damit die Ansicht sie benennen kann (2.46.0)
+    runner = entry.runtime_data.workflow
+    own = runner._run
+    try:
+        for run, phase in (({"phase": "report"}, "report"), ({"after": True}, "after"), ({"phase": "report", "after": True}, "report")):
+            runner._run = run
+            runner._record({"type": "action", "action": "switch.turn_on", "target": ["switch.sirene"]}, False)
+            assert _rec(entry).current["entries"][-1]["phase"] == phase
+    finally:
+        runner._run = own

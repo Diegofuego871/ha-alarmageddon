@@ -21,3 +21,5 @@ Voralarm in der Eingangsverzögerung stand im Protokoll als "Alarmton" und sah a
 Am Handy steht in jeder Variante alles untereinander. Alle Angaben werden heute schon aufgezeichnet, frühere Alarme erscheinen also auch so.
 
 Quelle: `src/template.html`, bauen und rendern mit `node docs/mockups/alarm-ansicht-v1/src/build.mjs`.
+
+**Entscheid des Nutzers (2026-12-31): Variante A**, umgesetzt in 2.46.0.

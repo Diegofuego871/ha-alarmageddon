@@ -27,6 +27,13 @@ const ACTION_LABEL = {
 };
 const ACTION_ICON = { on: "power", off: "powerOff", toggle: "restore", blink: "flash" };
 const cap = (domain, action) => ACTION_LABEL[domain]?.[action] || { on: "actOn", off: "actOff", toggle: "actToggle", blink: "actBlink" }[action];
+// Name eines aufgezeichneten Dienstes ("cover.open_cover" -> Öffnen) für die Alarmansicht im Protokoll (2.46.0); null, wenn ihn kein Knopf anbietet
+export function serviceLabel(service) {
+  const [domain, name] = String(service || "").split(".");
+  const map = domain === "homeassistant" ? MIXED : Object.hasOwn(DEVICE, domain) ? DEVICE[domain] : null;
+  const action = map && Object.keys(map).find((k) => map[k] === name);
+  return action ? cap(domain, action) : null;
+}
 // Blinken (2.43.0, Wunsch des Nutzers 2026-12-29): nur Lampen, Steckdosen und Schalter (wie der Server: BLINK_DOMAINS, BLINK_MIN_EVERY, BLINK_MAX_EVERY)
 const BLINK_DOMAINS = ["light", "switch", "input_boolean"];
 const BLINK_MIN = 0.5;
@@ -45,7 +52,7 @@ const COLORS = [["red", [255, 0, 0]], ["orange", [255, 120, 0]], ["yellow", [255
 const COLOR_MODES = ["hs", "xy", "rgb", "rgbw", "rgbww"];
 const SOUND_LEN = { siren: 4, beep: 3, klaxon: 3, warning: 2, chime: 2 }; // Länge der Töne in Sekunden (wie der Server)
 // Drei Arten von Tönen, jede mit eigenen Klängen (1.15.0): Alarmton, Voralarm, Aktivierungston
-const SOUND_KEY = {
+export const SOUND_KEY = {
   siren: "sndSiren", beep: "sndBeep", klaxon: "sndKlaxon", hilo: "sndHilo", yelp: "sndYelp",
   chime: "sndChime", warning: "sndWarning", pre_beep: "sndPreBeep", pre_pulse: "sndPrePulse", pre_rising: "sndPreRising",
   tone_pip: "sndTonePip", tone_double: "sndToneDouble", tone_soft: "sndToneSoft", tone_bell: "sndToneBell", tone_rise: "sndToneRise", tone_confirm: "sndToneConfirm", tone_tick: "sndToneTick",

@@ -995,42 +995,53 @@ button.ag-tr-row { cursor: pointer; }
 .ag-inc-arrow { transition: transform .2s ease; flex: none; }
 .ag-inc.open .ag-inc-arrow { transform: rotate(90deg); }
 .ag-inc-body { padding: 4px 16px 16px; border-top: 1px solid var(--ag-divider); }
-.ag-lg { display: flex; flex-direction: column; gap: 6px; padding: 14px 0 6px; }
-.ag-lg-row { display: grid; grid-template-columns: minmax(110px, 200px) 1fr; gap: 12px; align-items: center; }
-.ag-lg-name { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+/* Alarmansicht (2.46.0, Mockup alarm-ansicht-v1, Variante A): Band der Phasen über den Bahnen der Sensoren, die Farbe der Phase (--z, .ag-wf-…) auch dahinter */
+.ag-wf-icon.ag-inc-early { background: var(--ag-warning-soft); color: var(--ag-warning-text); }
+.ag-lg { display: flex; flex-direction: column; padding: 14px 0 6px; }
+.ag-lg-row, .ag-lg-phrow { display: grid; grid-template-columns: minmax(110px, 200px) minmax(0, 1fr); gap: 12px; }
+.ag-lg-name { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; min-width: 0; }
 .ag-lg-name span:last-child { overflow-wrap: anywhere; }
-.ag-lg-plot { position: relative; height: 22px; border-radius: 6px; background: var(--ag-subtle); }
-.ag-lg-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: var(--ag-error); min-width: 4px; }
+.ag-lg-band { position: relative; height: 28px; margin-bottom: 2px; }
+.ag-lg-ph { position: absolute; top: 0; height: 28px; box-sizing: border-box; display: flex; flex-wrap: wrap; column-gap: 5px; padding: 0 6px 0 3px; overflow: hidden; border-radius: 8px 8px 0 0; border-right: 2px solid var(--ag-card);
+  background: color-mix(in srgb, var(--z) 22%, var(--ag-card)); color: color-mix(in srgb, var(--z) 55%, var(--ag-text)); font-size: 12.5px; line-height: 28px; white-space: nowrap; }
+.ag-lg-ph:last-child { border-right: 0; }
+.ag-lg-ph > * { height: 28px; flex: none; }
+.ag-lg-ph b { font-weight: 600; }
+.ag-lg-plot { position: relative; min-height: 34px; border-bottom: 1px solid var(--ag-divider); }
+.ag-lg-back { position: absolute; top: 0; bottom: 0; box-sizing: border-box; background: color-mix(in srgb, var(--z) 9%, transparent); border-left: 2px solid color-mix(in srgb, var(--z) 70%, transparent); }
+.ag-lg-bar { position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: 5px; background: var(--ag-error); min-width: 4px; }
 .ag-lg-bar.gone { background: repeating-linear-gradient(45deg, var(--ag-warning-text), var(--ag-warning-text) 3px, transparent 3px, transparent 6px); }
-.ag-lg-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; z-index: 1; background: var(--ag-text3); }
-.ag-lg-mark.warn { background: var(--ag-warning-text); }
-.ag-lg-mark.err { background: var(--ag-error); outline: 1px solid var(--ag-card); }
-.ag-lg-mark.ok { background: var(--ag-success); }
-.ag-lg-axis { position: relative; height: 16px; font-size: 11.5px; color: var(--ag-text2); font-variant-numeric: tabular-nums; }
+.ag-lg-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 1; background: var(--ag-text3); }
+.ag-lg-axis { position: relative; height: 20px; padding-top: 4px; font-size: 11.5px; color: var(--ag-text2); font-variant-numeric: tabular-nums; }
 .ag-lg-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .ag-lg-axis span:first-child { transform: none; }
 .ag-lg-axis span:last-child { transform: translateX(-100%); }
-.ag-lg-legend { margin-top: 4px; }
-.ag-seq { list-style: none; margin: 14px 0 0; padding: 0; position: relative; }
-/* Verbindung der Schritte (1.11.0): je Zeile ein Stück über und eines unter dem Symbol, beide enden 3 px vor dem Symbol. So liegt nie eine
-   Linie hinter oder über einem Symbol (vorher lief eine durchgehende Linie hinter den Symbolen durch und schien durch ihre halb
-   durchsichtige Fläche). Das Symbol (28 px) steht in der Zeile mittig: darum reicht jedes Stück vom Rand der Zeile bis kurz davor. */
-.ag-seq-item { display: flex; align-items: center; gap: 12px; padding: 7px 0; position: relative; }
-.ag-seq-item::before, .ag-seq-item::after { content: ""; position: absolute; left: 13px; width: 2px; height: calc(50% - 17px); background: var(--ag-divider); }
-.ag-seq-item::before { top: 0; }
-.ag-seq-item::after { bottom: 0; }
-.ag-seq-item:first-child::before, .ag-seq-item:last-child::after { display: none; }
-.ag-seq-item .ag-mini { position: relative; z-index: 1; flex: none; }
+/* Der Ablauf: eine Spalte je Phase, nebeneinander, solange jede 300 px hat */
+.ag-seq-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; margin-top: 16px; }
+.ag-seq-cut { margin-top: 10px; }
+.ag-seq-ph { min-width: 0; max-width: none; margin: 0; border: 1px solid color-mix(in srgb, var(--z) 35%, var(--ag-divider)); border-radius: 14px; overflow: hidden; }
+.ag-seq-h { display: flex; align-items: center; gap: 12px; padding: 9px 13px; background: color-mix(in srgb, var(--z) 13%, var(--ag-card)); }
+.ag-seq-h > svg { flex: none; color: color-mix(in srgb, var(--z) 80%, var(--ag-text)); }
+.ag-seq-h > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ag-seq-h b { display: block; font-weight: 600; }
+.ag-seq-h small, .ag-seq-text small { display: block; color: var(--ag-text2); font-size: 12.5px; }
+.ag-seq-h time { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ag-seq { list-style: none; margin: 0; padding: 0; }
+.ag-seq-item { display: flex; align-items: center; gap: 12px; padding: 7px 13px; min-height: 48px; box-sizing: border-box; border-top: 1px solid var(--ag-divider); }
+.ag-seq-item .ag-mini { flex: none; }
 .ag-seq-item.err .ag-mini { background: var(--ag-error-soft); color: var(--ag-error); }
 .ag-seq-item.warn .ag-mini { background: var(--ag-warning-soft); color: var(--ag-warning-text); }
 .ag-seq-item.info .ag-mini { background: var(--ag-primary-soft); color: var(--ag-primary); }
 .ag-seq-item.ok .ag-mini { background: var(--ag-success-soft); color: var(--ag-success); }
 .ag-seq-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .ag-seq-text b { font-weight: 500; }
+.ag-seq-text .ag-zone { margin: 4px 0 2px; }
 .ag-seq-item time { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; font-variant-numeric: tabular-nums; flex: none; }
 .ag-seq-item time small { color: var(--ag-text2); font-size: 11.5px; }
-:host([narrow]) .ag-lg-row { grid-template-columns: 1fr; gap: 4px; }
-:host([narrow]) .ag-lg-axisrow .ag-lg-name { display: none; }
+:host([narrow]) :is(.ag-lg-row, .ag-lg-phrow) { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+:host([narrow]) .ag-lg-name { font-size: 12.5px; }
+:host([narrow]) .ag-lg-name .ag-mini { display: none; }
+:host([narrow]) .ag-lg-axis span:nth-child(2) { display: none; } /* drei Uhrzeiten mit AM/PM hätten keinen Platz */
 .ag-ntprev { padding: 12px 14px; border-radius: 12px; background: var(--ag-subtle); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; font-size: 13.5px; }
 .ag-chip small { margin-left: 6px; color: var(--ag-text2); font-size: 11.5px; }
 /* Ladeanzeige wie in Device Panel (loader.js): der Inhalt bleibt gedimmt, drei Punkte in der Farbe --ld liegen darüber */
@@ -3753,8 +3764,12 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-rp-stage { padding: 0 10px; }
 :host([narrow]) .ag-rp-follow { width: auto; }
 :host([narrow]) .ag-rp-ctl .ag-grow { display: none; }
-.ag-inc-top { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-:host([narrow]) .ag-inc-top > .ag-btn { flex: 1 1 auto; }
+/* Am Handy steht das Schild des Alarms unter dem Text, sonst bliebe für den Titel nur ein Drittel der Breite */
+:host([narrow]) .ag-inc[data-alarm] .ag-inc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 6px; }
+:host([narrow]) .ag-inc[data-alarm] .ag-inc-head > .ag-tag { grid-area: 2 / 2; justify-self: start; }
+:host([narrow]) .ag-inc[data-alarm] .ag-inc-arrow { grid-area: 1 / 3; }
+.ag-inc-foot > .ag-inc-replay { margin-right: auto; }
+:host([narrow]) .ag-inc-foot > .ag-inc-replay { grid-column: 1 / -1; margin: 0; }
 /* Reiter mit Symbol über dem Text (1.121.0): Schriftgrösse und Lage haben vier bis fünf Reiter, nebeneinander hätten Symbol und Text auf dem Handy keinen Platz */
 .ag-seg.ag-pl-stack > button { flex-direction: column; gap: 2px; height: auto; min-height: 50px; padding: 6px 2px; line-height: 1.15; }
 .ag-seg.ag-pl-stack > button .ag-ic { flex: none; }
