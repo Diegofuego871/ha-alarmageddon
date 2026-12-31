@@ -911,11 +911,11 @@ export class LogUi {
       for (const e of list) {
         if (e.to === "on" && from == null) from = e.t;
         else if (e.to === "off" && from != null) {
-          out.push([from, e.t, false]);
+          out.push([from, e.t, false, !out.length && list[0].to !== "on"]);
           from = null;
         } else if (e.to === "gone") out.push([e.t, e.t, true]);
       }
-      if (from != null) out.push([from, open ? new Date(t1).toISOString() : record.end, false]);
+      if (from != null) out.push([from, open ? new Date(t1).toISOString() : record.end, false, !out.length && list[0].to !== "on"]);
       return out;
     };
     const parts = phases.filter((p) => p.phase === "entry" || p.phase === "main").map((p) => {
@@ -932,11 +932,26 @@ export class LogUi {
     const back = parts.map((p) => `<i class="ag-lg-back ag-wf-${p.phase}" style="${place(p)}"></i>`).join("");
     const marks = entries.filter((e) => e.kind === "restart").map((e) =>
       `<i class="ag-lg-mark" style="left:${pos(e.t)}%" title="${esc(this._clock(e.t))} · ${esc(this._text(e, record))}"></i>`).join("");
+    const narrow = this.host.hasAttribute("narrow");
+    // Am Handy ab einer Minute kurz ("+1:50", "+1:02:05"): "+1 min 50 s" fände neben einem Balken kaum je Platz
+    const short = (ms) => {
+      const s = Math.round(ms / 1000);
+      const two = (n) => String(n).padStart(2, "0");
+      return s < 3600 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+    };
     const rows = [...lanes].map(([sensor, list]) => {
-      const spans = bars(list).map(([a, b, gone]) => {
-        const left = pos(a);
-        const width = Math.max(pos(b) - left, 1.2);
-        return `<i class="ag-lg-bar ${gone ? "gone" : ""}" style="left:${left}%;width:${width}%" title="${esc(this._clock(a))}"></i>`;
+      // Abstand zum Beginn am Balken (2.47.0, Wunsch des Nutzers 2026-12-31), wie in der Liste. Er steht im Balken; ist dieser zu kurz (CSS, Container-Abfrage),
+      // rechts daneben, sonst links, und nur, wo der Nachbarbalken Platz lässt. War der Sensor schon vor dem Beginn offen, gibt es keinen Zeitpunkt
+      const all = bars(list).map(([a, b, gone, before]) => ({ a, gone, before, left: pos(a), width: Math.max(pos(b) - pos(a), 1.2) }));
+      let taken = 0; // bis hier ist die Bahn links belegt, in Prozent
+      const spans = all.map((s, i) => {
+        const off = new Date(s.a).getTime() - t0;
+        const label = s.before ? "" : off < 1000 ? this._t("logStart") : `+${narrow && off >= 59500 ? short(off) : this._dur(off)}`;
+        const end = s.left + s.width;
+        const need = ((label.length * 7 + 10) / (narrow ? 200 : 600)) * 100;
+        const side = (all[i + 1]?.left ?? 100) - end >= need ? "after" : s.left - taken >= need ? "before" : "none";
+        taken = side === "after" ? end + need : end;
+        return `<i class="ag-lg-bar ${s.gone ? "gone" : ""}" style="left:${s.left}%;width:${s.width}%" title="${esc(this._clock(s.a))}${label ? ` · ${esc(label)}` : ""}">${label ? `<b class="${side} ${label.length > 6 ? "long" : ""}">${esc(label)}</b>` : ""}</i>`;
       }).join("");
       return `<div class="ag-lg-row"><div class="ag-lg-name"><span class="ag-mini">${ic(this._icon(sensor), 14)}</span><span>${esc(this.host._name(sensor))}</span></div><div class="ag-lg-plot">${back}${marks}${spans}</div></div>`;
     }).join("");

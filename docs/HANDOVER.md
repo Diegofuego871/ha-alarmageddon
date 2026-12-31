@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.47.0 (2026-12-31, Tag `v2.46.0` gesetzt, **offizieller Release** auf Wunsch des Nutzers): **Zeit am Balken** in der Alarmansicht (`log.js _chart`, `.ag-lg-bar b`); Suite `alarmphases-e2e.mjs`.
 - 2.46.0 (2026-12-31, Tag `v2.45.0` gesetzt): **Alarmansicht im Protokoll mit Phasen** (Mockup `docs/mockups/alarm-ansicht-v1`, der Nutzer wählte Variante A), dazu richtige Tonnamen (Voralarm hiess "Alarmton"); Regel "Alarmansicht im Protokoll" in `docs/rules/panel.md`, Suite `alarmphases-e2e.mjs`.
 - 2.45.0 (2026-12-29, Tag `v2.43.0` gesetzt, 2.44.0 übersprungen): **Blinken im Takt von 0.5 s**. Eine eigene Licht-Aktion ist nicht nötig (Nutzer, 2026-12-29): das Blinken stellt die Lampe schon zurück.
 - 2.44.0 (2026-12-29, Tag `v2.43.0` gesetzt): **Testlauf über alle Phasen** (Mockup `docs/mockups/aktionen-testen-v1`, vom Nutzer freigegeben, dazu "auch Aktionsgruppen auswählbar"): `testrun.py`, `panel/testrun.js`, drei WebSocket-Befehle; Regel "Testlauf über alle Phasen" in `docs/rules/aktionen.md`, Tests `test_testrun.py`, Suite `testrun-e2e.mjs`. Der Editor der Überwachung hat weiter seinen eigenen Test je Schritt. Pille "Deaktiviert" rot gefüllt (Wunsch des Nutzers).

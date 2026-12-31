@@ -7,6 +7,14 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.47.0] - 2026-12-31
+
+Wann ein Sensor angesprochen hat, steht jetzt auch in der Grafik.
+
+### Hinzugefügt
+
+- **Zeit am Balken:** in der Alarmansicht des Protokolls trägt jeder Balken den Abstand zum Beginn, zum Beispiel "+3 s" oder "+8 s", wie in der Liste darunter. Ab einer Minute steht am Handy die kurze Form "+1:50". Bei einem kurzen Balken steht die Zeit daneben; liegen mehrere sehr dicht beieinander, zeigt sie der Tooltip.
+
 ## [2.46.0] - 2026-12-31
 
 Auf einen Blick: in welcher Phase ist was passiert, und war es überhaupt ein Alarm?
@@ -4837,6 +4845,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0

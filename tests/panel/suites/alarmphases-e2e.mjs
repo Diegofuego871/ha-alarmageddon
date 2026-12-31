@@ -5,9 +5,9 @@ import { check, done, launch, open, outDir } from "../lib.mjs";
 const J = JSON.stringify;
 const T = {
   de: { entry: "Eingangsverzögerung", main: "Alarm", report: "Stiller Alarm", early: "Kein Alarm, rechtzeitig deaktiviert", noEarly: "Kein Alarm", off: "Deaktiviert von Leo", offPlain: "Deaktiviert", ack: "Quittiert von Lena", ended: "Beendet",
-    pre: "Voralarm (Warnung)", siren: "Alarmton (Sirene)", gone: "Alarmton · Eigener Ton gelöscht", sent: "Meldung gesendet", open: "1 min 35 s offen", lang: "29 s lang angesprochen", end: "angesprochen bis zum Ende", cover: "Öffnen", noAlarm: "es gab keinen Alarm", took: "dauerte 30 s", since: "läuft seit", csv: "Aktion: Voralarm (Warnung) auf", hand: "Alarm von Hand ausgelöst" },
+    pre: "Voralarm (Warnung)", siren: "Alarmton (Sirene)", gone: "Alarmton · Eigener Ton gelöscht", sent: "Meldung gesendet", open: "1 min 35 s offen", lang: "29 s lang angesprochen", end: "angesprochen bis zum Ende", cover: "Öffnen", noAlarm: "es gab keinen Alarm", took: "dauerte 30 s", since: "läuft seit", csv: "Aktion: Voralarm (Warnung) auf", hand: "Alarm von Hand ausgelöst", start: "Beginn" },
   en: { entry: "Entry delay", main: "Alarm", report: "Silent alarm", early: "No alarm, disarmed in time", noEarly: "No alarm", off: "Disarmed by Leo", offPlain: "Disarmed", ack: "Acknowledged by Lena", ended: "Ended",
-    pre: "Pre-alarm (Warning)", siren: "Alarm sound (Siren)", gone: "Alarm sound · Own sound deleted", sent: "Notification sent", open: "open for 1 min 35 s", lang: "active for 29 s", end: "active until the end", cover: "Open", noAlarm: "there was no alarm", took: "lasted 30 s", since: "running for", csv: "Action: Pre-alarm (Warning) on", hand: "Alarm triggered manually" },
+    pre: "Pre-alarm (Warning)", siren: "Alarm sound (Siren)", gone: "Alarm sound · Own sound deleted", sent: "Notification sent", open: "open for 1 min 35 s", lang: "active for 29 s", end: "active until the end", cover: "Open", noAlarm: "there was no alarm", took: "lasted 30 s", since: "running for", csv: "Action: Pre-alarm (Warning) on", hand: "Alarm triggered manually", start: "start" },
 };
 const DOOR = "binary_sensor.haustuer";
 const HALL = "binary_sensor.bewegung_flur";
@@ -37,6 +37,8 @@ const RECORDS = () => [
   // Ohne Deaktivieren beendet, und eine unvollständige Aufzeichnung ohne letzten Wechsel (der Sensor kommt nie zurück: keine erfundene Dauer)
   rec(50, 20, DOOR, [[0, on(DOOR)], [0, state("pending", { sensor: DOOR })], [20, state("armed_away")]], { ended_by: null, reason: "ended" }),
   rec(60, 20, HALL, [[0, on(HALL)], [0, state("triggered", { sensor: HALL })]], { ended_by: null, truncated: true }),
+  // Dicht aufeinander folgende kurze Balken, und ein Sensor, der schon vor dem Beginn offen war
+  rec(70, 300, HALL, [[0, on(HALL)], [0, state("triggered", { sensor: HALL })], [4, off(HALL)], [12, on(HALL)], [15, off(HALL)], [20, off(DOOR)], [22, on(HALL)], [25, off(HALL)], [290, on(HALL)], [296, off(HALL)], [300, state("disarmed", { by: "Leo" })]]),
 ];
 
 const browser = await launch();
@@ -81,6 +83,16 @@ for (const lang of ["de", "en"]) {
       for (const a of r.querySelectorAll('.ag-lg-axis')) { const b=[...a.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width); for (let i=1; i<b.length; i++) if (b[i].left < b[i-1].right + 4) bad.push('axis'); }
       for (const x of r.querySelectorAll('.ag-inc-head, .ag-inc-body, .ag-seq-ph, .ag-seq-item, .ag-inc-foot')) if (x.scrollWidth > x.clientWidth + 1) bad.push(x.className); return bad`);
     check(`${tag}: nichts abgeschnitten, kein Überlauf (Text im Band ganz oder gar nicht)`, fit.length === 0 && await s.ev("return document.documentElement.scrollWidth <= window.innerWidth"), J(fit));
+    // 2.47.0: der Abstand zum Beginn steht am Balken, im Balken oder daneben, nie über einem anderen Balken und nie abgeschnitten
+    const bars = await s.ev(`return [...r.querySelectorAll('.ag-inc')].slice(0, ${ids}).map((c) => [...c.querySelectorAll('.ag-lg-plot')].map((p) => { const P=p.getBoundingClientRect(); const B=[...p.querySelectorAll('.ag-lg-bar')];
+      return B.map((b) => { const x=b.querySelector('b'); if (!x || !x.getClientRects().length) return null; const t=x.getBoundingClientRect(), k=b.getBoundingClientRect(); const inside=t.left >= k.left && t.right <= k.right;
+        const hits=B.some((o) => { const q=o.getBoundingClientRect(); return (o !== b || !inside) && t.left < q.right - 0.5 && t.right > q.left + 0.5; }) || [...p.querySelectorAll('.ag-lg-bar b')].some((o) => { const q=o.getBoundingClientRect(); return o !== x && q.width && t.left < q.right && t.right > q.left; });
+        return { text: x.textContent, inside, ok: !hits && t.left >= P.left - 1 && t.right <= P.right + 1 }; }); }))`);
+    check(`${tag}: Zeit am Balken wie in der Liste ("${t.start}", "+3 s")`, bars[0][0][0].text === t.start && bars[0][1][0].text === "+3 s" && bars[0][1][0].inside, J(bars[0]));
+    check(`${tag}: Zeit an jedem Balken eines ganzen Alarms, kurze Balken daneben`, bars[1].flat().every(Boolean) && bars[1].flat().some((b) => !b.inside) === mobile && bars[1][2][1].text === (mobile ? "+1:50" : "+1 min 50 s"), J(bars[1]));
+    check(`${tag}: keine Zeit über einem Balken, einer anderen Zeit oder dem Rand`, bars.flat(2).filter(Boolean).every((b) => b.ok), J(bars.flat(2).filter((b) => b && !b.ok)));
+    const packed = bars[bars.length - 1];
+    check(`${tag}: dichte kurze Balken: überdecken nichts; war der Sensor schon offen, steht keine Zeit`, packed[0].length === 4 && packed[1][0] === null, J(packed));
     const head = await s.ev("const h=r.querySelector('.ag-inc-head'); const a=h.querySelector('.ag-inc-text').getBoundingClientRect(), b=h.querySelector('.ag-tag').getBoundingClientRect(); return [Math.round(a.width / h.clientWidth * 100), Math.round(b.top - a.bottom)]");
     check(`${tag}: der Titel im Kopf hat Platz${mobile ? ", das Schild steht darunter" : ""}`, head[0] > 60 && (mobile ? head[1] >= 0 : head[1] < 0), J(head));
     const foot = await s.ev("const c=[...r.querySelectorAll('.ag-inc')].find((x) => x.querySelector('.ag-inc-replay')); if (!c) return null; const f=c.querySelector('.ag-inc-foot'); return [...f.children].map((b) => { const x=b.getBoundingClientRect(); return [b.className.includes('replay'), Math.round(x.left), Math.round(x.top), Math.round(x.width)]; })");

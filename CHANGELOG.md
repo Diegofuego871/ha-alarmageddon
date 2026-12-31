@@ -7,6 +7,14 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.47.0] - 2026-12-31
+
+When a sensor responded is now in the chart, too.
+
+### Added
+
+- **Time on the bar:** in the alarm view of the log every bar carries the time since the start, for example "+3 s" or "+8 s", as in the list below. From one minute on, the phone shows the short form "+1:50". On a short bar the time is next to it; if several are very close together, the tooltip shows it.
+
 ## [2.46.0] - 2026-12-31
 
 At a glance: what happened in which phase, and was it an alarm at all?
@@ -4837,6 +4845,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0
 [2.43.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.43.0

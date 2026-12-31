@@ -1009,7 +1009,11 @@ button.ag-tr-row { cursor: pointer; }
 .ag-lg-ph b { font-weight: 600; }
 .ag-lg-plot { position: relative; min-height: 34px; border-bottom: 1px solid var(--ag-divider); }
 .ag-lg-back { position: absolute; top: 0; bottom: 0; box-sizing: border-box; background: color-mix(in srgb, var(--z) 9%, transparent); border-left: 2px solid color-mix(in srgb, var(--z) 70%, transparent); }
-.ag-lg-bar { position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: 5px; background: var(--ag-error); min-width: 4px; }
+.ag-lg-bar { position: absolute; top: 50%; height: 18px; margin-top: -9px; border-radius: 5px; background: var(--ag-error); min-width: 4px; container-type: inline-size; }
+.ag-lg-bar b { position: absolute; left: 6px; top: 0; color: var(--ag-card); font-size: 11.5px; font-style: normal; font-weight: 600; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Zu kurzer Balken: die Zeit steht daneben, oder gar nicht, wenn der Nachbar keinen Platz lässt */
+@container (max-width: 54px) { .ag-lg-bar b { left: calc(100% + 5px); color: var(--ag-text); } .ag-lg-bar b.before { left: auto; right: calc(100% + 5px); } .ag-lg-bar b.none { display: none; } }
+@container (max-width: 88px) { .ag-lg-bar b.long { left: calc(100% + 5px); color: var(--ag-text); } .ag-lg-bar b.long.before { left: auto; right: calc(100% + 5px); } .ag-lg-bar b.long.none { display: none; } }
 .ag-lg-bar.gone { background: repeating-linear-gradient(45deg, var(--ag-warning-text), var(--ag-warning-text) 3px, transparent 3px, transparent 6px); }
 .ag-lg-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 1; background: var(--ag-text3); }
 .ag-lg-axis { position: relative; height: 20px; padding-top: 4px; font-size: 11.5px; color: var(--ag-text2); font-variant-numeric: tabular-nums; }
