@@ -21,3 +21,5 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
 - **"Alarmton stumm" am gesperrten Handy (seit 2.40.0, Review SEC-04):** der Knopf stoppt wie das Quittieren alle Schritte und trägt darum `authenticationRequired`, sobald das Quittieren den Code verlangt (`_ack_needs_unlock`). Ein neuer
   Knopf, der einen laufenden Alarm beendet oder dessen Aktionen stoppt, bekommt denselben Schutz.
 - **"Scharfschalten nicht möglich" ist gedrosselt (seit 2.40.0):** Regel in `docs/rules/sicherheit.md`, "Gescheitertes Scharfschalten".
+- **Eine neue Meldungsart (seit 2.48.0)** kommt an alle Stellen zugleich: `NOTIFY_TYPES` und `DEFAULT_NOTIFY` in `const.py`, Texte in `notify.py` und `notify_langs.py`, `GROUPS` in `panel/notify.js`,
+  `KINDS` im Einrichtungsassistenten (`panel/wizard.js`), der Nachbau (`__notify.types`) und die Listen in den Suiten `ntcards`, `hcnotify`, `review`, `wizard` und `wzicons`.

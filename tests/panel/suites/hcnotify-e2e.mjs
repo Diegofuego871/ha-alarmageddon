@@ -29,7 +29,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Platz: im Kapitel "Wartungsmeldungen", nach "Selbsttest"; kein eigenes Kapitel mehr -----
     const place = await s.ev(`const card=r.querySelector('${CARD}'); const chap=card.closest('.ag-chap'); const all=[...chap.querySelectorAll('.ag-ntk')];
-      return { chap: chap.querySelector('.ag-chap-t').textContent, last: all.at(-2) === card && all.at(-1).dataset.ntk === 'delivery', before: all.at(-3)?.dataset.ntk,
+      return { chap: chap.querySelector('.ag-chap-t').textContent, last: all[all.indexOf(card) + 1]?.dataset.ntk === 'delivery', before: all[all.indexOf(card) - 1]?.dataset.ntk,
         chapters: [...r.querySelectorAll('.ag-nt .ag-chap-t')].map((x) => x.textContent), title: card.querySelector('.ag-wf-text b').textContent, sum: card.querySelector('.ag-wf-text small').textContent,
         on: card.querySelector('[data-nt="enabled"]').classList.contains('on'), maint: card.classList.contains('maint'), stHint: [...r.querySelectorAll('.ag-ntk .ag-wf-text small')].map((x) => x.textContent).join(' '),
         wide: r.querySelector('.ag-nt').scrollWidth - r.querySelector('.ag-nt').clientWidth, editor: !!r.querySelector('[data-nt="hc-edit"], [data-nt="hc-play"], .ag-hcnotices') }`);
