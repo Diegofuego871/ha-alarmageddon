@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.components.camera import Camera
@@ -84,6 +85,13 @@ def fast(entry) -> None:
     engine._deliver = lambda order, *args: deliver({**order, "gap": 0.02}, *args)  # im Alltag mindestens 3 Sekunden
 
 
-async def run_for(seconds: float = 0.15) -> None:
-    """Echte Zeit vergehen lassen (die Aufgaben der Kameras laufen im Hintergrund)."""
+async def run_for(seconds: float = 0.15, until: Callable[[], Any] | None = None) -> None:
+    """
+    Echte Zeit vergehen lassen (die Aufgaben der Kameras laufen im Hintergrund). Was ankommen soll, steht in `until`: darauf wartet ein ausgelasteter Rechner
+    länger (höchstens 5 Sekunden). Die Zeit davor vergeht immer, damit auch auffällt, was zu viel kommt.
+    """
     await asyncio.sleep(seconds)
+    for _ in range(0 if until is None else 250):
+        if until():
+            return
+        await asyncio.sleep(0.02)

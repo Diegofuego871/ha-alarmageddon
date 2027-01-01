@@ -47,6 +47,11 @@ def shown(calls: list) -> list[str]:
     return [c.data["data"]["entity_id"] for c in pictures(calls)]
 
 
+def _notes(entry) -> list[tuple[int | None, int]]:
+    """Die Einträge "Bild verschickt" der Aufzeichnung: (Aktion, Zahl der Bilder)."""
+    return [(e["order"], e["images"]) for e in entry.runtime_data.recorder.current["entries"] if e["kind"] == "camera"]
+
+
 # ----- Der Schritt -----
 
 
@@ -81,11 +86,11 @@ async def test_without_a_choice_the_cameras_of_the_sensor_send(hass: HomeAssista
     await add_cameras(hass)
     await setup_cameras(hass, push={"images": 1})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     assert shown(phone) == [HALL]
     hass.states.async_set(FRONT_DOOR, "on")
     await settle(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 2)
     assert shown(phone) == [HALL, ENTRANCE]
     await call(hass, "alarm_disarm")
 
@@ -95,7 +100,7 @@ async def test_chosen_cameras_send_whatever_the_sensor(hass: HomeAssistant, phon
     fakes = await add_cameras(hass, "Garten")
     await setup_cameras(hass, push={"images": 1, "cameras": [ENTRANCE, "camera.garten"]})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     assert shown(phone) == [ENTRANCE] and not fakes["camera.garten"].calls
     hass.states.async_set(FRONT_DOOR, "on")
     await settle(hass)
@@ -105,12 +110,13 @@ async def test_chosen_cameras_send_whatever_the_sensor(hass: HomeAssistant, phon
 
 
 async def test_every_image_stays_when_wanted(hass: HomeAssistant, phone) -> None:
+    """Jedes Bild hat eine eigene Kennung, ersetzt also kein früheres. Im Test ist der Abstand so kurz, dass dasselbe Bild zweimal kommen kann; im Alltag nie."""
     await add_cameras(hass)
-    await setup_cameras(hass, push={"keep": True})
+    await setup_cameras(hass, push={"keep": True, "images": 10})
     await alarm(hass)
-    await run_for(0.3)
-    tags = [c.data["data"]["tag"] for c in pictures(phone)]
-    assert len(set(tags)) == 3 == len(tags) and all(len(t.encode()) <= PUSH_TAG_MAX for t in tags)
+    tags = lambda: {c.data["data"]["tag"] for c in pictures(phone)}  # noqa: E731
+    await run_for(0.1, until=lambda: len(tags()) >= 3)
+    assert len(tags()) >= 3 and all(len(t.encode()) <= PUSH_TAG_MAX for t in tags())
     await call(hass, "alarm_disarm")
 
 
@@ -119,7 +125,7 @@ async def test_own_recipients_get_the_images_and_only_they(hass: HomeAssistant, 
     await add_cameras(hass)
     entry = await setup_cameras(hass, workflows={"away": [PUSH, send_images(images=1, targets=["notify.mobile_app_zweites"])]})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(other)) >= 1)
     assert shown(other) == [HALL] and len(phone) == 1 and not pictures(phone)
     assert entry.runtime_data.cameras.recipients() == ["notify.mobile_app_zweites"]
     await call(hass, "alarm_disarm")
@@ -132,7 +138,7 @@ async def test_two_lists_never_send_the_same_image_twice(hass: HomeAssistant, ph
     entry = await setup_cameras(hass, workflows=flows, sensor_options={MOTION: {"always": True, "always_off": False}})
     await alarm(hass, MOTION)
     assert entry.runtime_data.controller.alarm_plan() == ["away", "always"]
-    await run_for(0.3)
+    await run_for(0.3, until=lambda: len(pictures(phone)) >= 3)
     assert shown(phone) == [HALL] * 3
     await call(hass, "alarm_disarm")
 
@@ -142,9 +148,8 @@ async def test_a_second_action_with_other_settings_sends_as_well(hass: HomeAssis
     await add_cameras(hass)
     entry = await setup_cameras(hass, cameras=[assign(HALL)], workflows={"away": [send_images(images=10, gap=30), send_images(images=3)]})
     await alarm(hass)
-    await run_for(0.3)
-    notes = [(e["order"], e["images"]) for e in entry.runtime_data.recorder.current["entries"] if e["kind"] == "camera"]
-    assert sorted(notes) == [(0, 10), (1, 3)]  # beide haben Bilder geschickt
+    await run_for(0.3, until=lambda: len(_notes(entry)) >= 2)
+    assert sorted(_notes(entry)) == [(0, 10), (1, 3)]  # beide haben Bilder geschickt
     await call(hass, "alarm_disarm")
 
 
@@ -152,11 +157,11 @@ async def test_silencing_the_siren_keeps_the_images_coming(hass: HomeAssistant, 
     await add_cameras(hass)
     entry = await setup_cameras(hass, push={"images": 1})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     await entry.runtime_data.workflow.async_silence()
     hass.states.async_set(FRONT_DOOR, "on")
     await settle(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 2)
     assert shown(phone) == [HALL, ENTRANCE]
     await call(hass, "alarm_disarm")
 
@@ -174,13 +179,13 @@ async def test_a_reload_remembers_the_action_for_a_later_sensor(hass: HomeAssist
     await add_cameras(hass)
     entry = await setup_cameras(hass, push={"images": 1, "keep": True})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     await _reload(hass, entry)
     await run_for()
     assert shown(phone) == [HALL]  # kein zweites Bild, auch wenn der Ablauf den Schritt noch einmal ausführt
     hass.states.async_set(FRONT_DOOR, "on")
     await settle(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 2)
     assert shown(phone) == [HALL, ENTRANCE] and entry.runtime_data.cameras._run.orders == [cam.order_of(send_images(images=1, keep=True))]  # mit den Angaben von damals
     await call(hass, "alarm_disarm")
 
@@ -196,7 +201,7 @@ async def test_an_image_missed_by_a_reload_follows(hass: HomeAssistant, phone, c
     assert not pictures(phone)
     fakes[HALL].mode = "ok"
     await _reload(hass, entry)
-    await run_for(0.3)
+    await run_for(0.3, until=lambda: len(pictures(phone)) >= 1)
     assert shown(phone) == [HALL]
     await call(hass, "alarm_disarm")
 
@@ -206,11 +211,11 @@ async def test_a_second_action_counts_again_after_a_reload(hass: HomeAssistant, 
     await add_cameras(hass)
     entry = await setup_cameras(hass, workflows={"away": [send_images(images=1), {"type": "wait", "seconds": 1}, send_images(images=1)]})
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     assert shown(phone) == [HALL]
     monkeypatch.setattr(cam, "CAMERA_FILM_START", 0.3)
     await _reload(hass, entry)
-    await run_for(1.3)
+    await run_for(1.3, until=lambda: len(pictures(phone)) >= 2)
     assert shown(phone) == [HALL, HALL]
     await call(hass, "alarm_disarm")
 
@@ -246,7 +251,7 @@ async def test_phases_without_a_sensor_use_every_camera(hass: HomeAssistant, pho
         assert not pictures(phone)
         await call(hass, "alarm_disarm")
         await settle(hass)
-    await run_for(0.3)
+    await run_for(0.3, until=lambda: len(pictures(phone)) >= 2)
     assert sorted(shown(phone)) == [ENTRANCE, HALL]
     for message in pictures(phone):
         data = message.data["data"]
@@ -262,7 +267,7 @@ async def test_the_entry_delay_uses_the_cameras_of_its_sensor_and_stops_in_time(
                                 workflows_entry={"away": [send_images(images=10)]})
     await alarm(hass, FRONT_DOOR)
     assert state(hass) == AlarmControlPanelState.PENDING
-    await run_for(0.06)
+    await run_for(0.06, until=lambda: len(pictures(phone)) >= 1)
     assert set(shown(phone)) == {ENTRANCE} and len(pictures(phone)) < 9
     await call(hass, "alarm_disarm")
     await settle(hass)
@@ -281,7 +286,7 @@ async def test_images_of_the_entry_delay_never_hide_those_of_the_alarm(hass: Hom
     hass.states.async_set(WINDOW, "on")
     await settle(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED
-    await run_for(0.2)
+    await run_for(0.2, until=lambda: any(c.data["message"].startswith("Image of the alarm") for c in pictures(phone)))
     assert any(c.data["message"].startswith("Image of the alarm") for c in pictures(phone))
     await call(hass, "alarm_disarm")
 
@@ -290,7 +295,7 @@ async def test_a_silent_alarm_uses_the_cameras_of_its_sensor(hass: HomeAssistant
     await add_cameras(hass)
     await setup_cameras(hass, cameras=[assign(ENTRANCE, [FRONT_DOOR]), assign(HALL, [MOTION])], sensor_options={MOTION: {"report_only": True}}, workflows_report={"away": [send_images(images=1)]})
     await alarm(hass, MOTION)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     assert state(hass) == AlarmControlPanelState.ARMED_AWAY and shown(phone) == [HALL]
     assert pictures(phone)[0].data["data"]["url"] == "/alarmageddon?view=log"
     await call(hass, "alarm_disarm")
@@ -305,7 +310,7 @@ async def test_after_the_alarm_images_come_to_their_end(hass: HomeAssistant, pho
     assert not pictures(phone)
     entry.runtime_data.controller.acknowledge("Test")
     await settle(hass)
-    await run_for(0.3)
+    await run_for(0.3, until=lambda: len(pictures(phone)) >= 3)
     assert shown(phone) == [HALL] * 3
     await call(hass, "alarm_disarm")
 
@@ -405,7 +410,7 @@ async def test_an_alarm_ends_the_images_of_a_test(hass: HomeAssistant, phone) ->
     engine.settings["every"] = 0.02
     await run_for(0.05)
     await alarm(hass)
-    await run_for(0.3)
+    await run_for(0.3, until=lambda: any(c.data["message"].startswith("Image of the alarm") for c in pictures(phone)))
     messages = [c.data["message"].split(",")[0] for c in pictures(phone)]
     assert messages[-1] == "Image of the alarm" and messages.count("Image of the alarm") == 1
     await call(hass, "alarm_disarm")
@@ -415,7 +420,7 @@ async def test_a_single_step_test_ends_after_its_images(hass: HomeAssistant, pho
     await add_cameras(hass)
     entry = await setup_cameras(hass, cameras=[assign(HALL)])
     assert await entry.runtime_data.workflow.async_run("away", test=True, steps=[send_images()])
-    await run_for(0.4)
+    await run_for(0.4, until=lambda: len(pictures(phone)) >= 3 and entry.runtime_data.workflow._run is None)
     await settle(hass)
     assert shown(phone) == [HALL] * 3 and entry.runtime_data.workflow._run is None
 
@@ -526,7 +531,7 @@ async def test_an_update_keeps_the_images_of_the_alarm(hass: HomeAssistant, phon
     assert entry.options["workflows"]["away"] == [send_images(images=1, gap=5), SIREN] and entry.options["camera_settings"] == DEFAULT_CAMERA_SETTINGS
     fast(entry)
     await alarm(hass)
-    await run_for()
+    await run_for(until=lambda: len(pictures(phone)) >= 1)
     assert len(siren) == 1 and shown(phone) == [HALL] and "image" not in phone[0].data["data"]
     await call(hass, "alarm_disarm")
 

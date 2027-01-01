@@ -790,3 +790,10 @@ echt, mit einem `canvas` als Kamera und zwei `RTCPeerConnection` im Nachbau.
 
 Ohne eigene Regel zeichnet Safari um ein Textfeld `outline: auto` in der blauen Systemfarbe, ausserhalb des Felds. Im scrollenden Inhalt eines Fensters schneidet der Rand ihn links und rechts ab,
 übrig bleiben zwei blaue Striche über und unter dem Feld. Ein Rahmen nach innen (`outline-offset: -1px`) in der Akzentfarbe hat das Problem nicht.
+
+## Tests mit echter Zeit warten auf das Ergebnis, nicht auf die Uhr (2.51.0)
+
+Die Aufgaben der Kameras laufen in echter Zeit. "0,3 Sekunden warten, dann müssen drei Bilder da sein" stimmt auf einem freien Rechner und scheitert in der CI, wo vier Prozesse zugleich rechnen.
+`run_for(0.3, until=…)` aus `tests/camera_helpers.py` lässt die Zeit vergehen (so fällt auch auf, was zu viel kommt) und wartet danach höchstens 5 Sekunden auf das Erwartete. Nachstellen lässt sich
+so ein Fehler mit zwölf gleichzeitigen Läufen derselben Testdatei. Eine neue Art von Schritt braucht ausserdem einen Blick in alle Suiten, die eine Liste der angenommenen Arten festhalten
+(`disarm-e2e.mjs`): nur die Suite der eigenen Funktion laufen zu lassen genügt nicht.
