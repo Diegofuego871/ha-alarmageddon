@@ -281,7 +281,7 @@ Seit 2.48.0 zeigt Alarmageddon bei einem Alarm, was los ist: die Bilder des Alar
 - **Empfänger:** ohne eigene Wahl im Alarm dieselben wie die Alarmmeldung, sonst die Alarm-Empfänger unter Konfiguration › Meldungen.
 - **Ende:** Deaktivierst du, kommen keine weiteren Bilder. Nur nach dem Alarm und beim Deaktivieren läuft die Aktion bis zu ihrem letzten Bild.
 - **Gut zu wissen:** Die folgenden Aktionen warten nie auf eine Kamera. Startet genau dieselbe Aktion noch einmal, während ihre Bilder noch laufen, etwa in einer Gruppe, kommen sie nicht doppelt. Ein Tipp auf die Meldung öffnet das Protokoll, beim Scharfschalten und Deaktivieren die Übersicht. Steht im Ablauf vor der Push-Meldung ein Schritt "Warten", kann das Bild vor ihr ankommen. Unterwegs lädt das Handy das Bild nur, wenn Home Assistant von aussen erreichbar ist.
-- **Beim Update** bekommt jeder Modus die Aktion mit deinen bisherigen Werten, gleich hinter der Push-Meldung. "Immer aktiv" bekommt sie nur, wenn dort schon eigene Aktionen stehen. Kameras, die du neu hinzufügst, schicken nichts von selbst: Das Kapitel "Kameras" zeigt dann einen Hinweis, der zu den Aktionen führt.
+- **Beim Update** bekommt jeder Modus die Aktion mit deinen bisherigen Werten, gleich hinter der Push-Meldung, sofern "Bild aufs Handy" eingeschaltet war. "Immer aktiv" bekommt sie nur, wenn dort schon eigene Aktionen stehen. Kameras, die du neu hinzufügst, schicken nichts von selbst: Das Kapitel "Kameras" zeigt dann einen Hinweis, der zu den Aktionen führt.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-action-de.png" alt="Das Fenster der Aktion Kamerabilder ans Handy: Kameras, Anzahl und Abstand der Bilder" width="300"></p>
 

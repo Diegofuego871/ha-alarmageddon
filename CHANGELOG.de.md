@@ -18,7 +18,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
-- **Einstellungen der Kameras:** "Bild aufs Handy" ist dort weg. Beim Update bekommt jeder Modus die Aktion mit deiner bisherigen Anzahl und deinem Abstand, im Alarm kommen also dieselben Bilder wie vorher.
+- **Einstellungen der Kameras:** "Bild aufs Handy" ist dort weg. War es eingeschaltet, bekommt beim Update jeder Modus die Aktion mit deiner bisherigen Anzahl und deinem Abstand, im Alarm kommen also dieselben Bilder wie vorher. War es aus, bleibt es dabei.
 - **Neue Kameras schicken nichts von selbst:** füge dafür die Aktion hinzu. Solange keine Aktion Bilder schickt, steht im Kapitel "Kameras" ein Hinweis mit einem Link dorthin.
 - **"Immer aktiv" ohne eigene Aktionen in einem Alarm, während die Anlage nicht scharf ist:** hier kommt kein Bild mehr aufs Handy, bis du die Aktion dort hinzufügst. Das Update trägt sie nicht von selbst ein, weil ein eigener Ablauf den des Modus ersetzt.
 

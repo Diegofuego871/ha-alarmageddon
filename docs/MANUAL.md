@@ -281,7 +281,7 @@ Since 2.48.0 Alarmageddon shows what is going on during an alarm: the images of 
 - **Recipients:** without an own choice the same as the alarm message during the alarm, otherwise the alarm recipients under Configuration › Notifications.
 - **End:** If you disarm, no further images come. Only after the alarm and when disarming the action runs to its last image.
 - **Good to know:** The following actions never wait for a camera. If exactly the same action starts again while its images are still coming, for example in a group, they do not come twice. A tap on the notification opens the log, or the overview when arming and disarming. If a "Wait" step comes before the push notification in the flow, the image can arrive before it. Away from home the phone only loads the image if Home Assistant can be reached from outside.
-- **The update** gives every mode the action with your former values, right behind the push notification. "Always active" only gets it if there are own actions already. Cameras you add later send nothing by themselves: the chapter "Cameras" then shows a hint that leads to the actions.
+- **The update** gives every mode the action with your former values, right behind the push notification, provided that "Image to the phone" was on. "Always active" only gets it if there are own actions already. Cameras you add later send nothing by themselves: the chapter "Cameras" then shows a hint that leads to the actions.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-action-en.png" alt="The window of the action Camera images to the phone: cameras, number and interval of the images" width="300"></p>
 

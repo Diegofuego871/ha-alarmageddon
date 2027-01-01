@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **Settings of the cameras:** "Image to the phone" is gone from there. The update gives every mode the action with your number and interval, so an alarm sends the same images as before.
+- **Settings of the cameras:** "Image to the phone" is gone from there. If it was on, the update gives every mode the action with your number and interval, so an alarm sends the same images as before. If it was off, it stays that way.
 - **New cameras send nothing by themselves:** add the action for that. As long as no action sends images, the chapter "Cameras" shows a hint with a link to it.
 - **"Always active" without own actions, in an alarm while the system is not armed:** no image goes to the phone here any more until you add the action there. The update does not add it by itself, because an own flow replaces the one of the mode.
 
