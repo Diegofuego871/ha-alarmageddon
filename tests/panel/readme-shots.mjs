@@ -292,16 +292,16 @@ for (const lang of ["en", "de"]) {
     await click('#ag-camlist [data-cam="tab"][data-v="set"]')({ frame });
     await page.waitForTimeout(900);
   } });
-  // Ein angehaltenes Live-Bild (2.49.0), zwölf Sekunden zurück
-  await shot(lang, "camera-pause", { tab: "config", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
+  // PastVision im Live-Bild (2.50.0): oben läuft es weiter, darunter der Film der letzten 30 Sekunden
+  await shot(lang, "camera-pastvision", { mobile: true, tab: "config", query: "&cams=1", prepare: async ({ page, frame }) => {
     await click('[data-sub="system"]')({ frame });
     await page.waitForTimeout(500);
     await click('.ag-cams [data-cam="open"]')({ frame });
     await click('#ag-camlist [data-cam="live"]')({ frame });
     await page.waitForTimeout(1200);
-    await click('#ag-camlive [data-cam="hold"]')({ frame });
+    await click('#ag-camlive [data-cam="past"]')({ frame });
     await page.waitForTimeout(1000);
-    for (let i = 0; i < 12; i += 1) await click('#ag-camlive [data-film-act="prev"]')({ frame });
+    for (let i = 0; i < 12; i += 1) await click('#ag-camlive [data-film-act="next"]')({ frame });
     await page.waitForTimeout(900);
   } });
   await shot(lang, "camera-film", { tab: "log", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {

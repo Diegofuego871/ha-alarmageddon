@@ -126,6 +126,87 @@ async def test_little_memory_means_fewer_old_images_never_less_time(hass: HomeAs
     vision.wheels.clear()
 
 
+# ----- Der eingestellte Takt geht vor der Bildqualität (2.50.0) -----
+
+def tuned(vision: PastVision, size: int, **want) -> tuple[pv._Wheel, bool]:
+    wheel = vision.wheels[HALL] = pv._Wheel(HALL, wants={"a": pv.Want(0.5, 300, False)._replace(**want)})
+    return wheel, vision._tune(wheel, pv.deque([size] * pv.TUNE_MIN))
+
+
+async def test_big_images_are_compressed_until_the_pace_fits(hass: HomeAssistant, monkeypatch) -> None:
+    """Nachts rauscht das Bild und wird mehrfach so gross: der Film komprimiert stärker, statt Bilder wegzuwerfen."""
+    vision, _fakes = await vision_of(hass)
+    monkeypatch.setattr(pv, "ring_total", lambda: 601 * 200_000)  # fünf Minuten zu 0.5 s: 601 Bilder, je 200 KB
+    wheel, changed = tuned(vision, 190_000)
+    assert not changed and wheel.quality == 5  # passt
+    wheel, changed = tuned(vision, 210_000)
+    assert changed and wheel.quality == 6  # knapp zu viel: ein kleiner Schritt
+    wheel, changed = tuned(vision, 340_000)
+    assert changed and wheel.quality == 8
+    wheel, changed = tuned(vision, 5_000_000)
+    assert changed and wheel.quality == pv.CAMERA_FILM_QUALITY[1]  # nie stärker, ab hier fehlen von früher Bilder
+    assert not vision._tune(wheel, pv.deque([5_000_000] * pv.TUNE_MIN))
+    # Erst messen, und nie neu verbinden, solange ein Alarm läuft
+    wheel.quality = 5
+    assert not vision._tune(wheel, pv.deque([5_000_000] * (pv.TUNE_MIN - 1)))
+    assert not tuned(vision, 5_000_000, urgent=True)[1]
+    # Zwei Kameras teilen sich den Speicher
+    vision.wheels[ENTRANCE] = pv._Wheel(ENTRANCE, wants={"a": pv.Want(0.5, 300, False)})
+    assert tuned(vision, 190_000)[1]
+    vision.wheels.clear()
+
+
+async def test_better_images_come_back_slowly(hass: HomeAssistant, monkeypatch) -> None:
+    vision, _fakes = await vision_of(hass)
+    monkeypatch.setattr(pv, "ring_total", lambda: 601 * 200_000)
+    wheel, _changed = tuned(vision, 340_000)
+    small = pv.deque([50_000] * pv.TUNE_MIN)
+    assert not vision._tune(wheel, small) and wheel.quality == 8  # nicht gleich wieder neu verbinden
+    wheel.tuned -= pv.CAMERA_FILM_BETTER + 1
+    assert vision._tune(wheel, small) and wheel.quality == 6
+    wheel.tuned -= pv.CAMERA_FILM_BETTER + 1
+    assert vision._tune(wheel, small) and wheel.quality == 5
+    wheel.tuned -= pv.CAMERA_FILM_BETTER + 1
+    assert not vision._tune(wheel, small)
+    vision.wheels.clear()
+
+
+async def test_the_film_starts_again_with_smaller_images(hass: HomeAssistant, monkeypatch) -> None:
+    vision, _fakes = await vision_of(hass)
+    monkeypatch.setattr(pv, "stills_from_stream", lambda *_args: True)
+    monkeypatch.setattr(pv, "TUNE_MIN", 3)
+    monkeypatch.setattr(pv, "ring_total", lambda: 1000 * len(JPEG) // 2)
+    asked: list[int] = []
+
+    async def film(_hass, _entity_id, _every, quality):
+        asked.append(quality)
+        while True:
+            yield JPEG if quality == 5 else JPEG[:20]
+            await asyncio.sleep(0.005)
+
+    monkeypatch.setattr(pv, "async_film", film)
+    vision.want("a", HALL, 0.01, keep=9.99)
+    await run_for(0.3)
+    assert len(asked) == 2 and asked[0] == 5 < asked[1] and vision.turning(HALL) and len(vision.since(HALL, EPOCH)) > 10
+    vision.release("a")
+    await run_for(0.2)
+
+
+async def test_the_real_pace_of_a_camera(hass: HomeAssistant) -> None:
+    """Liefert die Kamera langsamer als eingestellt, sagt es das Panel: daran kann Alarmageddon nichts ändern."""
+    vision, _fakes = await vision_of(hass)
+    assert vision.gap(HALL) is None
+    wheel = vision.wheels[HALL] = pv._Wheel(HALL, wants={"a": pv.Want(0.5, 300, False)})
+    now = dt_util.utcnow()
+    for second in (0, 0.5, 1):
+        wheel.frames.append(pv.Frame(now + timedelta(seconds=second), b"x"))
+    assert vision.gap(HALL) is None  # noch zu wenige
+    for number in range(20):
+        wheel.frames.append(pv.Frame(now + timedelta(seconds=4 + 3 * number), b"x"))
+    assert vision.gap(HALL) == 3
+    vision.wheels.clear()
+
+
 @pytest.fixture
 def fresh_total():
     """Der Wert gilt für den ganzen Lauf: vor und nach diesem Test neu berechnen."""
@@ -330,6 +411,7 @@ def test_the_command_takes_only_known_transports() -> None:
     assert cf.film_command("ffmpeg", "rtsp://x", "udp", 1)[5:7] == ["-rtsp_transport", "udp"]
     assert cf.film_command("ffmpeg", "rtsp://x", "-y", 1)[5:7] == ["-rtsp_transport", "tcp"]
     assert "-rtsp_transport" not in cf.film_command("ffmpeg", "http://x", None, 1)
+    assert [cf.film_command("ffmpeg", "http://x", None, 1, q)[-6] for q in (5, 9)] == ["5", "9"]
 
 
 async def film_of(vision: PastVision, monkeypatch, *answers) -> list:
@@ -337,7 +419,7 @@ async def film_of(vision: PastVision, monkeypatch, *answers) -> list:
     calls: list = []
     left = list(answers)
 
-    async def film(_hass, entity_id, every):
+    async def film(_hass, entity_id, every, _quality):
         calls.append((entity_id, every))
         frames, error = left.pop(0) if left else ([], "failed")
         for data in frames:
@@ -422,7 +504,7 @@ def times(hass: HomeAssistant, entry, camera: str = "flur") -> list[int]:
 
 async def test_an_alarm_begins_with_the_seconds_before_it(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True, "push": False})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30, "push": False})
     past(entry)
     await run_for(0.3)
     assert fakes[HALL].calls > 3 and hass.data[DATA_CAMERA_IMAGES].index == {}  # ohne Alarm liegt nichts in der Ablage
@@ -443,7 +525,7 @@ async def test_an_alarm_begins_with_the_seconds_before_it(hass: HomeAssistant) -
 
 async def test_only_the_chosen_seconds_and_cameras(hass: HomeAssistant) -> None:
     await add_cameras(hass)
-    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE, past=False)], settings={"past": True, "push": False})
+    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE, past=False)], settings={"past_seconds": 30, "push": False})
     entry.runtime_data.cameras.settings["past_seconds"] = 0.1
     past(entry)
     await run_for(0.4)
@@ -455,9 +537,24 @@ async def test_only_the_chosen_seconds_and_cameras(hass: HomeAssistant) -> None:
     assert -200 < times(hass, entry)[0] < 0 <= times(hass, entry, "eingang")[0]
 
 
+async def test_without_the_time_before_images_begin_with_the_alarm(hass: HomeAssistant) -> None:
+    """PastVision mit "Vor dem Alarm: nichts" (2.50.0): die Kamera sendet nicht laufend, der Alarm ist trotzdem gespeichert."""
+    fakes = await add_cameras(hass)
+    entry = await setup_cameras(hass, settings={"past_seconds": 0, "push": False})
+    past(entry)
+    await run_for(0.1)
+    assert entry.runtime_data.cameras.vision.wheels == {} and fakes[HALL].calls == 0
+    await call(hass, "alarm_arm_away")
+    hass.states.async_set(FRONT_DOOR, "on")
+    await settle(hass)
+    await run_for(0.2)
+    found = times(hass, entry)
+    assert len(found) > 2 and found[0] >= 0
+
+
 async def test_disarmed_in_time_leaves_nothing_of_the_seconds_before(hass: HomeAssistant) -> None:
     await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    entry = await setup_cameras(hass, settings={"past_seconds": 30}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
     past(entry)
     await run_for(0.2)
     await call(hass, "alarm_arm_away")
@@ -474,7 +571,7 @@ async def test_disarmed_in_time_leaves_nothing_of_the_seconds_before(hass: HomeA
 
 async def test_only_while_armed(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True, "past_always": False})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30, "past_always": False})
     vision = entry.runtime_data.cameras.vision
     await run_for(0.1)
     assert vision.wheels == {} and fakes[HALL].calls == 0
@@ -489,7 +586,7 @@ async def test_only_while_armed(hass: HomeAssistant) -> None:
 async def test_the_first_image_of_the_message_is_ready(hass: HomeAssistant) -> None:
     """Die Verbindung steht schon: das Bild geht hinaus, auch wenn die Kamera genau jetzt nicht antwortet."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True, "save": False})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30})
     past(entry)
     await run_for(0.1)
     fakes[HALL].mode = fakes[ENTRANCE].mode = "hang"
@@ -509,7 +606,7 @@ async def test_the_first_image_of_the_message_is_ready(hass: HomeAssistant) -> N
 async def test_a_reload_keeps_the_wheel_turning(hass: HomeAssistant, monkeypatch) -> None:
     monkeypatch.setattr(pv, "CAMERA_LINGER", 5)
     await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30})
     past(entry)
     await run_for(0.1)
     vision = hass.data[DATA_PAST_VISION]
@@ -523,7 +620,7 @@ async def test_a_reload_keeps_the_wheel_turning(hass: HomeAssistant, monkeypatch
 async def test_images_of_the_wheel_count_for_the_check(hass: HomeAssistant) -> None:
     """Jedes Bild des Rads sagt "die Kamera liefert"; ein Ausfall kommt nur von der Prüfung, nie vom Rad."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past": True})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30})
     past(entry)
     await run_for(0.1)
     engine = entry.runtime_data.cameras

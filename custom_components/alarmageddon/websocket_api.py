@@ -1904,7 +1904,7 @@ async def ws_test_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -
 @websocket_api.require_admin
 @callback
 def ws_hold_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Pause im Live-Bild (2.49.0): die Bilder, die PastVision von dieser Kamera gerade hat, bleiben abrufbar, bis das Panel sie freigibt."""
+    """PastVision im Live-Fenster (2.50.0): die Bilder, die es von dieser Kamera gerade hat, bleiben abrufbar, bis das Panel sie freigibt."""
     if (engine := engine_of(hass, msg["camera"])) is None:
         connection.send_error(msg["id"], "not_found", "No such camera")
         return
@@ -1920,7 +1920,7 @@ def ws_hold_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
 @websocket_api.require_admin
 @callback
 def ws_release_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Zurück zum Live-Bild: die festgehaltenen Bilder gibt niemand mehr aus, ihr Speicher wird frei. Auch ohne sie (schon weg) kein Fehler."""
+    """Geschlossen: die festgehaltenen Bilder gibt niemand mehr aus, ihr Speicher wird frei. Auch ohne sie (schon weg) kein Fehler."""
     get_holds(hass).release(msg["hold"])
     connection.send_result(msg["id"], {"ok": True})
 

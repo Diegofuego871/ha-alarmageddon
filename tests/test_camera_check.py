@@ -116,7 +116,7 @@ async def test_checks_switched_off_for_one_or_for_all(hass: HomeAssistant) -> No
 
 async def test_the_timer_asks_only_when_due_and_never_during_an_alarm(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"check_minutes": 60, "push": False, "save": False})
+    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"check_minutes": 60, "push": False, "past": False})
     engine, now = entry.runtime_data.cameras, dt_util.utcnow()
 
     async def tick(when) -> int:
@@ -229,7 +229,7 @@ async def test_cameras_over_websocket(hass: HomeAssistant, hass_ws_client) -> No
     data = (await ws(client, type=f"{DOMAIN}/data"))["result"]
     assert hass.data[DATA_CAMERA_IMAGES].limits == {entry.entry_id: 2048 * 1024 * 1024}
     assert data["systems"][0]["camera_settings"] == changed and data["systems"][0]["camera_used"] == 0
-    assert data["camera_usage"]["average"] == 0 and data["camera_usage"]["ring"] == 64 * 1024 * 1024 <= data["camera_usage"]["memory"] * 2
+    assert data["camera_usage"]["average"] == 0 and data["camera_usage"]["ring"] == 192 * 1024 * 1024 and data["camera_usage"]["memory"] > 0
 
 
 async def test_a_test_image_over_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -308,7 +308,7 @@ def test_valid_cameras_are_cleaned() -> None:
     assert valid_cameras([{**assign(HALL), "sensors": [WINDOW]}, assign(ENTRANCE, [WINDOW, WINDOW])]) == [assign(HALL), assign(ENTRANCE, [WINDOW])]
 
 
-@pytest.mark.parametrize("bad", ["x", {"unbekannt": 1}, {"push": 1}, {"every": 3}, {"every": True}, {"every": "1"}, {"every": 1.5}, {"past": 1}, {"past_seconds": 31}, {"seconds": 10**9}])
+@pytest.mark.parametrize("bad", ["x", {"unbekannt": 1}, {"push": 1}, {"every": 3}, {"every": True}, {"every": "1"}, {"every": 1.5}, {"past": 1}, {"save": 1}, {"past_seconds": 31}, {"seconds": 10**9}])
 def test_invalid_camera_settings_are_refused(bad) -> None:
     with pytest.raises(vol.Invalid):
         valid_camera_settings(bad)
@@ -320,6 +320,20 @@ def test_settings_saved_by_2_48_stay_valid_without_the_storage_limit() -> None:
     wanted = {**DEFAULT_CAMERA_SETTINGS, "seconds": 300, "past_seconds": 60}
     assert DEFAULT_CAMERA_SETTINGS["max_mb"] == 500
     assert cam.settings_of({"camera_settings": old}) == wanted == valid_camera_settings(old)
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ({"save": True, "past": True}, {"past": True, "past_seconds": 60}),
+    ({"save": True, "past": False}, {"past": True, "past_seconds": 0}),  # Bilder ab dem Alarm, wie bisher, die Kamera sendet nicht laufend
+    ({"save": False, "past": True}, {"past": False, "past_seconds": 60}),  # wer keine Bilder gespeichert haben wollte, bekommt auch jetzt keine
+    ({"save": False, "past": False}, {"past": False, "past_seconds": 60}),
+])
+def test_saving_became_part_of_pastvision(old, new) -> None:
+    """Der eigene Schalter zum Speichern entfiel mit 2.50.0: gespeicherte Anlagen und Backups von 2.48 und 2.49 behalten ihr Verhalten."""
+    stored = {**DEFAULT_CAMERA_SETTINGS, "every": 0.5, "past_seconds": 60, **old}
+    wanted = {**DEFAULT_CAMERA_SETTINGS, "every": 0.5, **new}
+    assert cam.settings_of({"camera_settings": stored}) == wanted == valid_camera_settings(stored)
+    assert "save" not in wanted and stored["save"] is old["save"]  # das Original bleibt unberührt
 
 
 def test_missing_camera_settings_take_the_default() -> None:

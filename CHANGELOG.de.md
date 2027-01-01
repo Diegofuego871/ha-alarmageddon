@@ -7,6 +7,33 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.50.0] - 2027-01-01
+
+Kameras, dritter Teil: PastVision als eigener Knopf, der eingestellte Takt stimmt, Bild in Bild und Zoom.
+
+### Hinzugefügt
+
+- **Knopf "PastVision" im Live-Bild:** ein Tipp dreht jederzeit die eingestellte Zeit zurück. Der Film läuft unter dem Live-Bild, lässt sich abspielen und herunterladen; das Live-Bild läuft weiter.
+- **Bild in Bild:** das Live-Bild einer Kamera in einem kleinen Fenster, auch wenn du die App verlässt. Nur bei Kameras mit Videostrom, ohne Ton; der Start dauert einige Sekunden und braucht manchmal ein zweites Tippen.
+- **Zoom im Vollbild:** zwei Finger auseinander, schieben mit einem Finger, zweimal tippen; am Computer mit Mausrad, Ziehen und Doppelklick. Bis sechsfach, für Live-Bild und Filme.
+- **"Vor dem Alarm: nichts":** der Film beginnt auf Wunsch erst mit dem Alarm.
+- **Echter Takt:** liefert eine Kamera selbst langsamer Bilder als eingestellt, steht das im Live-Bild.
+
+### Geändert
+
+- **Ein Schalter für alles:** solange PastVision an ist, speichert jeder Alarm seinen Film. Der eigene Schalter "Bilder zum Alarm speichern" ist weg. Beim Update bleibt deine Wahl: war das Speichern aus, ist PastVision jetzt aus; war nur das Speichern an, ist PastVision an mit "Vor dem Alarm: nichts".
+- **Einstellungen der Kameras:** in Kapiteln mit Titel und Strich. Die Grafik "Vor dem Alarm / Ab dem Alarm" ist immer zu sehen, im "i" steht nur noch der Text. PastVision hat ein eigenes Zeichen: eine Kamera mit Sanduhr.
+- **Arbeitsspeicher für PastVision:** höchstens 192 MB je Kamera, bisher 64 MB; weiterhin höchstens 256 MB für alle zusammen und nie mehr als ein Achtel des Arbeitsspeichers.
+
+### Entfernt
+
+- **"Pause" im Live-Bild:** ersetzt durch den Knopf "PastVision".
+
+### Behoben
+
+- **Takt der Filme:** bei grossen Bildern, etwa nachts, hielt PastVision den eingestellten Abstand nicht ein (zum Beispiel ein Bild alle 3 statt alle 0,5 Sekunden). Jetzt bleibt der Takt, und die Bilder werden dafür etwas stärker komprimiert.
+- **Blaue Striche an Textfeldern:** beim Tippen zeigen alle Felder den Rahmen von Alarmageddon statt des abgeschnittenen blauen Rahmens des Browsers.
+
 ## [2.49.0] - 2027-01-01
 
 Kameras, zweiter Teil: das Live-Bild anhalten und zurückspulen, im Vollbild, mit bis zu 5 Minuten Vergangenheit, und aufgeräumte Einstellungen.
@@ -4909,6 +4936,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.50.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.50.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1

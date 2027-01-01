@@ -1,4 +1,4 @@
-"""Pause im Live-Bild (2.49.0): festhalten, abrufen, freigeben, als Film herunterladen."""
+"""PastVision im Live-Fenster (2.50.0): festhalten, abrufen, freigeben, als Film herunterladen."""
 
 from __future__ import annotations
 
@@ -29,28 +29,37 @@ def frames(*seconds: float, size: int = 4) -> list[Frame]:
 
 @pytest.fixture
 async def paused(hass: HomeAssistant, hass_ws_client, hass_client, monkeypatch):
-    """Ein Live-Bild, das eine Weile offen war: (Anlage, Verbindung des Panels, Browser)."""
+    """Eine Kamera, von der PastVision schon Bilder hat: (Anlage, Verbindung des Panels, Browser)."""
     monkeypatch.setattr(pv, "CAMERA_LINGER", 0.05)
     monkeypatch.setattr(pv, "CAMERA_VIEW_EVERY", 0.02)
     monkeypatch.setattr(pv, "CAMERA_VIEW_KEEP", 0.1)
     await add_cameras(hass)
-    entry = await setup_cameras(hass, cameras=[assign(HALL)])  # PastVision ist hier aus: es gibt nur, was seit dem Öffnen kam
+    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"past_seconds": 30})
+    engine = entry.runtime_data.cameras
+    engine.vision.release(entry.entry_id)
+    engine._past()  # im schnellen Takt neu anmelden
     client, browser = await hass_ws_client(hass), await hass_client()
     for _ in range(5):
         assert (await browser.get(f"{CAMERA_LIVE_URL}/{HALL}")).status == 200
         await run_for(0.03)
     yield entry, client, browser
+    engine.vision.release(entry.entry_id)
     hass.data[DATA_CAMERA_HOLDS].release()
     await run_for(0.3)
 
 
-async def test_pause_keeps_the_images_since_the_live_image_was_opened(hass: HomeAssistant, paused, hass_client, hass_read_only_access_token, hass_client_no_auth) -> None:
+async def test_the_button_takes_what_pastvision_has_right_now(hass: HomeAssistant, paused, hass_client, hass_read_only_access_token, hass_client_no_auth) -> None:
     entry, client, browser = paused
     held = (await ws(client, type=f"{DOMAIN}/hold_camera", camera=HALL))["result"]
     assert held["camera"] == HALL and held["name"] == "Flur" and len(held["images"]) >= 3
     assert held["images"][-1]["ms"] == 0 and [i["ms"] for i in held["images"]] == sorted(i["ms"] for i in held["images"]) and held["images"][0]["ms"] < 0
+    vision = entry.runtime_data.cameras.vision
+    taken = vision.since(HALL, START - timedelta(days=9999))[-1].when
+    await run_for(0.1)
+    assert vision.since(HALL, taken)  # es nimmt weiter auf, der Ausschnitt bleibt, wie er war
+    vision.release(entry.entry_id)
     await run_for(0.5)
-    assert entry.runtime_data.cameras.vision.wheels == {}  # das Rad steht, die Bilder bleiben
+    assert vision.wheels == {}  # und er bleibt, auch wenn das Rad steht
     first = await browser.get(held["images"][0]["url"])
     assert first.status == 200 and (await first.read()).startswith(JPEG) and first.content_type == "image/jpeg"
     # Nur für Administratoren, und nur Nummern, die es gibt
@@ -65,10 +74,11 @@ async def test_pause_keeps_the_images_since_the_live_image_was_opened(hass: Home
 
 
 async def test_only_cameras_of_an_alarm_system_with_images(hass: HomeAssistant, paused) -> None:
-    _entry, client, _browser = paused
+    entry, client, _browser = paused
+    entry.runtime_data.cameras.vision.release(entry.entry_id)
     await run_for(0.5)
     assert (await ws(client, type=f"{DOMAIN}/hold_camera", camera=ENTRANCE))["error"]["code"] == "not_found"
-    assert (await ws(client, type=f"{DOMAIN}/hold_camera", camera=HALL))["error"]["code"] == "camera_empty"  # niemand sieht mehr zu, es gibt keine
+    assert (await ws(client, type=f"{DOMAIN}/hold_camera", camera=HALL))["error"]["code"] == "camera_empty"  # PastVision läuft nicht, es gibt keine
 
 
 async def test_the_memory_stays_limited(hass: HomeAssistant, paused, monkeypatch) -> None:
@@ -113,6 +123,9 @@ def test_the_film_lasts_as_long_as_reality() -> None:
     assert step == 1 and [i[-1] for i in images] == [0, 1, 2, 3, 3, 3, 3, 3, 4, 5, 6]
     step, images = ch.steps(frames(0, 0.5, 1))
     assert step == 0.5 and [i[-1] for i in images] == [0, 1, 2]
+    # Von früher fehlen Bilder (der Speicher war knapp): der Film behält den Takt der dichten letzten Minute, statt überall ruckelig zu sein
+    step, images = ch.steps(frames(*range(0, 240, 3), *(240 + n / 2 for n in range(120))))
+    assert step == 0.5 and images[-1] != images[-2] != images[-3] and len(images) == 600
     step, images = ch.steps(frames(*(n / 10 for n in range(6000))))  # zehn Minuten, zehn Bilder je Sekunde
     assert len(images) == ch.CLIP_MAX and images[-1] == frames(*(n / 10 for n in range(6000)))[-1].data
 

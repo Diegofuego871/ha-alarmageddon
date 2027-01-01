@@ -12,7 +12,9 @@ Zwei Wege zum Bild (camera_fetch.py): einzelne Bilder über Home Assistant, oder
 oder die einzelnen Bilder zu lange brauchen. Liefert ein Weg nichts, kommt der andere an die Reihe. Eine Kamera ohne Bild bekommt immer seltener eine
 Anfrage, im Alarm aber weiter im Takt.
 
-Bis zu 5 Minuten zurück (2.49.0, Wunsch des Nutzers): wird der Speicher knapp, fällt nie die Zeit weg, sondern es gibt von früher weniger Bilder (`_thin`).
+Bis zu 5 Minuten zurück (2.49.0, Wunsch des Nutzers): wird der Speicher knapp, fällt nie die Zeit weg. Auch der eingestellte Takt bleibt (2.50.0, Meldung des
+Nutzers: 0.5 s eingestellt, im Film alle 3 s ein Bild): der Film komprimiert seine Bilder dann stärker (`_tune`). Erst wenn auch das nicht reicht, oder bei einer
+Kamera, die nur fertige Standbilder liefert, gibt es von früher weniger Bilder (`_thin`).
 
 Ob eine Kamera ausgefallen ist, sagt nur die Prüfung (cameras.py): das Rad meldet Bilder, nie Ausfälle.
 """
@@ -26,6 +28,8 @@ from contextlib import aclosing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
+import math
+import statistics
 from typing import NamedTuple
 
 from homeassistant.core import HomeAssistant, callback
@@ -34,6 +38,8 @@ from homeassistant.util import dt as dt_util
 from .camera_fetch import CameraError, async_film, async_still, is_off, ready, stills_from_stream
 from .camera_store import CameraImages, ring_total
 from .const import (
+    CAMERA_FILM_BETTER,
+    CAMERA_FILM_QUALITY,
     CAMERA_FILM_RETRY,
     CAMERA_LINGER,
     CAMERA_OFF_RETRY,
@@ -49,6 +55,8 @@ _LOGGER = logging.getLogger(__name__)
 
 FILM_TRIES = 3  # so oft darf der Film ohne ein einziges Bild scheitern, dann bleibt es eine Weile bei einzelnen Bildern
 SLOW_STILLS = 2  # so oft hintereinander darf ein einzelnes Bild länger brauchen als der Takt
+TUNE_MIN, TUNE_MAX = 10, 60  # an so vielen Bildern misst der Film, ob sie in den Speicher passen
+GAP_FRAMES = 10  # an so vielen Abständen zeigt sich der echte Takt einer Kamera
 
 
 class Frame(NamedTuple):
@@ -85,6 +93,8 @@ class _Wheel:
     no_film_until: float = 0.0
     watched_until: float = 0.0
     idle_until: float = 0.0  # ohne Anmeldung dreht es noch bis dahin
+    quality: int = CAMERA_FILM_QUALITY[0]  # Kompression des Films
+    tuned: float = -math.inf  # wann sie sich zuletzt geändert hat
 
     @property
     def every(self) -> float:
@@ -93,6 +103,11 @@ class _Wheel:
     @property
     def keep(self) -> float:
         return max((w.keep for w in self.wants.values()), default=0.0)
+
+    @property
+    def count(self) -> int:
+        """So viele Bilder soll es behalten."""
+        return math.ceil(self.keep / self.every) + 1
 
     @property
     def urgent(self) -> bool:
@@ -166,6 +181,11 @@ class PastVision:
         wheel = self.wheels.get(entity_id)
         return [f for f in wheel.frames if f.when > after] if wheel is not None else []
 
+    def gap(self, entity_id: str) -> float | None:
+        """Der echte Takt: so viele Sekunden lagen zuletzt zwischen zwei Bildern. Er kann schlechter sein als eingestellt, wenn die Kamera nicht mehr liefert."""
+        frames = list(self.wheels[entity_id].frames)[-GAP_FRAMES - 1:] if entity_id in self.wheels else []
+        return statistics.median((b.when - a.when).total_seconds() for a, b in zip(frames, frames[1:])) if len(frames) > 3 else None
+
     async def async_next(self, entity_id: str, after: datetime, seconds: float) -> Frame | None:
         """Das neueste Bild nach diesem Zeitpunkt; gibt es noch keines, darauf warten (höchstens `seconds`)."""
         end = asyncio.get_running_loop().time() + seconds
@@ -179,13 +199,10 @@ class PastVision:
                 return None
         return None
 
-    async def async_watch(self, entity_id: str, after: datetime, keep: float = 0.0) -> Frame | None:
-        """
-        Ein Bild für das offene Live-Bild im Panel. Das Rad dreht, solange jemand zusieht (bis kurz nach der letzten Anfrage), und behält dabei `keep` Sekunden:
-        so lässt sich auch ohne PastVision bis zum Öffnen des Live-Bilds zurückspringen (`camera_hold.py`).
-        """
+    async def async_watch(self, entity_id: str, after: datetime) -> Frame | None:
+        """Ein Bild für das offene Live-Bild im Panel. Das Rad dreht, solange jemand zusieht (bis kurz nach der letzten Anfrage)."""
         ready(self.hass, entity_id)
-        self.want("view", entity_id, CAMERA_VIEW_EVERY, keep)
+        self.want("view", entity_id, CAMERA_VIEW_EVERY)
         self.wheels[entity_id].watched_until = asyncio.get_running_loop().time() + CAMERA_VIEW_KEEP
         return await self.async_next(entity_id, after, CAMERA_TIMEOUT)
 
@@ -241,7 +258,8 @@ class PastVision:
 
     async def _film(self, wheel: _Wheel) -> None:
         every = wheel.every
-        film = async_film(self.hass, wheel.entity_id, every)
+        sizes: deque[int] = deque(maxlen=TUNE_MAX)
+        film = async_film(self.hass, wheel.entity_id, every, wheel.quality)
         wheel.still_next = True  # bringt der Film kein Bild, kommt als Nächstes ein einzelnes an die Reihe
         async with aclosing(film):
             async for data in film:
@@ -250,8 +268,35 @@ class PastVision:
                 self._add(wheel, data)
                 if wheel.every < every or (not self._in_use(wheel) and asyncio.get_running_loop().time() >= wheel.idle_until):
                     return  # jemand braucht ihn schneller, oder niemand mehr
+                sizes.append(len(data))
+                if self._tune(wheel, sizes):
+                    return  # gleich weiter, mit anderer Kompression
                 if is_off(self.hass, wheel.entity_id):
                     raise CameraError("off")
+
+    def _budget(self, wheel: _Wheel) -> float:
+        """So gross darf ein Bild im Mittel sein, damit alle Kameras ihren Takt über die ganze Zeit halten."""
+        return min(CAMERA_RING_MAX / wheel.count, ring_total() / sum(w.count for w in self.wheels.values()))
+
+    def _tune(self, wheel: _Wheel, sizes: deque[int]) -> bool:
+        """
+        Passen die Bilder nicht in den Speicher, komprimiert der Film sie stärker; sind sie viel kleiner als nötig (am Tag), wieder weniger. Ein Wechsel heisst
+        neu verbinden und kostet einen Moment: darum nie im Alarm, und für bessere Bilder höchstens alle paar Minuten.
+        """
+        if len(sizes) < TUNE_MIN or wheel.urgent:
+            return False
+        now = asyncio.get_running_loop().time()
+        share = sum(sizes) / len(sizes) / self._budget(wheel)
+        best, worst = CAMERA_FILM_QUALITY
+        quality = wheel.quality
+        if share > 1:
+            quality = min(worst, max(quality + 1, math.ceil(quality * share**0.7)))
+        elif share < 0.4 and now - wheel.tuned > CAMERA_FILM_BETTER:
+            quality = max(best, quality - 2)
+        if quality == wheel.quality:
+            return False
+        wheel.quality, wheel.tuned = quality, now
+        return True
 
     def _failed(self, wheel: _Wheel, code: str, begun: float) -> float:
         """Wie lange bis zum nächsten Versuch?"""

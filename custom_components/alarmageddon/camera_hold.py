@@ -1,10 +1,10 @@
 """
-Pause im Live-Bild (2.49.0, Wunsch des Nutzers, 2027-01-01): "die werden wie bei einem Alarm festgehalten, und dann könnte man zurückspringen … und dann
-diesen auch herunterladen".
+PastVision im Live-Fenster (2.50.0, Vorgabe des Nutzers, 2027-01-01: "jederzeit die eingestellte Zeit zurückdrehen, und erhalte dann einen Film"; in 2.49.0
+steckte das hinter einem Knopf "Pause").
 
-"Pause" nimmt, was das Rad der Kamera gerade hat (`past_vision.py`): mit PastVision die eingestellten Sekunden davor, ohne PastVision alles seit dem Öffnen
-des Live-Bilds. Festgehalten sind dieselben Bilder im Arbeitsspeicher, nichts kommt auf den Datenträger. Sie fallen weg, sobald das Panel sie nicht mehr
-braucht (`release`), zehn Minuten nach dem letzten Zugriff oder wenn zu viele zugleich festgehalten sind.
+Der Knopf nimmt, was das Rad der Kamera gerade hat (`past_vision.py`): die eingestellte Zeit bis jetzt. Festgehalten sind dieselben Bilder im Arbeitsspeicher,
+nichts kommt auf den Datenträger. Sie fallen weg, sobald das Panel sie nicht mehr braucht (`release`), zehn Minuten nach dem letzten Zugriff oder wenn zu viele
+zugleich festgehalten sind.
 
 Zum Herunterladen macht ffmpeg aus den Bildern einen Film (`async_clip`, H.264 in MP4: das spielt jedes Handy). Nur auf Knopfdruck, einer nach dem anderen und
 mit zwei Kernen: daneben läuft eine Alarmanlage. ffmpeg bekommt die Bilder über die Standardeingabe, nie eine Adresse und nie einen Namen von aussen.
@@ -20,7 +20,6 @@ import logging
 from pathlib import Path
 import re
 import secrets
-import statistics
 import tempfile
 
 from aiohttp import web
@@ -137,7 +136,9 @@ def steps(frames: list[Frame]) -> tuple[float, list[bytes]]:
     start, end = frames[0].when, frames[-1].when
     gaps = [(b.when - a.when).total_seconds() for a, b in zip(frames, frames[1:])]
     length = (end - start).total_seconds()
-    step = max(0.1, min(2.0, statistics.median(gaps)), length / (CLIP_MAX - 1))
+    # Der dichteste Teil gibt den Takt vor, nicht die Mitte: fehlen von früher Bilder, verlöre der Film sonst auch die der letzten Minute (Meldung des Nutzers 2027-01-01)
+    dense = sorted(gaps)[len(gaps) // 10]
+    step = max(0.1, min(2.0, dense), length / (CLIP_MAX - 1))
     out: list[bytes] = []
     at = 0
     for number in range(round(length / step) + 1):

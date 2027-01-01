@@ -60,10 +60,10 @@ def assign(entity_id: str, sensors: list[str] | None = None, check: bool = True,
 
 async def setup_cameras(hass: HomeAssistant, cameras: list[dict[str, Any]] | None = None, settings: dict[str, Any] | None = None, **overrides: Any):
     """
-    Anlage mit Kameras, schneller als echt: ein Bild alle 20 ms, 20 ms zwischen zwei Bildern der Meldung. PastVision ist aus, wenn ein Test es nicht einschaltet
-    (sonst dreht das Rad in jedem Test; mit `freezer` ohne Ende).
+    Anlage mit Kameras, schneller als echt: ein Bild alle 20 ms, 20 ms zwischen zwei Bildern der Meldung. PastVision beginnt erst mit dem Alarm, wenn
+    ein Test nicht `past_seconds` wählt (sonst dreht das Rad in jedem Test; mit `freezer` ohne Ende).
     """
-    entry = await setup_alarm(hass, cameras=cameras if cameras is not None else [assign(ENTRANCE, [FRONT_DOOR]), assign(HALL)], camera_settings={"past": False, **(settings or {})},
+    entry = await setup_alarm(hass, cameras=cameras if cameras is not None else [assign(ENTRANCE, [FRONT_DOOR]), assign(HALL)], camera_settings={"past_seconds": 0, **(settings or {})},
                               **{"exit_delay_away": 0, "entry_delay_away": 0, "entry_sensors": [], **overrides})
     fast(entry)
     return entry

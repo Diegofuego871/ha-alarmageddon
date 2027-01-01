@@ -58,7 +58,7 @@ from .camera_hold import get_holds
 from .camera_store import CameraImages, record_key
 from .devices import display_name, notify_name
 from .past_vision import Frame, get_past_vision
-from .schemas import camera_choice
+from .schemas import camera_choice, camera_settings_from_2_49
 
 if TYPE_CHECKING:
     from .controller import AlarmController
@@ -102,7 +102,7 @@ def camera_names(hass: HomeAssistant, ids: set[str], aliases: dict[str, str]) ->
 def settings_of(options: Any) -> dict[str, Any]:
     """Die Einstellungen der Kameras einer Anlage, immer alle Werte; ein fehlender oder ungültiger nimmt den Standard."""
     raw = options.get(CONF_CAMERA_SETTINGS) if hasattr(options, "get") else None
-    raw = raw if isinstance(raw, dict) else {}
+    raw = camera_settings_from_2_49(raw) if isinstance(raw, dict) else {}
     out = dict(DEFAULT_CAMERA_SETTINGS)
     out.update({key: raw[key] for key in CAMERA_SWITCHES if isinstance(raw.get(key), bool)})
     out.update({key: value for key in CAMERA_CHOICES if (value := camera_choice(key, raw.get(key))) is not None})
@@ -259,7 +259,7 @@ class CameraEngine:
 
     def _looks_back(self, config: dict[str, Any]) -> bool:
         """Hält diese Kamera gerade ihre letzten Sekunden bereit?"""
-        return self.settings["past"] and config["past"] and (self.settings["past_always"] or self._ctl.state != AlarmControlPanelState.DISARMED)
+        return self.settings["past"] and self.settings["past_seconds"] > 0 and config["past"] and (self.settings["past_always"] or self._ctl.state != AlarmControlPanelState.DISARMED)
 
     @callback
     def _past(self) -> None:
@@ -347,7 +347,7 @@ class CameraEngine:
                 continue
             now = dt_util.utcnow()
             camera = run.cameras[entity_id] = _Camera(entity_id, run.triggered or now, now, pushed=entity_id in sent)
-            if self.settings["save"] and run.record is not None:
+            if self.settings["past"] and run.record is not None:  # auch eine Kamera ohne die Zeit davor (Batterie) nimmt ab dem Alarm auf
                 back = self.settings["past_seconds"] if self._looks_back(config) else 0
                 self._spawn(partial(self._capture, run, camera, back), "taking images")
             if run.triggered is not None:
@@ -506,7 +506,7 @@ class CameraEngine:
             entity_id = config["entity_id"]
             last = self.images.last(entity_id)
             out[entity_id] = {**self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
-                              "past": self.vision.turning(entity_id) and self._looks_back(config), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
+                              "past": self.vision.turning(entity_id) and self._looks_back(config), "gap": self.vision.gap(entity_id), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
         return out
 
     @callback
@@ -588,7 +588,7 @@ async def async_live(hass: HomeAssistant, entity_id: str, after: datetime, once:
         return "missing", None
     try:
         if not once:
-            frame = await engine.vision.async_watch(entity_id, max(after, dt_util.utcnow() - timedelta(seconds=CAMERA_LIVE_AGE)), engine.settings["past_seconds"])
+            frame = await engine.vision.async_watch(entity_id, max(after, dt_util.utcnow() - timedelta(seconds=CAMERA_LIVE_AGE)))
             return "timeout", tuple(frame) if frame is not None else None
         last = engine.images.last(entity_id)
         if last is None or is_off(hass, entity_id) or (dt_util.utcnow() - last[2]).total_seconds() > CAMERA_LIVE_AGE:

@@ -718,8 +718,26 @@ def camera_choice(key: str, value: Any) -> float | None:
     return next((choice for choice in CAMERA_CHOICES[key] if choice == value), None)
 
 
+def camera_settings_from_2_49(value: dict[str, Any]) -> dict[str, Any]:
+    """
+    Bis 2.49.0 war "Bilder zum Alarm speichern" ein eigener Schalter (`save`), seit 2.50.0 gehört es zu PastVision (Entscheid des Nutzers, 2027-01-01).
+    Niemand verliert dabei Bilder, und niemand bekommt welche, die er abgewählt hat: nur das Speichern an heisst PastVision ohne die Zeit davor, das
+    Speichern aus heisst PastVision aus.
+    """
+    if "save" not in value:
+        return value
+    out = {key: item for key, item in value.items() if key != "save"}
+    if value["save"] is False:
+        out["past"] = False
+    elif value.get("past") is False:
+        out.update(past=True, past_seconds=0)
+    return out
+
+
 def valid_camera_settings(value: Any) -> dict[str, Any]:
     """Einstellungen der Kameras: nur bekannte Schlüssel, Schalter als Wahrheitswert, Zahlen nur aus den festen Stufen. Was fehlt, nimmt den Standard."""
+    if isinstance(value, dict) and isinstance(value.get("save", True), bool):
+        value = camera_settings_from_2_49(value)
     if not isinstance(value, dict) or set(value) - set(DEFAULT_CAMERA_SETTINGS):
         raise vol.Invalid("unknown camera setting")
     out = dict(DEFAULT_CAMERA_SETTINGS)

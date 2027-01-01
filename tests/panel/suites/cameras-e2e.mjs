@@ -110,27 +110,41 @@ for (const mobile of [false, true]) {
   await s.tap('.ag-cams [data-cam="open"]');
   check(`${tag}: das Fenster hat zwei gleich breite Reiter "Kameras" und "Einstellungen" und beginnt mit den Kameras`, await s.waitFor("const b=[...r.querySelectorAll('#ag-camlist .ag-camtabs > button')]; return b.map((x) => x.textContent.trim()).join() === 'Kameras,Einstellungen' && b[0].classList.contains('on') && Math.abs(b[0].offsetWidth - b[1].offsetWidth) <= 2 && !r.querySelector('#ag-camlist [data-cam=\"set-save\"]')"));
   await s.tap(`${L} [data-cam="tab"][data-v="set"]`);
-  check(`${tag}: fünf Einstellungen mit Schalter, alle an, in der Reihenfolge des Ablaufs`, await s.waitFor("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'push,save,past,from_entry,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
+  // Kapitel mit Titel und Strich (2.50.0, Vorgabe des Nutzers 2027-01-01): alles zum Film eines Alarms gehört zu PastVision, mit einem einzigen Schalter
+  check(`${tag}: drei Kapitel mit Strich davor, PastVision zuerst`, await s.waitFor("const c=[...r.querySelectorAll('#ag-camlist .ag-chap-t')]; return c.map((x) => x.textContent.trim()).join() === 'PastVision,Benachrichtigungen,Überwachung' && c.every((x) => getComputedStyle(x, '::before').width === '4px')"));
+  check(`${tag}: vier Schalter, alle an, keiner zum Speichern im Alarm`, await s.ev("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'past,from_entry,push,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
+  const inPast = "const p=r.querySelector('#ag-camlist [data-cam-row=\"past\"]');";
+  check(`${tag}: bei PastVision stehen Zeiten, "Ein Bild alle", "Läuft", Eingangsverzögerung, Aufbewahren und Speicherplatz`, await s.ev(`${inPast} return [...p.querySelectorAll('.ag-campart-t')].map((x) => x.textContent).join() === 'Aufnahme,Speicher' && ['past_seconds','seconds','every','past_always','from_entry','keep_days','max_mb'].every((k) => p.querySelector('[data-key="' + k + '"]'))`));
+  check(`${tag}: die Grafik "Vor dem Alarm / Ab dem Alarm" ist immer zu sehen, mit den gewählten Zeiten`, await s.ev(`${inPast} const l=p.querySelector('.ag-camline'); return !l.closest('details') && l.offsetHeight > 20 && [...l.querySelectorAll('small, b')].map((x) => x.textContent).join() === 'Vor dem Alarm,30 Sekunden,Ab dem Alarm,höchstens 2 Minuten'`));
   check(`${tag}: beim Bild aufs Handy steht, an wen es im Alarm geht`, await s.ev("return r.querySelector('[data-cam-row=\"push\"] .ag-camnote').innerText.trim() === 'Im Alarm geht es an: leo, partnerin'"));
-  check(`${tag}: PastVision reicht bis 5 Minuten, in sechs Schritten`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"past_seconds\"]').options].map((o) => o.textContent).join() === '10 Sekunden,30 Sekunden,1 Minute,2 Minuten,3 Minuten,5 Minuten'"));
+  check(`${tag}: PastVision reicht bis 5 Minuten zurück, oder beginnt erst mit dem Alarm`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"past_seconds\"]').options].map((o) => o.textContent).join() === 'nichts,10 Sekunden,30 Sekunden,1 Minute,2 Minuten,3 Minuten,5 Minuten'"));
   check(`${tag}: der Speicherplatz ist wählbar, 250 MB bis 10 GB`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"max_mb\"]').options].map((o) => o.textContent).join() === '250 MB,500 MB,1 GB,2 GB,5 GB,10 GB'"));
-  const note = (row) => s.ev(`return r.querySelector('#ag-camlist [data-cam-row="${row}"] .ag-camnote').innerText.trim()`);
-  check(`${tag}: die Notiz rechnet mit dem Takt und PastVision (150 Bilder) und nennt den belegten Platz`, (await note("save")) === "Rund 150 Bilder oder 29 MB je Kamera und Alarm. Belegt: 24 MB von höchstens 500 MB.", await note("save"));
+  const notes = () => s.ev(`${inPast} return [...p.querySelectorAll('.ag-camnote')].map((x) => x.innerText.trim())`);
+  const note = async (i) => (await notes())[i] || "";
+  check(`${tag}: die Notiz rechnet mit dem Takt und der Zeit davor (150 Bilder) und nennt den belegten Platz`, (await note(0)) === "Rund 150 Bilder oder 29 MB je Kamera und Alarm. Belegt: 24 MB von höchstens 500 MB.", await note(0));
+  check(`${tag}: der Arbeitsspeicher steht darunter`, (await note(1)).startsWith("Braucht höchstens 10 MB Arbeitsspeicher je Kamera."), await note(1));
   check(`${tag}: nichts geändert: Speichern ist gesperrt, kein Punkt am Reiter`, await s.ev("return r.querySelector('[data-cam=\"set-save\"]').disabled && !r.querySelector('#ag-camlist .has-edit')"));
-  // Info zum Aufklappen: wie sich die beiden Zeiten unterscheiden
+  // Info zum Aufklappen: nur der Text
   check(`${tag}: die Erklärung "Wie lang wird der Film?" ist zugeklappt`, await s.ev("return !r.querySelector('#ag-camlist .ag-camfilm').open"));
   await s.tap(`${L} [data-cam="film-about"]`);
-  check(`${tag}: aufgeklappt: Zeitstrahl mit beiden Werten, mehrere Alarme und Platz erklärt`, await s.waitFor("const d=r.querySelector('#ag-camlist .ag-camfilm'); const x=d.innerText; return d.open && [...d.querySelectorAll('.ag-camline b')].map((b) => b.textContent).join() === '30 Sekunden,höchstens 2 Minuten' && x.includes('Jeder Alarm hat seinen eigenen Film') && x.includes('für rund 17 Filme einer Kamera')"), await s.ev("return r.querySelector('#ag-camlist .ag-camfilm').innerText"));
+  check(`${tag}: aufgeklappt: der Text zu beiden Zeiten, mehreren Alarmen und dem Platz, ohne zweite Grafik`, await s.waitFor("const d=r.querySelector('#ag-camlist .ag-camfilm'); const x=d.innerText; return d.open && !d.querySelector('.ag-camline') && ['Vor dem Alarm', 'Eingangsverzögerung', 'Ab dem Alarm', 'Jeder Alarm hat seinen eigenen Film', 'höchstens 500 MB'].every((v) => x.includes(v))"), await s.ev("return r.querySelector('#ag-camlist .ag-camfilm').innerText"));
   await s.tap(`${L} [data-cam="set"][data-key="every"][data-v="0.5"]`);
-  check(`${tag}: halbe Sekunde gewählt: die Notiz rechnet neu, die Erklärung bleibt offen, Punkt am Reiter`, await s.waitFor("return r.querySelector('[data-cam-row=\"save\"] .ag-camnote').innerText.includes('Rund 300 Bilder') && r.querySelector('#ag-camlist .ag-camfilm').open && r.querySelector('#ag-camlist [data-v=\"set\"]').classList.contains('has-edit')"));
+  check(`${tag}: halbe Sekunde gewählt: die Notiz rechnet neu, die Erklärung bleibt offen, Punkt am Reiter`, (await s.waitFor("return r.querySelector('#ag-camlist .ag-camfilm').open && !!r.querySelector('#ag-camlist .has-edit')")) && (await note(0)).startsWith("Rund 300 Bilder"), await note(0));
   const pick = async (key, v) => { await (await s.el(`${L} select[data-key="${key}"]`)).selectOption(String(v)); await s.page.waitForTimeout(150); };
+  const line = () => s.ev("return [...r.querySelectorAll('#ag-camlist .ag-camline b')].map((x) => x.textContent).join()");
   await pick("past_seconds", 300);
-  check(`${tag}: 5 Minuten zurück: die Notiz nennt die Grenze des Arbeitsspeichers und was sie bedeutet`, (await note("past")).startsWith("Braucht höchstens 64 MB Arbeitsspeicher je Kamera.") && (await note("past")).includes("von weiter zurück gibt es weniger"), await note("past"));
+  check(`${tag}: 5 Minuten zurück: die Grafik folgt, der Takt bleibt, bei grossen Bildern sinkt die Bildqualität`, (await line()) === "5 Minuten,höchstens 2 Minuten" && (await note(1)).startsWith("Braucht höchstens 64 MB Arbeitsspeicher je Kamera.") && (await note(1)).endsWith("sinkt die Bildqualität leicht, damit der Takt bleibt."), `${await line()} ${await note(1)}`);
+  await pick("past_seconds", 0);
+  check(`${tag}: nichts davor: der Film beginnt mit dem Alarm, keine laufende Aufnahme, kein Arbeitsspeicher`, (await line()) === "nichts,höchstens 2 Minuten" && (await notes()).length === 1 && await s.ev("return !r.querySelector('#ag-camlist [data-key=\"past_always\"]')"), await line());
+  await pick("past_seconds", 300);
   await pick("seconds", 600);
   await pick("max_mb", 250);
-  check(`${tag}: reicht der Platz nicht für einen Film, steht es da`, (await note("save")).endsWith("höchstens 250 MB. Das reicht nicht für einen ganzen Film: er würde früher enden."), await note("save"));
+  check(`${tag}: reicht der Platz nicht für einen Film, steht es da`, (await note(0)).endsWith("höchstens 250 MB. Das reicht nicht für einen ganzen Film: er würde früher enden."), await note(0));
   await pick("max_mb", 2048);
-  check(`${tag}: mit 2 GB reicht er, in GB geschrieben`, (await note("save")).endsWith("Belegt: 24 MB von höchstens 2 GB."), await note("save"));
+  check(`${tag}: mit 2 GB reicht er, in GB geschrieben`, (await note(0)).endsWith("Belegt: 24 MB von höchstens 2 GB."), await note(0));
+  await s.tap(`${L} [data-cam="tog"][data-key="past"]`);
+  check(`${tag}: ohne PastVision gibt es keine Aufnahme und keine ihrer Einstellungen`, await s.waitFor("const p=r.querySelector('#ag-camlist [data-cam-row=\"past\"]'); return !p.querySelector('select, .ag-camline, .ag-camnote') && p.querySelectorAll('button').length === 1"));
+  await s.tap(`${L} [data-cam="tog"][data-key="past"]`);
   await s.tap(`${L} [data-cam="tog"][data-key="check"]`);
   check(`${tag}: ohne Überwachung fallen ihre Auswahlfelder weg`, await s.waitFor("return !r.querySelector('[data-cam-row=\"check\"] select')"));
   check(`${tag}: nichts ragt aus dem Fenster`, await s.ev("const c=r.querySelector('#ag-camlist').getBoundingClientRect(); return [...r.querySelectorAll('#ag-camlist .ag-camset *')].every((e) => { const b=e.getBoundingClientRect(); return !b.width || (b.left >= c.left - 1 && b.right <= c.right + 1); })"));
@@ -144,7 +158,7 @@ for (const mobile of [false, true]) {
   await s.ev("window.__saves = []; const h=r.host._hass; const c=h.callWS.bind(h); h.callWS = (m) => { if (m.type === 'alarmageddon/save_system') window.__saves.push(Object.keys(m).sort().join()); return c(m); }; return 1");
   await s.tap(`${L} [data-cam="set-save"]`);
   check(`${tag}: gespeichert, das Fenster schliesst`, await closed(s, "ag-camlist"));
-  check(`${tag}: alle Werte sind angekommen`, await s.waitFor("const c=r.host._system('e_haus')?.camera_settings; return c?.every === 0.5 && c.check === false && c.past === true && c.past_seconds === 300 && c.seconds === 600 && c.max_mb === 2048", 8000));
+  check(`${tag}: alle Werte sind angekommen`, await s.waitFor("const c=r.host._system('e_haus')?.camera_settings; return c?.every === 0.5 && c.check === false && c.past === true && c.past_seconds === 300 && c.seconds === 600 && c.max_mb === 2048 && !('save' in c)", 8000));
   check(`${tag}: geschickt wurden nur die Einstellungen der Kameras, nichts von der Seite dahinter`, JSON.stringify(await s.ev("return window.__saves")) === '["camera_settings,entry_id,type"]', JSON.stringify(await s.ev("return window.__saves")));
   await s.waitFor("return !r.querySelector('.ag-root').classList.contains('ag-ldwrap')", 8000);
 

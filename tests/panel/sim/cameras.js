@@ -1,6 +1,8 @@
 // Kameras im Nachbau (2.48.0, ?cams=1): erfundene Kameras mit gezeichneten Bildern (aus dem Mockup kameras-v1) und die Antworten des Servers dazu.
 // ha-sim.html bindet die Datei ein. Tests lesen window.__camCalls (Befehle), window.__camFetches (Abrufe der Live-Bilder) und setzen
 // window.__camError = { "camera.x": "timeout" }, window.__camStatus = { "camera.x": { ... } } und window.__camStore (Bilder je Alarm).
+// Videostream (2.50.0, Bild in Bild): eine echte WebRTC-Verbindung zu einem gemalten Bild. window.__camStream = { delay: ms bis zur Antwort, fail: kein Stream },
+// window.__camRtc hält die Verbindungen ({ pc, done }), window.__camRtc.at(-1).end() bricht das Bild ab. "camera.einfahrt" hat keinen Stream.
 const fig=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-58" r="9"/><path d="M-13-46q13-7 26 0l5 28-7 2-4-16v17l5 33h-9l-5-28-5 28h-9l5-33v-17l-4 16-7-2z"/></g>`;
 const SC={
 eingang:`<rect width="320" height="180" fill="#8c8f8a"/><path d="M0 0h320v118H0z" fill="#c9bfae"/><path d="M0 24h320M0 50h320M0 76h320M0 102h320" stroke="#b5aa97" stroke-width="2"/><rect x="128" y="22" width="62" height="98" rx="2" fill="#5b3a26"/><rect x="137" y="32" width="18" height="36" fill="#8fb0bf"/><rect x="163" y="32" width="18" height="36" fill="#8fb0bf"/><circle cx="182" cy="76" r="3" fill="#ddd"/><path d="M118 120h82l34 60H84z" fill="#a9a49a"/><rect x="222" y="40" width="54" height="42" fill="#7d9fb0" stroke="#eee" stroke-width="4"/><path d="M40 118q-24-46 10-74 32 28 8 74z" fill="#4c7a45"/><rect x="38" y="112" width="22" height="18" fill="#a5542f"/><path d="M206 30l10 0-2 12h-6z" fill="#ffe9a8"/>`,
@@ -21,16 +23,17 @@ window.__camSim = ({ params, states, iso, now }) => {
   const AREAS = { "camera.eingang": "flur", "camera.garten": "garten", "camera.einfahrt": "garage", "camera.flur": "flur", "camera.terrasse": "garten", "camera.garage": "garage" };
   window.__camCalls = [];
   window.__camFetches = [];
+  window.__camRtc = [];
   window.__camError = window.__camError || (on === "1" ? { "camera.einfahrt": "timeout" } : {});
   window.__camStatus = window.__camStatus || (on === "1" ? { "camera.einfahrt": { ok: false, since: iso(3 * 3600e3), fails: 3, problem: true } } : {});
   const registry = {};
   if (on) {
     for (const [id, name] of Object.entries(NAMES)) {
-      states[id] = { entity_id: id, state: "idle", attributes: { friendly_name: name, entity_picture: url(draw(KIND[id], now, false, false)) }, last_changed: iso(9 * 3600e3) };
+      states[id] = { entity_id: id, state: "idle", attributes: { friendly_name: name, supported_features: id === "camera.einfahrt" ? 0 : 2, entity_picture: url(draw(KIND[id], now, false, false)) }, last_changed: iso(9 * 3600e3) };
       registry[id] = { entity_id: id, area_id: AREAS[id] };
     }
   }
-  const DEFAULTS = { push: true, push_count: 3, push_gap: 3, save: true, every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
+  const DEFAULTS = { push: true, push_count: 3, push_gap: 3, every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
   for (const sys of window.__systems) {
     sys.camera_settings = { ...DEFAULTS, ...(sys.camera_settings || {}) };
     sys.cameras = sys.entry_id === "e_haus" && on === "1" ? [
@@ -41,7 +44,7 @@ window.__camSim = ({ params, states, iso, now }) => {
     ] : [];
   }
   const status = (sys) => Object.fromEntries((sys.cameras || []).map((c) => [c.entity_id, { checked: iso(12 * 60e3), ok: true, since: null, fails: 0, problem: false,
-    past: sys.camera_settings.past && c.past !== false, off: false, last: iso(4 * 60e3), last_url: url(draw(KIND[c.entity_id] || "flur", now - 240e3, false, false)), ...(window.__camStatus[c.entity_id] || {}) }]));
+    past: sys.camera_settings.past && sys.camera_settings.past_seconds > 0 && c.past !== false, gap: sys.camera_settings.every, off: false, last: iso(4 * 60e3), last_url: url(draw(KIND[c.entity_id] || "flur", now - 240e3, false, false)), ...(window.__camStatus[c.entity_id] || {}) }]));
   // Bilder eines Alarms: `window.__camStore[Kennung] = { camera: [ms, …] }`
   window.__camStore = window.__camStore || {};
   const count = (id) => Object.values(window.__camStore[id] || {}).reduce((n, list) => n + list.length, 0);
@@ -55,7 +58,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       return Object.fromEntries([...ids].map((id) => [id, { name: (window.__useAliases !== false && aliases[id]) || NAMES[id] || id, real: NAMES[id] || id, alias: aliases[id] || null }]));
     },
     used: () => (on === "1" ? 24 * 1048576 : 0),
-    usage: () => ({ average: 200 * 1024, memory: 256 * 1048576, ring: 64 * 1048576 }),
+    usage: () => ({ average: 200 * 1024, memory: 256 * 1048576, ring: 192 * 1048576 }),
     // Wer im Alarm das Bild bekommt (2.49.0); window.__camTargets überschreibt es
     targets: () => window.__camTargets || ["notify.mobile_app_leo", "notify.mobile_app_partnerin"],
     // Ein Alarm mit Eingangsverzögerung und Bildern zweier Kameras; PastVision liefert die 30 Sekunden davor
@@ -82,17 +85,22 @@ window.__camSim = ({ params, states, iso, now }) => {
       ] };
     },
     command: async (msg, sys, reload) => {
+      // Der Videostream gehört Home Assistant (camera/…), nicht Alarmageddon
+      if (msg.type === "camera/capabilities") return { frontend_stream_types: states[msg.entity_id]?.attributes.supported_features & 2 ? ["web_rtc"] : [] };
+      if (msg.type === "camera/webrtc/get_client_config") return { configuration: {} };
+      if (msg.type === "camera/webrtc/candidate") return void (await window.__camRtc.find((x) => x.id === msg.session_id)?.pc.addIceCandidate(msg.candidate).catch(() => {}));
       if (!/^alarmageddon\/(save_cameras|test_camera|hold_camera|release_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
       window.__camCalls.push(JSON.parse(JSON.stringify(msg)));
-      // Pause im Live-Bild: die Bilder der letzten Sekunden, das letzte zuletzt
+      // PastVision im Live-Fenster: die Bilder der eingestellten Zeit im eingestellten Takt, das letzte zuletzt
       if (msg.type === "alarmageddon/hold_camera") {
         if (window.__camHold) throw err(window.__camHold);
         const end = Date.now();
         const owner = window.__systems.find((x) => x.cameras.some((c) => c.entity_id === msg.camera));
-        const back = owner.camera_settings.past ? owner.camera_settings.past_seconds : 12;
+        const { past_seconds: back, every } = owner.camera_settings;
+        const count = Math.round(back / every) + 1;
         const hold = `hold${(window.__camHolds = (window.__camHolds || 0) + 1)}`;
         window.__camHeld = hold;
-        return { hold, camera: msg.camera, name: NAMES[msg.camera], end: new Date(end).toISOString(), images: Array.from({ length: back + 1 }, (_x, i) => ({ ms: (i - back) * 1000, url: url(draw(KIND[msg.camera], end + (i - back) * 1000, false)) })) };
+        return { hold, camera: msg.camera, name: NAMES[msg.camera], end: new Date(end).toISOString(), images: Array.from({ length: count }, (_x, i) => (i + 1 - count) * every * 1000).map((ms) => ({ ms, url: url(draw(KIND[msg.camera], end + ms, false)) })) };
       }
       if (msg.type === "alarmageddon/release_camera") {
         if (window.__camHeld === msg.hold) window.__camHeld = null;
@@ -125,6 +133,43 @@ window.__camSim = ({ params, states, iso, now }) => {
       (window.__camDeleted = window.__camDeleted || new Set()).add(msg.recording);
       delete window.__camStore[msg.recording];
       return { ok: true };
+    },
+    // camera/webrtc/offer: Sitzung, Kandidaten und Antwort wie Home Assistant; liefert, was die Verbindung beendet
+    offer: async (cb, msg) => {
+      const { delay = 0, fail = false } = window.__camStream || {};
+      if (fail) {
+        setTimeout(() => cb({ type: "error", code: "webrtc_offer_failed", message: "erfunden" }), 50);
+        return () => {};
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const g = canvas.getContext("2d");
+      let step = 0;
+      const paint = setInterval(() => {
+        g.fillStyle = "#456";
+        g.fillRect(0, 0, 640, 360);
+        g.fillStyle = "#fc6";
+        g.fillRect((step += 9) % 600, 150, 40, 60);
+      }, 60);
+      const pc = new RTCPeerConnection();
+      const run = { id: `rtc${window.__camRtc.length + 1}`, camera: msg.entity_id, pc, done: false };
+      window.__camRtc.push(run);
+      for (const track of canvas.captureStream(15).getTracks()) pc.addTrack(track);
+      pc.onicecandidate = ({ candidate }) => candidate?.candidate && cb({ type: "candidate", candidate: candidate.toJSON() });
+      run.end = () => {
+        clearInterval(paint);
+        run.done = true;
+        pc.close();
+      };
+      setTimeout(async () => {
+        if (run.done) return;
+        cb({ type: "session", session_id: run.id });
+        await pc.setRemoteDescription({ type: "offer", sdp: msg.offer });
+        await pc.setLocalDescription(await pc.createAnswer());
+        cb({ type: "answer", answer: pc.localDescription.sdp });
+      }, delay);
+      return run.end;
     },
     // Live-Bild (hass.fetchWithAuth): `?once` gleich, `?after=` erst mit einem neuen Bild (hier nach 400 ms)
     fetch: async (path) => {

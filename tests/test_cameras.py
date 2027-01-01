@@ -105,7 +105,7 @@ async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAs
 
 async def test_one_image_when_chosen_and_none_when_off(hass: HomeAssistant, phone) -> None:
     await add_cameras(hass)
-    await setup_cameras(hass, settings={"push_count": 1, "save": False})
+    await setup_cameras(hass, settings={"push_count": 1, "past": False})
     await alarm(hass)
     await run_for()
     assert len(pictures(phone)) == 1 and files(hass) == []  # ohne Speichern nichts auf dem Datenträger
@@ -444,7 +444,7 @@ def test_damaged_options_fall_back_one_by_one() -> None:
     found = cam.cameras_of({"cameras": ["x", {"entity_id": "light.x"}, {"entity_id": HALL, "all": False, "sensors": [WINDOW, 5]}, {"entity_id": HALL}, {"entity_id": ENTRANCE, "sensors": "x"}]})
     assert found == [assign(HALL, [WINDOW]), assign(ENTRANCE)]
     assert cam.settings_of({}) == DEFAULT_CAMERA_SETTINGS
-    assert cam.settings_of({"camera_settings": {"every": 3, "past_seconds": 30.0, "seconds": 300, "push": 1, "save": False, "fails": True}}) == {**DEFAULT_CAMERA_SETTINGS, "seconds": 300, "save": False}
+    assert cam.settings_of({"camera_settings": {"every": 3, "past_seconds": 30.0, "seconds": 300, "push": 1, "from_entry": False, "fails": True}}) == {**DEFAULT_CAMERA_SETTINGS, "seconds": 300, "from_entry": False}
 
 
 async def test_without_cameras_nothing_runs(hass: HomeAssistant) -> None:

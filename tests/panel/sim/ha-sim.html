@@ -1316,8 +1316,8 @@
       return { entry_id: created.entry_id };
     }
     const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
-    // Pause im Live-Bild: gehört zu keiner Anlage (die Kamera kann in mehreren stehen)
-    if (/^alarmageddon\/(hold|release)_camera$/.test(msg.type)) return CAMS.command(msg);
+    // PastVision im Live-Fenster gehört zu keiner Anlage (die Kamera kann in mehreren stehen), der Videostream zu Home Assistant
+    if (/^(alarmageddon\/(hold|release)_camera|camera\/.+)$/.test(msg.type)) return CAMS.command(msg);
     if (!sys) throw err("not_found");
     if (msg.type === "alarmageddon/wizard") {
       // Wie settings.async_set_wizard
@@ -1696,6 +1696,7 @@
   window.__noteUnsubs = 0;
   var SIM_CONN = {
     subscribeMessage(cb, msg) {
+      if (msg?.type === "camera/webrtc/offer") return CAMS.offer(cb, msg);
       if (msg?.type !== "persistent_notification/subscribe") return Promise.resolve(() => {});
       window.__noteSubs.push(cb);
       setTimeout(() => cb({ type: "current", notifications: { ...window.__notes } }), 0);

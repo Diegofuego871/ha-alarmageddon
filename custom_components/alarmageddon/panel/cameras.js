@@ -15,6 +15,7 @@
 const V = new URL(import.meta.url).search;
 const { ic, esc, txt, iconTitle, chapter, rowIcon, searchField, matchQuery, stickHead, relFormat, sensorArt, errText, bkAboutBody, GONE } = await import(`./common.js${V}`);
 const { fullBtn } = await import(`./camfilm.js${V}`);
+const { pip } = await import(`./campip.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const TICK_MS = 500;
@@ -24,13 +25,14 @@ const SLEEPY_MS = 60000; // Kamera ohne Überwachung und ohne PastVision (Batter
 const SRC_KEEP_MS = 4000; // so lange bleibt das vorige Bild abrufbar, bis das neue gezeichnet ist
 const AVERAGE = 90 * 1024; // mittleres Bild, solange noch keines gespeichert ist (gemessen: 1080p)
 const MAX_CAMERAS = 20;
-const RING = 64 * 1048576; // Arbeitsspeicher von PastVision je Kamera (CAMERA_RING_MAX)
+const RING = 192 * 1048576; // Arbeitsspeicher von PastVision je Kamera (CAMERA_RING_MAX)
+const LARGE = 350 * 1024, SMALL = 55 * 1024; // grösstes und kleinstes Bild (gemessen: 1080p nachts mit viel Rauschen, mit schwächster und stärkster Kompression)
 const LIVE_URL = "/api/alarmageddon/camera_live/";
 const shortService = (x) => x.replace(/^notify\.(mobile_app_)?/, "");
 
 // Auswahl je Einstellung, dieselben Werte wie CAMERA_CHOICES auf dem Server (const.py); alles andere lehnt er ab
 export const CAM_CHOICES = {
-  push_count: [1, 3], push_gap: [3, 5], every: [0.5, 1, 2, 5, 10], past_seconds: [10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
+  push_count: [1, 3], push_gap: [3, 5], every: [0.5, 1, 2, 5, 10], past_seconds: [0, 10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
   check_minutes: [15, 30, 60, 180, 360, 720, 1440], fails: [1, 2, 3, 5, 10],
 };
 export const CAM_TINT = "ag-tint ag-tint-cams on";
@@ -46,7 +48,7 @@ export class CamerasUi {
     this.set = null; // Entwurf der Einstellungen: {entry, cam, snap, busy}
     this.test = null; // Fenster "Testbild senden": {entry, id, real: Set, sel: Set, busy}
     this.live = null; // Kamera im grossen Fenster
-    this.held = null; // dort angehalten: die Antwort des Servers {hold, camera, name, end, images}
+    this.past = null; // dort mit PastVision geholt: die Antwort des Servers {hold, camera, name, end, images}
     this._timer = 0;
   }
 
@@ -201,7 +203,9 @@ export class CamerasUi {
       if (el.textContent !== text) el.textContent = text;
       el.classList.toggle("warn", tone === "warn");
     }
-    if (this.live) this._paintLive();
+    if (!this.live) return;
+    this._paintLive();
+    if (!this.past) this._paintPast(); // ob PastVision läuft und wie schnell die Kamera liefert, kommt mit den Daten
   }
 
   _paintBox(box) {
@@ -233,22 +237,25 @@ export class CamerasUi {
       loaderStart(this.host._root, this.host);
     } else if (gone && wait) wait.remove();
     const msg = box.querySelector(":scope > .ag-cam-msg");
-    const text = !gone ? "" : i.off ? `${ic("cctvOff", 26)}<b>${esc(this._t("camOff"))}</b>` : `${ic("cctvOff", 26)}<b>${esc(this._t("camNone"))}</b>${i.since ? `<small>${esc(this._t("camSince", { time: this._span(i.since) }))}</small>` : ""}`;
+    // Läuft diese Kamera im kleinen Fenster, ruht das grosse Bild hier: zweimal dasselbe kostet nur Daten und Akku
+    const small = !gone && box.hasAttribute("data-cam-live") && pip.state(id) === "on";
+    box.classList.toggle("pip", small);
+    const text = small ? `${ic("pip", 30)}<b>${esc(this._t("camPipHere"))}</b>` : !gone ? "" : i.off ? `${ic("cctvOff", 26)}<b>${esc(this._t("camOff"))}</b>` : `${ic("cctvOff", 26)}<b>${esc(this._t("camNone"))}</b>${i.since ? `<small>${esc(this._t("camSince", { time: this._span(i.since) }))}</small>` : ""}`;
     if (msg.dataset.now !== text) {
       msg.dataset.now = text;
       msg.innerHTML = text;
     }
-    msg.hidden = !gone;
+    msg.hidden = !gone && !small;
     const age = box.querySelector("[data-cam-age]");
     if (age) {
       age.hidden = gone || !i.at || img.hidden;
       const now = i.at ? this._ago(i.at) : "";
       if (age.textContent !== now) age.textContent = now;
     }
-    for (const el of box.querySelectorAll("[data-cam-ok]")) el.hidden = gone || img.hidden || !shot?.src; // "Live" erst mit dem ersten Bild von jetzt, nicht auf dem letzten der Überwachung
+    for (const el of box.querySelectorAll("[data-cam-ok]")) el.hidden = gone || small || img.hidden || !shot?.src; // "Live" erst mit dem ersten Bild von jetzt, nicht auf dem letzten der Überwachung
     const clock = box.querySelector("[data-cam-clock]");
     if (clock) {
-      clock.hidden = gone || !shot?.at;
+      clock.hidden = gone || small || !shot?.at;
       clock.textContent = shot?.at ? this._clock(shot.at) : "";
     }
   }
@@ -265,13 +272,16 @@ export class CamerasUi {
       const r = box.getBoundingClientRect();
       if (!r.width || r.bottom < 0 || r.top > window.innerHeight) continue;
       const id = box.dataset.camBox;
-      out.set(id, out.get(id) || box.hasAttribute("data-cam-live"));
+      const live = box.hasAttribute("data-cam-live");
+      if (live && pip.state(id) === "on") continue;
+      out.set(id, out.get(id) || live);
     }
     return { any: boxes.length > 0, seen: out };
   }
 
   // Nach jedem Zeichnen: Bilder einsetzen und dafür sorgen, dass neue geholt werden
   kick() {
+    pip.ui = this; // nach einem Wechsel der Seite gibt es ein neues Panel, das Video läuft weiter
     this.paint();
     if (!this._timer) this._turn();
   }
@@ -295,7 +305,9 @@ export class CamerasUi {
 
   stop() {
     this.host.full.close();
-    this._unhold();
+    this._pastDrop();
+    pip.cancel();
+    if (pip.ui === this) pip.ui = null;
     clearTimeout(this._timer);
     this._timer = 0;
     for (const shot of this.shots.values()) if (shot.src) URL.revokeObjectURL(shot.src);
@@ -368,47 +380,62 @@ export class CamerasUi {
     return chapter(t("camTitle"), `<div class="ag-card ag-setlist ag-codes ag-cams">${row}</div>`, t("camHint"));
   }
 
-  // "Wie lang wird der Film?" (2.49.0, Frage des Nutzers 2027-01-01: wie unterscheiden sich "Höchstens" und "Zurück bis", und gelten die 10 Minuten für alle
-  // Alarme zusammen?): zum Aufklappen, mit Zeitstrahl und den gewählten Werten; offen bleibt es auch beim Neuzeichnen. `films`: so viele passen in die Obergrenze
-  _filmHtml(c, films, max) {
+  // Zeitstrahl "Vor dem Alarm / Ab dem Alarm" mit den gewählten Werten: seit 2.50.0 immer zu sehen (Wunsch des Nutzers 2027-01-01, "die Grafik sagt schon sehr vieles aus")
+  _lineHtml(c) {
     const t = (k, v) => this._t(k, v);
-    const time = (v) => (v < 60 || v % 60 ? this._unit(v, "second", "long") : this._unit(v / 60, "minute", "long"));
     const part = (cls, label, value) => `<div class="${cls}"><small>${esc(label)}</small><b>${esc(value)}</b></div>`;
-    const text = [c.past && t("camFilmBefore"), c.past && c.from_entry && t("camFilmEntry"), t("camFilmAfter"), t("camFilmSpace", { max, films: this._n("camFilms", Math.max(1, films)) })].filter(Boolean).join("\n");
-    return `<details class="ag-st-about ag-camfilm" ${this.filmOpen ? "open" : ""}><summary data-cam="film-about">${ic("info", 16)}<span>${esc(t("camFilmAbout"))}</span></summary>
-      <div class="ag-camline">${c.past ? part("past", t("camPastBack"), time(c.past_seconds)) : ""}<span class="ag-camline-bell" aria-hidden="true">${ic("bell", 14)}</span>${part("main", t("camMax"), t("camFilmMax", { time: time(c.seconds) }))}</div>${bkAboutBody(text)}</details>`;
+    return `<div class="ag-camline">${part(c.past_seconds ? "past" : "past none", t("camPastBack"), this._secs(c.past_seconds))}<span class="ag-camline-bell" aria-hidden="true">${ic("bell", 14)}</span>${part("main", t("camMax"), t("camFilmMax", { time: this._secs(c.seconds) }))}</div>`;
   }
 
+  // "Wie lang wird der Film?": nur der Text dazu, zum Aufklappen; offen bleibt es auch beim Neuzeichnen. `films`: so viele passen in die Obergrenze
+  _filmHtml(c, films, max) {
+    const t = (k, v) => this._t(k, v);
+    const text = [c.past_seconds && t("camFilmBefore"), c.past_seconds && c.from_entry && t("camFilmEntry"), t("camFilmAfter"), t("camFilmSpace", { max, films: this._n("camFilms", Math.max(1, films)) })].filter(Boolean).join("\n");
+    return `<details class="ag-st-about ag-camfilm" ${this.filmOpen ? "open" : ""}><summary data-cam="film-about">${ic("info", 16)}<span>${esc(t("camFilmAbout"))}</span></summary>${bkAboutBody(text)}</details>`;
+  }
+
+  // Eine eingestellte Zeit in Worten; 0: nichts
+  _secs(v) {
+    return !v ? this._t("camNothing") : v < 60 ? this._unit(v, "second", "long") : this._unit(v / 60, "minute", "long");
+  }
+
+  // Kapitel mit Titel und Strich (Wunsch des Nutzers 2027-01-01). PastVision hat alles, was zum Film eines Alarms gehört, mit einem einzigen Schalter: ist es
+  // an, wird jeder Alarm gespeichert
   _settingsHtml(c) {
     const t = (k, v) => this._t(k, v);
     const tog = (key, title) => `<button class="ag-toggle ${c[key] ? "on" : ""}" data-cam="tog" data-key="${key}" role="switch" aria-checked="${Boolean(c[key])}" aria-label="${esc(title)}"></button>`;
     const seg = (key, label, items) => `<div class="ag-camopt"><span>${esc(label)}</span>${this.host._segHtml(`cam-${key}`, items.map(([v, text, icon]) => [String(v), text, icon]), String(c[key]), `data-cam="set" data-key="${key}" data-v`, "small")}</div>`;
     const sel = (key, label, text) => `<label class="ag-camopt"><span>${esc(label)}</span><select class="ag-input" data-cam="sel" data-key="${key}">${CAM_CHOICES[key].map((v) => `<option value="${v}" ${v === c[key] ? "selected" : ""}>${esc(text(v))}</option>`).join("")}</select></label>`;
-    const row = (key, icon, title, hint, opts = "", note = "", cls = "", about = "") => `<div class="ag-setrow ag-camrow" data-cam-row="${key}">${rowIcon(icon, c[key], cls)}${tog(key, title)}<div class="ag-settx"><b>${esc(title)}</b><small>${txt(hint)}</small>${
-      c[key] && opts ? `<div class="ag-camopts">${opts}</div>` : ""}${c[key] && note ? `<div class="ag-camnote">${ic(note[0], 18)}<span>${txt(note[1])}</span></div>` : ""}${c[key] ? about : ""}</div></div>`;
+    const note = (icon, text) => `<div class="ag-camnote">${ic(icon, 18)}<span>${txt(text)}</span></div>`;
+    const row = (key, icon, title, hint, body = "", cls = "") => `<div class="ag-setrow ag-camrow" data-cam-row="${key}">${rowIcon(icon, c[key], cls)}${tog(key, title)}<div class="ag-settx"><b>${esc(title)}</b><small>${txt(hint)}</small>${c[key] ? body : ""}</div></div>`;
+    const opts = (...items) => `<div class="ag-camopts">${items.filter(Boolean).join("")}</div>`;
+    const part = (title, body) => `<div class="ag-campart" role="group" aria-label="${esc(title)}"><b class="ag-campart-t">${esc(title)}</b>${body}</div>`;
     const sec = (v) => `${new Intl.NumberFormat(this.host._locale).format(v)} s`;
     const long = (v, unit) => this._unit(v, unit, "long");
     const usage = this.host._data?.camera_usage || {};
     const size = usage.average || AVERAGE;
     const mb = (bytes) => (bytes < 1073741824 ? `${Math.max(1, Math.round(bytes / 1048576))} MB` : `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: 1 }).format(bytes / 1073741824)} GB`);
-    const back = c.past ? c.past_seconds : 0;
-    const count = Math.round((c.seconds + back) / c.every);
+    const count = Math.round((c.seconds + c.past_seconds) / c.every);
     const max = (c.max_mb || 500) * 1048576;
     const films = Math.floor(max / (count * size)); // so viele Filme einer Kamera haben Platz
     const used = this.host._system(this.set?.entry)?.camera_used || 0;
-    const words = (v) => (v < 60 ? long(v, "second") : long(v / 60, "minute"));
-    // Arbeitsspeicher von PastVision: was die Zeit braucht, höchstens aber, was der Server je Kamera und für alle zusammen nimmt (dann dünnt er aus)
-    const need = (c.past_seconds / c.every) * size;
-    const ring = Math.min(need, usage.ring || RING, (usage.memory || 4 * RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
+    // Arbeitsspeicher: höchstens, was die Zeit mit grossen Bildern braucht, und nie mehr, als der Server je Kamera und für alle zusammen nimmt. Wird es knapp,
+    // komprimiert er die Bilder stärker (past_vision._tune), erst wenn auch das nicht reicht, fehlen von früher welche
+    const images = c.past_seconds / c.every;
+    const room = Math.min(usage.ring || RING, (usage.memory || RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
+    const tight = images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
     const targets = this.host._system(this.set?.entry)?.camera_targets || [];
-    return row("push", "send", t("camPush"), t("camPushHint"), seg("push_count", t("camNumber"), CAM_CHOICES.push_count.map((v) => [v, this._n("camImages", v), v > 1 ? "imgs" : "img"])) + (c.push_count > 1 ? seg("push_gap", t("camGap"), CAM_CHOICES.push_gap.map((v) => [v, sec(v)])) : ""),
-      targets.length ? ["bell", t("camPushTo", { names: targets.map(shortService).join(", ") })] : ["alert", t("camTestNobody")])
-      + row("save", "imgs", t("camSave"), t("camSaveHint"), seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])) + sel("seconds", t("camMax"), words) + sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))) + sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)),
-        [films < 1 ? "alert" : "disk", `${t("camNote", { count, size: mb(count * size), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`], "", this._filmHtml(c, films, mb(max)))
-      + row("past", "history", "PastVision", t("camPastHint"), sel("past_seconds", t("camPastBack"), words) + seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), "clock"], [false, t("camPastArmed"), "shield"]]),
-        ["chip", `${t("camPastNote", { size: mb(ring) })}${need > ring ? ` ${t("camPastThin")}` : ""}`], CAM_TINT)
-      + (c.save ? row("from_entry", "timer", t("camEntry"), t("camEntryHint"), "", "", "ag-camwarnic") : "")
-      + row("check", "stethoscope", t("camCheck"), t("camCheckHint"), sel("check_minutes", t("camCheckEvery"), (v) => (v < 60 ? long(v, "minute") : long(v / 60, "hour"))) + sel("fails", t("camFails"), (v) => this._n("camFailsN", v)), "", "ag-camokic");
+    const record = part(t("camRecord"), opts(sel("past_seconds", t("camPastBack"), (v) => this._secs(v)), sel("seconds", t("camMax"), (v) => this._secs(v)), seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
+      c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), "clock"], [false, t("camPastArmed"), "shield"]]))
+      + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(t("camEntryHint"))}</small></div></div>`);
+    const store = part(t("camStore"), opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
+      + note(films < 1 ? "alert" : "disk", `${t("camNote", { count, size: mb(count * size), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
+      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : ""));
+    const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
+    return chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), this._lineHtml(c) + this._filmHtml(c, films, mb(max)) + record + store, CAM_TINT))
+      + chap(t("subNotify"), row("push", "send", t("camPush"), t("camPushHint"), opts(seg("push_count", t("camNumber"), CAM_CHOICES.push_count.map((v) => [v, this._n("camImages", v), v > 1 ? "imgs" : "img"])), c.push_count > 1 && seg("push_gap", t("camGap"), CAM_CHOICES.push_gap.map((v) => [v, sec(v)])))
+        + (targets.length ? note("bell", t("camPushTo", { names: targets.map(shortService).join(", ") })) : note("alert", t("camTestNobody")))))
+      + chap(t("wtTab"), row("check", "stethoscope", t("camCheck"), t("camCheckHint"), opts(sel("check_minutes", t("camCheckEvery"), (v) => (v < 60 ? long(v, "minute") : long(v / 60, "hour"))), sel("fails", t("camFails"), (v) => this._n("camFailsN", v))), "ag-camokic"));
   }
 
   // Eine Einstellung ändern: im Entwurf des Fensters, gespeichert mit seiner Fusszeile
@@ -506,7 +533,7 @@ export class CamerasUi {
     const title = iconTitle("cctv", CAM_TINT, t("camTitle"));
     this.host._setHtml(dlg, `<div class="ag-dlg-body"><div class="ag-pop-head">${narrow || !rows || settings ? title : `<div class="ag-camheadrow">${title}${add("")}</div>`}${
       rows ? this.host._segHtml("cam-tabs", [["cams", t("camTitle"), "cctv"], ["set", t("camSettings"), "cog"]], settings ? "set" : "cams", 'data-cam="tab" data-v', "ag-camall ag-camtabs") : ""}</div>
-      ${settings ? `<div class="ag-setlist ag-camset">${this._settingsHtml(d.cam)}</div>` : rows ? `<div class="ag-camlis">${rows}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("camEmptyHint"))}</span>${add("primary")}</div>`}
+      ${settings ? `${this._settingsHtml(d.cam)}` : rows ? `<div class="ag-camlis">${rows}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("camEmptyHint"))}</span>${add("primary")}</div>`}
       <div class="ag-dlg-btns">${rows && narrow && !settings ? add("") : ""}<button class="ag-btn" data-cam="close">${ic("close", 18)}${esc(t(settings ? "cancel" : "close"))}</button>${
         settings ? `<button class="ag-btn primary" data-cam="set-save" ${this.setDirty() && !d.busy ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button>` : ""}</div></div>`);
     // Der Punkt am Reiter: dort ist etwas noch nicht gespeichert
@@ -670,7 +697,7 @@ export class CamerasUi {
     this.host._setHtml(this._dlg("ag-camedit"), `<div class="ag-dlg-body">${this._title(e.id)}<div class="ag-camtwo"><div>
         ${this.box(e.id, { live: true, over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b br" data-cam-ok data-cam-size hidden></span>` })}
         <div class="ag-btnrow ag-cambtns"><button type="button" class="ag-btn" data-cam="test">${ic("send", 18)}${esc(t("camTest"))}</button><button type="button" class="ag-btn" data-cam="live" data-id="${esc(e.id)}">${ic("fit", 18)}${esc(t("camBig"))}</button></div>
-        <div class="ag-setlist ag-camsws">${sw("check", "stethoscope", "ag-camokic", t("camThisCheck"), `${checked} ${t("camBattery")}`)}${sw("past", "history", CAM_TINT, "PastVision", t("camThisPast"))}</div></div>
+        <div class="ag-setlist ag-camsws">${sw("check", "stethoscope", "ag-camokic", t("camThisCheck"), `${checked} ${t("camBattery")}`)}${sw("past", "pastVision", CAM_TINT, "PastVision", t("camThisPast"))}</div></div>
       <div>${chapter(t("camBelongs"), `${this.host._segHtml("cam-all", [["all", t("camAllSensors"), "checkAll"], ["some", t("camSome"), "sensor"]], e.all ? "all" : "some", 'data-cam="edit-all" data-v', "ag-camall")}
         <p class="ag-t2 ag-small ag-cambel">${esc(t(e.all ? "camAllHint" : "camSomeHint"))}</p>
         ${e.all ? "" : `<div class="ag-tools">${searchField("data-cam", "edit-q", e.q, t("camSensorSearch"), t("clearSearch"))}</div><div class="ag-elist ag-camsens">${this._sensorList()}</div>`}`)}</div></div>
@@ -826,13 +853,17 @@ export class CamerasUi {
   openLive(id) {
     const dlg = this._dlg("ag-camlive");
     if (!dlg) return;
-    this._unhold();
+    if (id !== this.live) {
+      this._pastDrop();
+      pip.cancel();
+    }
     this.live = id;
     if (!dlg.__agCams) {
       dlg.__agCams = true;
       dlg.addEventListener("close", () => {
         this.live = null;
-        this._unhold();
+        this._pastDrop();
+        pip.cancel();
         this.host.full.sync(); // ohne Live-Fenster gibt es auch sein Vollbild nicht mehr
         this.kick();
       });
@@ -847,16 +878,32 @@ export class CamerasUi {
     const cams = this.all();
     const strip = cams.length > 1 ? `<div class="ag-label">${esc(t("camAllCams"))}</div><div class="ag-camstrip">${cams.map((c) => `<button type="button" class="ag-camth ${c.id === this.live ? "on" : ""}" data-cam="live" data-id="${esc(c.id)}" aria-pressed="${c.id === this.live}">${this.box(c.id, { over: `<span class="ag-camth-n">${esc(this.name(c.id))}</span>` })}</button>`).join("")}</div>` : "";
     const dlg = this._dlg("ag-camlive");
-    const live = `${this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` })}
-      <div class="ag-camctl"><div class="ag-btnrow"><button type="button" class="ag-btn" data-cam="hold">${ic("pause", 18)}${esc(t("camPause"))}</button><button type="button" class="ag-btn" data-cam="live-save">${ic("download", 18)}${esc(t("camLoad"))}</button></div>
-        <small class="ag-t2">${esc(this._holdHint())}</small></div>`;
     this.host._setHtml(dlg, `<div class="ag-dlg-body">${this._title(this.live)}
-      ${this.held ? `<div class="ag-filmslot" data-hold="${esc(this.held.hold)}"></div>` : live}
-      <div class="ag-campills" data-cam-states></div>${strip}</div>`);
-    const film = this.held && this.host.film.held(this.held);
-    if (film && film.parentElement?.dataset.hold !== this.held.hold) dlg.querySelector(".ag-filmslot").appendChild(film);
-    this.host._placePills();
+      ${this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` })}
+      <div class="ag-camctl" data-cam-ctl></div>
+      <div class="ag-campills" data-cam-states></div>${strip}<div data-cam-past></div></div>`);
+    this._paintCtl();
+    this._paintPast();
     this.host.full.sync();
+  }
+
+  // Ein Teil des Fensters, den ein Wechsel allein neu schreibt: das Live-Bild darüber bleibt stehen
+  _part(name, html) {
+    const el = this._dlg("ag-camlive")?.querySelector(`[data-cam-${name}]`);
+    if (!el || el.__agHtml === html) return el;
+    el.__agHtml = html;
+    el.innerHTML = html;
+    return el;
+  }
+
+  // Knöpfe unter dem Live-Bild
+  _paintCtl() {
+    const t = (k) => this._t(k);
+    const state = pip.state(this.live);
+    const [label, hint] = { wait: ["camPipWait", "camPipWaitHint"], ready: ["camPipGo", "camPipReady"], on: ["camPipOff", "camPipOn"] }[state] || ["camPip", ""];
+    const can = state || pip.can(this.host.ownerDocument, this.host._state(this.live));
+    this._part("ctl", `<div class="ag-btnrow"><button type="button" class="ag-btn" data-cam="live-save">${ic("download", 18)}${esc(t("camLoad"))}</button>${
+      can ? `<button type="button" class="ag-btn ${state === "ready" ? "primary" : ""}" data-cam="pip" ${state === "wait" ? "disabled" : ""}>${ic("pip", 18)}${esc(t(label))}</button>` : ""}</div>${hint ? `<small class="ag-t2" role="status">${esc(t(hint))}</small>` : ""}`);
   }
 
   // Das Live-Bild im Vollbild (camfull.js); danach steht wieder alles im Live-Fenster
@@ -868,50 +915,97 @@ export class CamerasUi {
     if (this.live) this._renderLive();
   }
 
-  // ----- Pause im Live-Bild (2.49.0, Wunsch des Nutzers: "wie bei einem Alarm festgehalten, und dann könnte man zurückspringen und das Video spielen") -----
+  // ----- Bild in Bild (2.50.0, campip.js) -----
 
-  _holdHint() {
-    if (!this._status(this.live).past) return this._t("camHoldHintOpen");
-    const back = Math.max(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.past_seconds || 0));
-    return this._t("camHoldHint", { time: back < 60 ? this._unit(back, "second", "long") : this._unit(back / 60, "minute", "long") });
+  _pip() {
+    const id = this.live;
+    const state = pip.state(id);
+    if (state === "on") return void pip.stop();
+    if (state === "ready") return void pip.enter();
+    if (state) return;
+    pip.ui = this;
+    pip.start(this.host._hass, id, this.host.ownerDocument, this._dlg("ag-camlive").querySelector(".ag-cam.big").getBoundingClientRect());
   }
 
-  // Der Server hält fest, was PastVision von dieser Kamera gerade hat; gezeigt wird es im Film des Protokolls (camfilm.js)
-  async _hold() {
+  pipChanged() {
+    if (this.live) this._paintCtl();
+    this.kick();
+  }
+
+  pipEnded(why) {
+    this.host._toast(this._t(why === "none" ? "camPipNone" : "camPipLost"));
+  }
+
+  // ----- PastVision im Live-Fenster (2.50.0, Vorgabe des Nutzers 2027-01-01: ein Knopf "PastVision", der "die eingestellte Zeit zurückdreht"; der Film läuft
+  // "da unten" und lässt sich herunterladen). Das Live-Bild oben läuft weiter. In 2.49.0 steckte das hinter "Pause": das sucht dort niemand -----
+
+  // So weit geht es zurück: die grösste eingestellte Zeit der Anlagen dieser Kamera
+  _pastTime() {
+    const back = Math.max(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.past_seconds || 0));
+    return this._secs(back);
+  }
+
+  // Liefert die Kamera selbst langsamer als eingestellt, steht es hier mit dem echten Abstand: daran kann Alarmageddon nichts ändern
+  _slowText() {
+    const gap = this._status(this.live).gap;
+    const every = Math.min(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.every || 1));
+    if (!gap || gap < every * 1.5 + 0.3) return "";
+    const sec = (v) => `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: 1 }).format(v)} s`;
+    return this._t("camSlow", { gap: sec(gap), every: sec(every) });
+  }
+
+  _paintPast() {
+    const t = (k, v) => this._t(k, v);
+    const { past } = this;
+    const on = this._status(this.live).past;
+    const el = this._part("past", past ? `<section class="ag-campast"><div class="ag-film-h">${ic("pastVision", 22)}<b>PastVision</b></div><div class="ag-filmslot" data-film="${esc(past.hold)}"></div></section>`
+      : `<button type="button" class="ag-campast ag-campastgo" data-cam="past" ${on && !this.pasting ? "" : "disabled"}><span class="ag-oav ${CAM_TINT}" aria-hidden="true">${ic("pastVision", 24)}</span><span class="ag-grow"><b>PastVision</b><small class="ag-t2">${esc(on ? t("camPastText", { time: this._pastTime() }) : t("camPastOff"))}</small>${on && this._slowText() ? `<small class="ag-camslow">${esc(this._slowText())}</small>` : ""}</span></button>`);
+    const film = past && el && this.host.film.held(past);
+    const slot = film && el.querySelector(".ag-filmslot");
+    if (!slot || this.host.full.film === past.hold) return; // im Vollbild bleibt er dort
+    if (film.parentElement !== slot) slot.appendChild(film);
+    this.host._placePills();
+  }
+
+  // Der Server hält fest, was PastVision von dieser Kamera gerade hat; gezeigt wird es im Film des Protokolls (camfilm.js). `again`: dasselbe bis jetzt
+  async pastGet() {
     const camera = this.live;
-    if (!camera || this.held || this.holding) return;
-    this.holding = true;
+    if (!camera || this.pasting) return;
+    this.pasting = true;
+    this._paintPast();
     try {
       const held = await this.host._hass.callWS({ type: "alarmageddon/hold_camera", camera });
       if (this.live !== camera) return void this._release(held.hold); // inzwischen geschlossen oder eine andere Kamera
-      this.held = held;
-      this._renderLive();
+      this._pastDrop();
+      this.past = held;
     } catch (err) {
       this.host._toast(err?.code === "camera_empty" ? this._t("camHoldNone") : this._t("errGeneric", { message: errText(err) }));
     } finally {
-      this.holding = false;
+      this.pasting = false;
+      if (this.live) this._paintPast();
     }
+    // Der Film steht unter den Kameras: ins Bild holen, sonst sieht niemand, dass er da ist
+    if (this.past && this.live === camera) this._dlg("ag-camlive").querySelector("[data-cam-past]").scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   _release(hold) {
     this.host._hass?.callWS({ type: "alarmageddon/release_camera", hold }).catch(() => {}); // sonst räumt der Server nach zehn Minuten auf
   }
 
-  // Festgehaltene Bilder freigeben
-  _unhold() {
-    const { held } = this;
-    if (!held) return;
-    this.held = null;
-    this.host.film.drop(held.hold);
-    this._release(held.hold);
+  // Die Bilder freigeben
+  _pastDrop() {
+    const { past } = this;
+    if (!past) return;
+    this.past = null;
+    this.host.film.drop(past.hold);
+    this._release(past.hold);
   }
 
-  backLive(gone = false) {
-    this._unhold();
-    if (gone) this.host._toast(this._t("camHoldGone"));
-    if (!this.live) return;
-    this._renderLive();
-    this.kick();
+  pastClose(gone = false) {
+    this._pastDrop();
+    this.host.full.sync(); // lief er gerade im Vollbild, geht es zu
+    if (gone) this.host._toast(this._t("camPastGone"));
+    if (this.live) this._paintPast();
   }
 
   _liveSave() {
@@ -945,7 +1039,7 @@ export class CamerasUi {
     const run = {
       add: () => this.openAdd(), open: () => this.openList(), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
       pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
-      "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), hold: () => this._hold(), "back-live": () => this.backLive(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "live-save": () => this._liveSave(),
+      "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),
       tab: () => {
         this.tab = el.dataset.v;

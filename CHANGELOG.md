@@ -7,6 +7,33 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.50.0] - 2027-01-01
+
+Cameras, part three: PastVision as its own button, the chosen interval is kept, picture in picture and zoom.
+
+### Added
+
+- **Button "PastVision" in the live image:** one tap goes back by the chosen time at any moment. The film is below the live image, to play and to download; the live image keeps running.
+- **Picture in picture:** the live image of a camera in a small window, even when you leave the app. Only for cameras with a video stream, without sound; it takes a few seconds to start and sometimes needs a second tap.
+- **Zoom in full screen:** two fingers apart, one finger to move, double tap; on a computer mouse wheel, drag and double-click. Up to six times, for the live image and films.
+- **"Before the alarm: nothing":** if you like, the film only starts with the alarm.
+- **Real interval:** if a camera itself delivers images more slowly than set, the live image says so.
+
+### Changed
+
+- **One switch for everything:** as long as PastVision is on, every alarm saves its film. The separate switch "Save images of the alarm" is gone. The update keeps your choice: if saving was off, PastVision is off now; if only saving was on, PastVision is on with "Before the alarm: nothing".
+- **Settings of the cameras:** in chapters with a title and a bar. The graphic "Before the alarm / From the alarm on" is always visible, the "i" only holds the text. PastVision has its own symbol: a camera with an hourglass.
+- **Memory for PastVision:** at most 192 MB per camera, 64 MB before; still at most 256 MB for all of them together and never more than an eighth of the memory.
+
+### Removed
+
+- **"Pause" in the live image:** replaced by the button "PastVision".
+
+### Fixed
+
+- **Interval of the films:** with large images, for example at night, PastVision did not keep the chosen interval (for example one image every 3 instead of every 0.5 seconds). The interval now stays, and the images are compressed a little more for it.
+- **Blue lines at text fields:** while typing, all fields show the frame of Alarmageddon instead of the cut-off blue frame of the browser.
+
 ## [2.49.0] - 2027-01-01
 
 Cameras, part two: pause and rewind the live image, in full screen, with up to 5 minutes of the past, and tidied settings.
@@ -4909,6 +4936,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.50.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.50.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1

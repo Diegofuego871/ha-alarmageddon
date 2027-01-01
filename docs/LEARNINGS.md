@@ -771,3 +771,22 @@ Safari und die Companion App lassen eine Seite weder ins Vollbild (`requestFulls
 fehlt). Das Vollbild der Kameras dreht darum den Inhalt selbst um 90 Grad. Ein `<input type="range">` rechnet dann weiter mit der waagrechten Lage des Fingers und springt: den
 Wert aus den Koordinaten selbst rechnen (`camfull.js`, `scrub`), der Schieber bekommt `pointer-events: none`. `position: fixed` gilt in einem gedrehten Element für dieses, nicht für den
 Bildschirm; die sicheren Ränder drehen mit. Und im echten Vollbild zeigt der Browser nur das eine Element: eine Meldung daneben sieht niemand.
+
+## Ein Takt hängt an der Grösse der Bilder (2.50.0)
+
+Der Nutzer hatte 0,5 s eingestellt und fand im Film alle 3 s ein Bild. Die Kamera war nicht schuld: 64 MB je Kamera reichen für 5 Minuten nur, solange ein Bild klein ist. Gemessen an 1080p mit
+ffmpeg `-q:v 5`: am Tag rund 80 KB, nachts mit Bildrauschen rund 340 KB (q7 185 KB, q9 109 KB, q12 66 KB). Der Speicher dünnte darum aus, und der Film nahm als Takt den mittleren Abstand
+aller Bilder, also den des ausgedünnten Teils. Zwei Lehren: eine Grenze in Bytes ist bei Bildern keine Grenze in Zeit, und wer etwas still weglässt, muss es sagen. Jetzt sinkt zuerst die
+Bildqualität, und das Panel nennt den echten Abstand, wenn die Kamera selbst langsamer ist.
+
+## Bild in Bild: nur mit frischem Tippen, nur mit einem Video am Dokument (2.50.0)
+
+`requestPictureInPicture` und `webkitSetPresentationMode` gelingen nur kurz nach einem Tippen (Chrome rund 5 Sekunden), ein Stream von Home Assistant braucht oft länger: darum erst das Video laden,
+dann versuchen, und bei einer Ablehnung um ein zweites Tippen bitten. Ein Video innerhalb des Panels endet nach fünf Minuten im Hintergrund, weil Home Assistant das Panel dann entfernt; am
+`document.body` bleibt es. Auf dem iPhone läuft HLS ohne JavaScript weiter, WebRTC braucht die offene Verbindung: dort zuerst HLS, sonst überall WebRTC. Der headless Browser der Tests kann beides
+echt, mit einem `canvas` als Kamera und zwei `RTCPeerConnection` im Nachbau.
+
+## Der Fokusrahmen des Browsers gehört nicht zum Design (2.50.0)
+
+Ohne eigene Regel zeichnet Safari um ein Textfeld `outline: auto` in der blauen Systemfarbe, ausserhalb des Felds. Im scrollenden Inhalt eines Fensters schneidet der Rand ihn links und rechts ab,
+übrig bleiben zwei blaue Striche über und unter dem Feld. Ein Rahmen nach innen (`outline-offset: -1px`) in der Akzentfarbe hat das Problem nicht.

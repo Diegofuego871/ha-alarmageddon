@@ -20,7 +20,7 @@ from typing import Any
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 
-from .const import CAMERA_FILM_START, CAMERA_FILM_WIDTH, CAMERA_IMAGE_MAX, CAMERA_TIMEOUT
+from .const import CAMERA_FILM_QUALITY, CAMERA_FILM_START, CAMERA_FILM_WIDTH, CAMERA_IMAGE_MAX, CAMERA_TIMEOUT
 from .camera_store import image_ext
 
 _SOURCE = re.compile(r"\A(rtsps?|rtmps?|https?)://\S+\Z", re.IGNORECASE)
@@ -121,7 +121,7 @@ async def async_still(hass: HomeAssistant, fetching: dict[str, asyncio.Task], en
     return data
 
 
-def film_command(binary: str, source: str, transport: Any, every: float) -> list[str]:
+def film_command(binary: str, source: str, transport: Any, every: float, quality: int = CAMERA_FILM_QUALITY[0]) -> list[str]:
     """
     Der Aufruf von ffmpeg: ein Bild je `every` Sekunden, sofort ausgegeben (`select` statt `fps`, das immer einen Takt zurückhält), höchstens so breit wie
     CAMERA_FILM_WIDTH. Gezählt wird die Zeit der Ankunft: manche Kamera schickt unbrauchbare Zeitstempel.
@@ -129,11 +129,11 @@ def film_command(binary: str, source: str, transport: Any, every: float) -> list
     rtsp = ["-rtsp_transport", transport if transport in _TRANSPORTS else "tcp"] if source.lower().startswith("rtsp") else []
     select = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{every * 0.95:.3f})',scale=w='min({CAMERA_FILM_WIDTH},iw)':h=-2,format=yuvj420p"
     return [binary, "-nostdin", "-hide_banner", "-loglevel", "quiet", *rtsp, "-fflags", "nobuffer", "-analyzeduration", "1000000", "-probesize", "1000000",
-            "-use_wallclock_as_timestamps", "1", "-i", source, "-an", "-sn", "-dn", "-vf", select, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-q:v", "5",
+            "-use_wallclock_as_timestamps", "1", "-i", source, "-an", "-sn", "-dn", "-vf", select, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-q:v", str(quality),
             "-threads", "1", "-f", "mpjpeg", "-"]
 
 
-async def async_film(hass: HomeAssistant, entity_id: str, every: float) -> AsyncGenerator[bytes]:
+async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality: int = CAMERA_FILM_QUALITY[0]) -> AsyncGenerator[bytes]:
     """
     Die Bilder des Videostroms, eines je `every` Sekunden, bis der Strom endet oder stockt (CameraError) oder niemand mehr liest: dann endet auch ffmpeg.
     """
@@ -147,7 +147,7 @@ async def async_film(hass: HomeAssistant, entity_id: str, every: float) -> Async
         raise CameraError("no_film")
     options = getattr(entity, "stream_options", None)
     binary = getattr(hass.data.get("ffmpeg"), "binary", None) or "ffmpeg"
-    command = film_command(binary, source, options.get("rtsp_transport") if isinstance(options, dict) else None, every)
+    command = film_command(binary, source, options.get("rtsp_transport") if isinstance(options, dict) else None, every, quality)
     try:
         process = await asyncio.create_subprocess_exec(
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=CAMERA_IMAGE_MAX

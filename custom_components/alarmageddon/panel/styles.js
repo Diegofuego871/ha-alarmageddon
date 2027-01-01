@@ -1153,6 +1153,9 @@ dialog#ag-papply { width: min(1040px, calc(100vw - 32px)); }
 .ag-fld { display: flex; flex-direction: column; gap: 6px; }
 .ag-fld input[type="range"], .ag-range { width: 100%; max-width: 320px; accent-color: var(--ag-primary); }
 .ag-input { height: 40px; border-radius: 10px; border: 1px solid var(--ag-divider); background: var(--ag-bg); color: var(--ag-text); font: inherit; padding: 0 12px; }
+/* Eigener Fokusrahmen (2.50.0, Meldung des Nutzers 2027-01-01): der Rahmen des Browsers ist auf dem iPhone blau und liegt neben den runden Ecken. Nach innen
+   gelegt schneidet ihn kein scrollender Inhalt eines Fensters ab */
+:is(input, textarea, select).ag-input:focus-visible, .ag-code:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: -1px; }
 textarea.ag-input { height: auto; padding: 10px 12px; resize: vertical; }
 .ag-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .ag-warntext { color: var(--ag-warning-text) !important; display: flex !important; gap: 8px; margin-top: 4px !important; align-items: center; }
@@ -1411,7 +1414,7 @@ select.ag-select, select.ag-input, .ag-dlg select, .ag-view select {
   background-position: right 16px center; background-size: 12px 8px; background-repeat: no-repeat; }
 /* Im Fenster "Ansicht" (Spalte mit flex): das Feld darf nicht zusammengedrückt werden und hat die Höhe und Rundung der Auswahlleisten darüber */
 .ag-dlg-body > select.ag-input, .ag-dlg-body > .ag-chap > select.ag-input { flex: none; height: 42px; min-height: 42px; border-radius: 14px; padding-left: 16px; font-size: 14px; }
-select.ag-select:focus-visible, select.ag-input:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 1px; }
+select.ag-select:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 1px; }
 /* Auswahl der Alarmanlage in der Konfiguration: auffällig, damit klar ist, dass sie für alle Reiter gilt */
 select.ag-select[data-act="system"] { height: 52px; padding-left: 22px; font-size: 24px; letter-spacing: -.2px; border: 2px solid var(--ag-primary); background-color: var(--ag-primary-soft); color: var(--ag-primary); font-weight: 600; }
 .ag-content { scroll-padding: calc(var(--ag-th-top, 0px) + 56px) 0 80px; }
@@ -3889,18 +3892,28 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-camopt > .ag-seg:has(> button:nth-child(5)) > button { flex: 1; padding: 0 4px; }
 :host([narrow]) .ag-camopt > select { max-width: 190px; min-width: 140px; }
 :host([narrow]) .ag-camnote { flex: 1 1 100%; }
-/* "Wie lang wird der Film?" (2.49.0): Zeitstrahl aus PastVision (türkis) und dem Alarm (rot), dazwischen die Glocke */
+/* Zeitstrahl aus PastVision (türkis) und dem Alarm (rot), dazwischen die Glocke (2.49.0), seit 2.50.0 immer zu sehen */
 .ag-camfilm { margin-top: 10px; color: var(--ag-text); line-height: 1.45; }
 .ag-camfilm p, .ag-camfilm > .ag-bk-sub + p { margin: 2px 0 0; color: var(--ag-text2); }
-.ag-camline { display: flex; align-items: flex-start; margin: 12px 0 14px; }
+/* Kapitel der Einstellungen (2.50.0): in PastVision zwei Teile, "Aufnahme" und "Speicher" */
+.ag-campart { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ag-divider); }
+.ag-campart-t { display: block; font-size: 14.5px; font-weight: 600; color: var(--ag-text); }
+.ag-camsub { display: flex; align-items: flex-start; gap: 14px; margin-top: 16px; }
+.ag-camsub > .ag-toggle { order: 2; margin-left: auto; flex: none; }
+.ag-camsub > div { min-width: 0; }
+.ag-camsub b { display: block; font-size: 14px; font-weight: 500; color: var(--ag-text); }
+.ag-camsub small { display: block; margin-top: 2px; color: var(--ag-text2); font-size: 13px; line-height: 1.45; }
+.ag-camslow { display: block; margin-top: 4px; color: var(--ag-warning-text); }
+.ag-camline { display: flex; align-items: flex-start; margin: 16px 0 4px; color: var(--ag-text); }
 .ag-camline > div { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ag-camline > div::before { content: ""; height: 6px; margin: 9px 0 9px; background: var(--ag-error); border-radius: 0 3px 3px 0; }
 .ag-camline > .past { flex: 2 1 0; }
 .ag-camline > .past::before { background: var(--ag-cam); border-radius: 3px 0 0 3px; }
+.ag-camline > .past.none::before { background: var(--ag-divider); }
 .ag-camline > div > small { color: var(--ag-text2); font-size: 12.5px; }
 .ag-camline > div > b { font-size: 13.5px; }
 .ag-camline-bell { width: 24px; height: 24px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; flex: none; }
-:host([narrow]) .ag-camfilm { flex: 1 1 100%; }
+:host([narrow]) .ag-camfilm, :host([narrow]) .ag-camline, :host([narrow]) .ag-campart { flex: 1 1 100%; min-width: 0; }
 
 /* Fenster */
 :host(:not([narrow])) dialog.ag-camdlg { width: min(1020px, calc(100vw - 32px)); }
@@ -3972,9 +3985,18 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 /* Live-Fenster: immer dunkel, wie bei jedem Bildbetrachter */
 dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f2f2; --ag-text2: #b5b5b5; --ag-divider: rgba(255,255,255,.14); --ag-success: #7bc67e; --ag-error: #ff7a72; --ag-warning-text: #ffb74d; --ag-cam: #4fb3bf; background: #0c0c0c; color: #f2f2f2; }
 #ag-camlive .ag-tint-cams { --ag-tint: #4fb3bf; }
-:host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1180px, calc(100vw - 32px), calc((100dvh - 330px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); }
+:host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1180px, calc(100vw - 32px), calc((100dvh - 430px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); }
 #ag-camlive .ag-campill:not(.ok):not(.err):not(.warn) { background: rgba(255,255,255,.12); color: #e4e4e4; }
-/* Pause im Live-Bild (2.49.0): Knöpfe unter dem Bild; angehalten steht an derselben Stelle der Film, das Bild gleich gross */
+/* PastVision im Live-Fenster (2.50.0): ein Knopf über die ganze Breite, danach an derselben Stelle der Film. Knöpfe unter dem Live-Bild */
+.ag-campast { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ag-divider); border-radius: 18px; padding: 14px; background: rgba(255,255,255,.05); color: var(--ag-text); }
+.ag-campast > .ag-film-h { margin-bottom: 12px; }
+section.ag-campast { border: 0; border-radius: 0; padding: 4px 0 0; background: none; } /* der Film: so breit wie das Live-Bild, ohne Rahmen */
+.ag-campastgo { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
+.ag-campastgo b { display: block; font-weight: 500; font-size: 16px; }
+.ag-campastgo small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; }
+.ag-campastgo:hover:not(:disabled) { background: rgba(255,255,255,.09); } .ag-campastgo:disabled { cursor: default; } .ag-campastgo:disabled > .ag-oav { opacity: .5; }
+.ag-campastgo:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
+.ag-cam.pip > img { filter: brightness(.3) blur(3px); } .ag-cam.pip > .ag-cam-msg { color: #e4e4e4; }
 .ag-camctl { display: grid; gap: 10px; }
 .ag-camctl > .ag-btnrow { justify-content: flex-start; }
 .ag-camctl > small { line-height: 1.4; }
@@ -4046,15 +4068,20 @@ dialog.ag-camfull::backdrop { background: #000; }
 #ag-camfull .ag-fs .ag-film-main, #ag-camfull .ag-fs .ag-film-l { display: contents; } #ag-camfull .ag-fs .ag-film-h, #ag-camfull .ag-fs .ag-film-r, #ag-camfull .ag-fs .ag-cam-full { display: none; }
 #ag-camfull .ag-fs .ag-cam-b.tl, #ag-camfull .ag-fs .ag-film-ph { left: var(--fs-l); top: var(--fs-t); } #ag-camfull .ag-fs .ag-cam-b.bl { left: var(--fs-l); bottom: calc(var(--fs-b) + 12px); font-size: 14px; }
 #ag-camfull .ag-fs.film .ag-cam-b.bl { bottom: calc(var(--fs-b) + 62px); }
-#ag-camfull .ag-fs .ag-film-ctl { position: absolute; z-index: 2; left: var(--fs-l); right: calc(var(--fs-r) + 116px); bottom: var(--fs-b); margin: 0; }
+#ag-camfull .ag-fs .ag-film-ctl { position: absolute; z-index: 2; left: var(--fs-l); right: calc(var(--fs-r) + 62px); bottom: var(--fs-b); margin: 0; }
 #ag-camfull .ag-fs .ag-film-ctl > .ag-iconbtn { background: rgba(0,0,0,.6); border-color: rgba(255,255,255,.25); color: #fff; } #ag-camfull .ag-fs .ag-film-ctl > .ag-film-play { background: var(--ag-primary); } #ag-camfull .ag-fs .ag-film-ctl > .ag-film-play.ag-running { background: var(--ag-error); }
 #ag-camfull .ag-fs .ag-film-scrub { touch-action: none; cursor: pointer; } #ag-camfull .ag-fs .ag-film-range { pointer-events: none; margin: 0; }
 #ag-camfull .ag-fs-name { position: absolute; z-index: 2; right: var(--fs-r); top: var(--fs-t); max-width: 50%; padding: 4px 12px; border-radius: 999px; background: rgba(0,0,0,.6); font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ag-camfull .ag-fs-bar { position: absolute; z-index: 3; right: var(--fs-r); bottom: var(--fs-b); display: flex; gap: 10px; }
-#ag-camfull .ag-fs.film:not(:has([data-cam="back-live"])) .ag-film-ctl { right: calc(var(--fs-r) + 62px); }
+/* Zoom (2.50.0): nur das Bild; die Geste gehört dem Vollbild, nicht der Seite der App */
+#ag-camfull .ag-fs-pic { touch-action: none; -webkit-touch-callout: none; } #ag-camfull .ag-fs.zoomed .ag-fs-pic { cursor: grab; }
+#ag-camfull .ag-fs-pic .ag-cam > img { transform-origin: 0 0; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fz, 1)); }
+@media (prefers-reduced-motion: no-preference) { #ag-camfull .ag-fs.ease .ag-fs-pic .ag-cam > img { transition: transform .22s ease-out; } }
+#ag-camfull .ag-fs-zoom { position: absolute; z-index: 2; right: var(--fs-r); top: calc(var(--fs-t) + 38px); min-height: 40px; padding: 0 14px 0 11px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; background: rgba(0,0,0,.6); color: #fff; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+#ag-camfull .ag-fs:not(.zoomed) .ag-fs-zoom { display: none; } #ag-camfull .ag-fs-zoom:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 #ag-camfull .ag-fs-b { width: 50px; height: 50px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
 /* Marken und Meldung: ein feiner Rand, sonst endet die Marke auf dem schwarzen Streifen neben dem Bild scheinbar mittendrin; die Meldung oben, unten steht der Schieber */
 #ag-camfull .ag-fs .ag-cam-b, #ag-camfull .ag-fs-name { box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 #ag-camfull .ag-toast { top: calc(var(--fs-t) + 40px); bottom: auto !important; }
-#ag-camfull .ag-fs.bare :is(#ag-camfull .ag-fs-bar, #ag-camfull .ag-fs-name, .ag-film-ctl, .ag-cam-b, .ag-film-ph) { visibility: hidden; }
+#ag-camfull .ag-fs.bare :is(#ag-camfull .ag-fs-bar, #ag-camfull .ag-fs-name, #ag-camfull .ag-fs-zoom, .ag-film-ctl, .ag-cam-b, .ag-film-ph) { visibility: hidden; }
 `;
