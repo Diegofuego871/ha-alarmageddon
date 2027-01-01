@@ -7,6 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.52.0] - 2027-01-01
+
+Sort your cameras, and tidier PastVision settings.
+
+### Added
+
+- **Sort cameras:** in the "Cameras" window, drag a camera by its handle to its place, or use the arrow keys on a keyboard. The order is saved at once and applies everywhere: in the overview, in the live image, in the selection of the actions and for the film in the log. The alarm system does not reload for this, and PastVision keeps its images.
+
+### Changed
+
+- **Pause instead of stop:** the film of a camera and "Play on the plan" show the pause symbol while playing, because they stay where they are and go on from there.
+- **PastVision settings:** you choose "Before the alarm" and "From the alarm on" right below the timeline, side by side. Everything is in one block without dividing lines, and "How long is the film?" comes last.
+- **Runs:** "Always" shows a green and a red shield (not armed and armed), "When armed" only the red one, as in the self-test.
+
 ## [2.51.0] - 2027-01-01
 
 "Image to the phone" is now an action that works in every phase.
@@ -4953,6 +4967,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0

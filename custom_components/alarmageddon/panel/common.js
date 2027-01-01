@@ -96,6 +96,7 @@ export const P = {
   script: "M17.8,20C17.4,21.2 16.3,22 15,22H5C3.3,22 2,20.7 2,19V18H5L14.2,18C14.6,19.2 15.7,20 17,20H17.8M19,2C20.7,2 22,3.3 22,5V6H20V5C20,4.4 19.6,4 19,4C18.4,4 18,4.4 18,5V18H17C16.4,18 16,17.6 16,17V16H5V5C5,3.3 6.3,2 8,2H19M8,6V8H15V6H8M8,10V12H14V10H8Z",
   play: "M8,5.14V19.14L19,12.14L8,5.14Z",
   stop: "M18,18H6V6H18V18Z",
+  pause: "M14,19H18V5H14M6,19H10V5H6V19Z",
   palette: "M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z",
   chartBox: "M9,17H7V10H9V17M13,17H11V7H13V17M17,17H15V13H17V17M19,19H5V5H19V19.1M19,3H5C3.9,3 3,3.9 3,5V19C3,20.1 3.9,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.9 20.1,3 19,3Z",
   arrowUp: "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z",
@@ -333,6 +334,12 @@ const LOCK_PARTS = '<path class="ag-lk-sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><pat
 export const lockSvg = (size = 20, cls = "", style = "") =>
   `<svg class="ag-ic ag-lk${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"${style ? ` style="${style}"` : ""}>${LOCK_PARTS}</svg>`;
 const LOCK_GLYPHS = { lockShut: "ag-lkg", lockAjar: "ag-lkg open" };
+
+// Eine Liste in der Reihenfolge der Kennungen `ids`; was dort fehlt, kommt an den Schluss (die Sortierung ist stabil)
+export const inOrder = (list, ids, idOf) => {
+  const at = (x) => (ids.includes(idOf(x)) ? ids.indexOf(idOf(x)) : ids.length);
+  return [...list].sort((a, b) => at(a) - at(b));
+};
 
 export const ic = (name, size = 18) => (LOCK_GLYPHS[name] ? lockSvg(size, LOCK_GLYPHS[name]) :
   `<svg class="ag-ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${RAW[name] || `<path fill="currentColor" d="${P[name]}"/>`}</svg>`);

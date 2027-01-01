@@ -167,6 +167,10 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Überwachung) über `common.js onceBtn`, `paintOnce`, `runOnce`: rot bis zur Antwort, mindestens `ONCE_MS`, Stopp beendet nur die Anzeige. Beim Wechsel
   nur die Knöpfe ummalen (`paintOnce`), nie die Seite neu zeichnen (ein Neuzeichnen während des Neuladens nach dem Speichern liess die Ladeanzeige
   stehen). Ein neuer Play-Knopf kommt in `tests/panel/suites/play-e2e.mjs`.
+- **Pause statt Stopp bei einem Film (seit 2.52.0, Wunsch des Nutzers 2027-01-01: "Hier Pause-Button statt Stopp"):** was beim Anhalten an seiner Stelle stehen bleibt und von dort weiterläuft (`camfilm.js`, `replay.js`),
+  zeigt während des Laufs das Symbol `pause` und heisst "Anhalten" (`rpPause`); die Farbe bleibt rot wie bei jedem Play-Knopf. Was von vorn beginnt (Tests, Töne), behält Stopp.
+- **Zeilen am Greifer umordnen (seit 2.52.0):** eine Stelle für alle Listen, `panel/rowsort.js` (`host.rowSort.add`): Linie in der Akzentfarbe, beim Ziehen wird nichts neu gezeichnet, Pfeiltasten am Greifer. Eine neue
+  sortierbare Liste meldet sich dort an, nie mit eigenem Ziehen. Ausnahme: der Plan-Editor (`planedit.js`) hat noch sein eigenes. Suiten `colsort-e2e.mjs`, `camsort-e2e.mjs`.
 - **Felder in Fenstern sind Kapitel (seit 1.73.0, Vorgabe des Nutzers 2026-11-21: "es soll überall gleich aussehen"):** jedes Feld eines Fensters (Code hinzufügen, Ton hochladen,
   Backup erstellen, Anlage hinzufügen, umbenennen, löschen) trägt seinen Titel als `chapter()` (fetter Titel mit Strich davor), nie als kleine graue Beschriftung (`.ag-label`, `.ag-ef-l`,
   `label.ag-t2.ag-small`). Der Fokus geht mit `focus({ preventScroll: true })` ins erste Feld. Suite `dlgchapters-e2e.mjs`. **Noch nicht angeglichen:** die Editoren der Aktionen und der

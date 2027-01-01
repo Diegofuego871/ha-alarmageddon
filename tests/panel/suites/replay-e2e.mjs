@@ -98,14 +98,14 @@ for (const mobile of [false, true]) {
     check(`${tag}: Tempo 4× ist gewählt`, await s.ev("const b=[...r.querySelectorAll('#ag-replay [data-rp=speed]')]; return b.filter((x) => x.classList.contains('on')).length === 1 && b[3].classList.contains('on') && r.host.replay.speed === 4"));
     const t1 = await s.ev("return r.host.replay.s.T");
     await s.tap('#ag-replay [data-rp="play"]');
-    check(`${tag}: Abspielen: der Knopf wird rot mit dem Stopp-Symbol`, await s.waitFor("const b=r.querySelector('#ag-replay [data-rp=play]'); return b.classList.contains('ag-running') && b.getAttribute('aria-pressed') === 'true'"));
+    check(`${tag}: Abspielen: der Knopf wird rot mit dem Pause-Symbol (nicht Stopp)`, await s.waitFor("const b=r.querySelector('#ag-replay [data-rp=play]'); return b.classList.contains('ag-running') && b.getAttribute('aria-pressed') === 'true' && b.querySelector('path').getAttribute('d') === 'M14,19H18V5H14M6,19H10V5H6V19Z' && /^(Anhalten|Pause)$/.test(b.getAttribute('aria-label'))"));
     await s.page.waitForTimeout(500);
     const t2 = await s.ev("return r.host.replay.s.T");
     check(`${tag}: die Zeit läuft (4× schneller als die Uhr), Griff und Füllung gehen mit`, t2 - t1 > 1000 && t2 - t1 < 6000 && await s.ev("const u=r.host.replay; const f=r.querySelector('#ag-replay [data-rp-fill]'); return Math.abs(parseFloat(f.style.width) - u._pct(u.s.T)) < 3"), String(t2 - t1));
     await s.tap('#ag-replay [data-rp="play"]');
     const t3 = await s.ev("return r.host.replay.s.T");
     await s.page.waitForTimeout(250);
-    check(`${tag}: Stopp hält an, der Knopf ist wieder Play`, (await s.ev("return r.host.replay.s.T")) === t3 && await s.ev("const b=r.querySelector('#ag-replay [data-rp=play]'); return !b.classList.contains('ag-running') && r.host.replay._timer === null"));
+    check(`${tag}: Pause hält an, der Knopf ist wieder Play`, (await s.ev("return r.host.replay.s.T")) === t3 && await s.ev("const b=r.querySelector('#ag-replay [data-rp=play]'); return !b.classList.contains('ag-running') && r.host.replay._timer === null"));
 
     // ----- Mitgehen über die Stockwerke -----
     await s.ev("const u=r.host.replay; u._seek(u.s.trig + 17500); return 1");

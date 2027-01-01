@@ -7,6 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.52.0] - 2027-01-01
+
+Kameras sortieren und aufgeräumte Einstellungen von PastVision.
+
+### Hinzugefügt
+
+- **Kameras sortieren:** im Fenster "Kameras" ziehst du eine Kamera am Greifer an ihre Stelle, mit der Tastatur geht es mit den Pfeiltasten. Die Reihenfolge wird sofort gespeichert und gilt überall: in der Übersicht, im Live-Bild, in der Auswahl der Aktionen und beim Film im Protokoll. Die Anlage lädt dafür nicht neu, PastVision behält seine Bilder.
+
+### Geändert
+
+- **Pause statt Stopp:** der Film einer Kamera und "Auf dem Plan abspielen" zeigen während des Abspielens das Pause-Symbol, denn sie bleiben an ihrer Stelle stehen und laufen von dort weiter.
+- **Einstellungen von PastVision:** "Vor dem Alarm" und "Ab dem Alarm" wählst du direkt unter dem Zeitstrahl, nebeneinander. Alles steht in einem Block ohne Trennlinien, "Wie lang wird der Film?" kommt zuletzt.
+- **Läuft:** "Immer" zeigt ein grünes und ein rotes Schild (nicht scharf und scharf), "Nur scharf" nur das rote, wie beim Selbsttest.
+
 ## [2.51.0] - 2027-01-01
 
 "Bild aufs Handy" ist jetzt eine Aktion, in jeder Phase einsetzbar.
@@ -4953,6 +4967,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0

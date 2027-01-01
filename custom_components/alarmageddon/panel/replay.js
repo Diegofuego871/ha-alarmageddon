@@ -299,8 +299,8 @@ export class ReplayUi {
   _playBtn() {
     const on = this.s.playing;
     const label = this._t(on ? "rpPause" : "rpPlay");
-    // Wie jeder Play-Knopf im Panel: läuft etwas, ist er rot mit dem Stopp-Symbol und hält es an
-    return `<button type="button" class="ag-iconbtn ag-rp-play ${on ? "ag-running" : ""}" data-rp="play" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${ic(on ? "stop" : "play", 24)}</button>`;
+    // Wie jeder Play-Knopf im Panel rot, solange etwas läuft, aber mit Pause statt Stopp (seit 2.52.0): die Zeit bleibt stehen und läuft dort weiter
+    return `<button type="button" class="ag-iconbtn ag-rp-play ${on ? "ag-running" : ""}" data-rp="play" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${ic(on ? "pause" : "play", 24)}</button>`;
   }
 
   _controlsHtml() {

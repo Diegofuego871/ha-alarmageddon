@@ -13,7 +13,7 @@
 // Elementen: so schreibt ein neues Bild nie die Ansicht neu, und ein Bild verschwindet nie kurz.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, iconTitle, chapter, rowIcon, searchField, matchQuery, stickHead, relFormat, sensorArt, errText, bkAboutBody, GONE } = await import(`./common.js${V}`);
+const { ic, esc, txt, iconTitle, chapter, rowIcon, searchField, matchQuery, stickHead, relFormat, sensorArt, errText, bkAboutBody, inOrder, GONE } = await import(`./common.js${V}`);
 const { fullBtn } = await import(`./camfilm.js${V}`);
 const { pip } = await import(`./campip.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
@@ -50,6 +50,8 @@ export class CamerasUi {
     this.set = null; // Entwurf der Einstellungen: {entry, cam, snap, busy}
     this.test = null; // Fenster "Testbild senden": {entry, id, real: Set, sel: Set, busy}
     this.live = null; // Kamera im grossen Fenster
+    this.order = null; // eben umsortiert: {entry, ids}, bis der Server es bestätigt hat
+    host.rowSort.add({ grip: '#ag-camlist [data-cam="grip"]', row: ".ag-camli", move: (_grip, _from, slot, row) => void this._sort(row, slot), end: () => this._late && this.refreshList() });
     this.past = null; // dort mit PastVision geholt: die Antwort des Servers {hold, camera, name, end, images}
     this._timer = 0;
   }
@@ -64,15 +66,17 @@ export class CamerasUi {
 
   // ----- Kameras der Anlagen -----
 
+  // In der eigenen Reihenfolge (2.52.0, Wunsch des Nutzers 2027-01-01): sie ist die der gespeicherten Liste und gilt überall
   list(entry) {
-    return this.host._system(entry)?.cameras || [];
+    const cams = this.host._system(entry)?.cameras || [];
+    return this.order?.entry === entry ? inOrder(cams, this.order.ids, (c) => c.entity_id) : cams;
   }
 
   // Alle Kameras, je Kamera einmal: gehört sie zu mehreren Anlagen, zählen die Sensoren aller
   all() {
     const out = new Map();
     for (const s of this.host._systems()) {
-      for (const c of s.cameras || []) {
+      for (const c of this.list(s.entry_id)) {
         const have = out.get(c.entity_id) || { id: c.entity_id, all: false, sensors: [], entries: [] };
         have.all = have.all || c.all;
         have.sensors = [...new Set([...have.sensors, ...(c.sensors || [])])];
@@ -390,11 +394,11 @@ export class CamerasUi {
     return FLOWS.some((key) => Object.values(s?.[key] || {}).some(any));
   }
 
-  // Zeitstrahl "Vor dem Alarm / Ab dem Alarm" mit den gewählten Werten: seit 2.50.0 immer zu sehen (Wunsch des Nutzers 2027-01-01, "die Grafik sagt schon sehr vieles aus")
-  _lineHtml(c) {
-    const t = (k, v) => this._t(k, v);
-    const part = (cls, label, value) => `<div class="${cls}"><small>${esc(label)}</small><b>${esc(value)}</b></div>`;
-    return `<div class="ag-camline">${part(c.past_seconds ? "past" : "past none", t("camPastBack"), this._secs(c.past_seconds))}<span class="ag-camline-bell" aria-hidden="true">${ic("bell", 14)}</span>${part("main", t("camMax"), t("camFilmMax", { time: this._secs(c.seconds) }))}</div>`;
+  // Zeitstrahl "Vor dem Alarm / Ab dem Alarm": seit 2.50.0 immer zu sehen (Wunsch des Nutzers 2027-01-01, "die Grafik sagt schon sehr vieles aus"), seit
+  // 2.52.0 mit den beiden Auswahlfeldern gleich darunter, auf gleicher Höhe (Wunsch des Nutzers)
+  _lineHtml(c, select) {
+    const part = (cls, key, label) => `<label class="${cls}"><small>${esc(this._t(label))}</small>${select(key, (v) => this._secs(v))}</label>`;
+    return `<div class="ag-camline">${part(c.past_seconds ? "past" : "past none", "past_seconds", "camPastBack")}<span class="ag-camline-bell" aria-hidden="true">${ic("bell", 14)}</span>${part("main", "seconds", "camMax")}</div>`;
   }
 
   // "Wie lang wird der Film?": nur der Text dazu, zum Aufklappen; offen bleibt es auch beim Neuzeichnen. `films`: so viele passen in die Obergrenze
@@ -415,11 +419,11 @@ export class CamerasUi {
     const t = (k, v) => this._t(k, v);
     const tog = (key, title) => `<button class="ag-toggle ${c[key] ? "on" : ""}" data-cam="tog" data-key="${key}" role="switch" aria-checked="${Boolean(c[key])}" aria-label="${esc(title)}"></button>`;
     const seg = (key, label, items) => `<div class="ag-camopt"><span>${esc(label)}</span>${this.host._segHtml(`cam-${key}`, items.map(([v, text, icon]) => [String(v), text, icon]), String(c[key]), `data-cam="set" data-key="${key}" data-v`, "small")}</div>`;
-    const sel = (key, label, text) => `<label class="ag-camopt"><span>${esc(label)}</span><select class="ag-input" data-cam="sel" data-key="${key}">${CAM_CHOICES[key].map((v) => `<option value="${v}" ${v === c[key] ? "selected" : ""}>${esc(text(v))}</option>`).join("")}</select></label>`;
+    const select = (key, text) => `<select class="ag-input" data-cam="sel" data-key="${key}">${CAM_CHOICES[key].map((v) => `<option value="${v}" ${v === c[key] ? "selected" : ""}>${esc(text(v))}</option>`).join("")}</select>`;
+    const sel = (key, label, text) => `<label class="ag-camopt"><span>${esc(label)}</span>${select(key, text)}</label>`;
     const note = (icon, text) => `<div class="ag-camnote">${ic(icon, 18)}<span>${txt(text)}</span></div>`;
     const row = (key, icon, title, hint, body = "", cls = "") => `<div class="ag-setrow ag-camrow" data-cam-row="${key}">${rowIcon(icon, c[key], cls)}${tog(key, title)}<div class="ag-settx"><b>${esc(title)}</b><small>${txt(hint)}</small>${c[key] ? body : ""}</div></div>`;
     const opts = (...items) => `<div class="ag-camopts">${items.filter(Boolean).join("")}</div>`;
-    const part = (title, body) => `<div class="ag-campart" role="group" aria-label="${esc(title)}"><b class="ag-campart-t">${esc(title)}</b>${body}</div>`;
     const sec = (v) => `${new Intl.NumberFormat(this.host._locale).format(v)} s`;
     const long = (v, unit) => this._unit(v, unit, "long");
     const usage = this.host._data?.camera_usage || {};
@@ -434,14 +438,17 @@ export class CamerasUi {
     const images = c.past_seconds / c.every;
     const room = Math.min(usage.ring || RING, (usage.memory || RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
     const tight = images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
-    const record = part(t("camRecord"), opts(sel("past_seconds", t("camPastBack"), (v) => this._secs(v)), sel("seconds", t("camMax"), (v) => this._secs(v)), seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
-      c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), "clock"], [false, t("camPastArmed"), "shield"]]))
-      + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(t("camEntryHint"))}</small></div></div>`);
-    const store = part(t("camStore"), opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
+    // Alles zu PastVision ist ein Block ohne Striche und Zwischentitel, die Erklärung zuletzt (2.52.0, Wunsch des Nutzers 2027-01-01: "all diese
+    // Einstellungen gehören zusammen"; 2.50.0 und 2.51.0 waren es zwei Teile, "Aufnahme" und "Speicher")
+    const past = this._lineHtml(c, select) + opts(seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
+      c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), ["shieldOff", "shield"]], [false, t("camPastArmed"), "shield"]]))
+      + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(t("camEntryHint"))}</small></div></div>`
+      + opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
       + note(films < 1 ? "alert" : "disk", `${t("camNote", { count, size: mb(count * size), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
-      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : ""));
+      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : "")
+      + this._filmHtml(c, films, mb(max));
     const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
-    return chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), this._lineHtml(c) + this._filmHtml(c, films, mb(max)) + record + store, CAM_TINT))
+    return chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), past, CAM_TINT))
       + chap(t("wtTab"), row("check", "stethoscope", t("camCheck"), t("camCheckHint"), opts(sel("check_minutes", t("camCheckEvery"), (v) => (v < 60 ? long(v, "minute") : long(v / 60, "hour"))), sel("fails", t("camFails"), (v) => this._n("camFailsN", v))), "ag-camokic"));
   }
 
@@ -521,9 +528,12 @@ export class CamerasUi {
     this.host._closeDialog("ag-camlist");
   }
 
-  refreshList(force = false) {
+  // `drawn`: die Zeilen stehen schon richtig da (gezogen), nichts neu zeichnen, damit kein Bild verschwindet
+  refreshList(force = false, drawn = false) {
     const dlg = this._dlg("ag-camlist");
     if (!dlg || (!dlg.open && !force)) return;
+    this._late = Boolean(this.host.rowSort.drag?.box.closest("#ag-camlist")); // gerade wird gezogen: danach
+    if (this._late) return;
     const t = (k, v) => this._t(k, v);
     const s = this.host._system();
     const list = this.list(s?.entry_id);
@@ -533,20 +543,46 @@ export class CamerasUi {
     const settings = Boolean(d && list.length) && this.tab === "set";
     const add = (cls) => `<button class="ag-btn ${cls}" data-cam="add" ${list.length >= MAX_CAMERAS ? "disabled" : ""}>${ic("plus", 18)}${esc(t("camAdd"))}</button>`;
     const btn = (act, icon, label, id) => `<button type="button" class="ag-iconbtn" data-cam="${act}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(`${label}: ${this.name(id)}`)}">${ic(icon, 20)}</button>`;
+    const many = list.length > 1;
     const rows = list.map((c) => `<div class="ag-camli">${this.box(c.entity_id)}<div class="ag-camli-tx"><b>${esc(this.name(c.entity_id))}</b><small data-cam-line="${esc(c.entity_id)}"></small><div class="ag-campills">${this._pills(c)}</div></div>
-      <div class="ag-wf-btns">${btn("live", "play", t("camLive"), c.entity_id)}${btn("edit", "pencil", t("camEdit"), c.entity_id)}${btn("del", "trash", t("camRemove"), c.entity_id)}</div></div>`).join("");
+      <div class="ag-wf-btns">${btn("live", "play", t("camLive"), c.entity_id)}${btn("edit", "pencil", t("camEdit"), c.entity_id)}${btn("del", "trash", t("camRemove"), c.entity_id)}</div>${
+      many ? `<button type="button" class="ag-iconbtn ag-colgrip" data-cam="grip" data-id="${esc(c.entity_id)}" title="${esc(t("colGripTitle"))}" aria-label="${esc(t("colGrip", { name: this.name(c.entity_id) }))}">${ic("grip", 20)}</button>` : ""}</div>`).join("");
     // "Hinzufügen" steht am Computer im Kopf, am Handy in der Fusszeile unter dem Daumen (Mockup kameras-v1)
     const narrow = this.host.hasAttribute("narrow");
     const title = iconTitle("cctv", CAM_TINT, t("camTitle"));
-    this.host._setHtml(dlg, `<div class="ag-dlg-body"><div class="ag-pop-head">${narrow || !rows || settings ? title : `<div class="ag-camheadrow">${title}${add("")}</div>`}${
+    const html = `<div class="ag-dlg-body"><div class="ag-pop-head">${narrow || !rows || settings ? title : `<div class="ag-camheadrow">${title}${add("")}</div>`}${
       rows ? this.host._segHtml("cam-tabs", [["cams", t("camTitle"), "cctv"], ["set", t("camSettings"), "cog"]], settings ? "set" : "cams", 'data-cam="tab" data-v', "ag-camall ag-camtabs") : ""}</div>
-      ${settings ? `${this._settingsHtml(d.cam)}` : rows ? `<div class="ag-camlis">${rows}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("camEmptyHint"))}</span>${add("primary")}</div>`}
+      ${settings ? `${this._settingsHtml(d.cam)}` : rows ? `<div class="ag-camlis ${many ? "sort" : ""}">${rows}</div>${many ? `<p class="ag-t2 ag-small ag-camsort">${ic("grip", 16)}<span>${esc(t("camSort"))}</span></p>` : ""}` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("camEmptyHint"))}</span>${add("primary")}</div>`}
       <div class="ag-dlg-btns">${rows && narrow && !settings ? add("") : ""}<button class="ag-btn" data-cam="close">${ic("close", 18)}${esc(t(settings ? "cancel" : "close"))}</button>${
-        settings ? `<button class="ag-btn primary" data-cam="set-save" ${this.setDirty() && !d.busy ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button>` : ""}</div></div>`);
+        settings ? `<button class="ag-btn primary" data-cam="set-save" ${this.setDirty() && !d.busy ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button>` : ""}</div></div>`;
+    if (drawn) this.host._lastHtml.set(dlg, html);
+    else this.host._setHtml(dlg, html);
     // Der Punkt am Reiter: dort ist etwas noch nicht gespeichert
     dlg.querySelector('[data-cam="tab"][data-v="set"]')?.classList.toggle("has-edit", this.setDirty());
     this.host._placePills();
     this.kick();
+  }
+
+  // Umsortieren: gilt sofort und überall. Nur die Reihenfolge zu ändern lädt die Anlage nicht neu (websocket_api.ws_save_cameras). Zieht man gleich noch
+  // einmal, zählt die letzte; geht das Speichern schief, steht wieder die alte da. Es zählt, was der Nutzer sieht: die Zeilen im Fenster
+  async _sort(row, slot) {
+    const entry = this.host._system()?.entry_id;
+    const rows = () => [...this._dlg("ag-camlist").querySelectorAll(".ag-camli")];
+    const all = rows();
+    if (all[slot]) all[slot].before(row);
+    else all[all.length - 1].after(row);
+    const order = (this.order = { entry, ids: rows().map((r) => r.querySelector('[data-cam="grip"]').dataset.id) });
+    const list = this.list(entry);
+    this.refreshList(false, list.map((c) => c.entity_id).join() === order.ids.join());
+    row.querySelector('[data-cam="grip"]').focus({ preventScroll: true });
+    try {
+      await (await this._save(entry, this._clean(list))).ready;
+    } catch (err) {
+      if (this.order === order) this._failed(err);
+    }
+    if (this.order !== order) return;
+    this.order = null;
+    this.refreshList();
   }
 
   async _remove(id) {
@@ -1046,7 +1082,7 @@ export class CamerasUi {
     const id = el.dataset.id;
     const run = {
       "to-actions": () => this.host.openPlace("actions", this.host._system()?.entry_id), add: () => this.openAdd(), open: () => this.openList(), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
-      pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
+      grip: () => {}, pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
       "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),
       tab: () => {

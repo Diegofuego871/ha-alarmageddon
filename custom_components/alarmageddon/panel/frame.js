@@ -23,7 +23,7 @@ export const THEME_VARS = [
 // Alle Module des Panels gleichzeitig anfordern (1.58.0). Sie importieren einander der Reihe nach; ohne diese Hinweise holte der Browser 15 Dateien
 // nacheinander, jede erst nach der vorigen (über eine langsame Verbindung mehrere Sekunden bis zur Übersicht). Neue Datei unter panel/: hier eintragen
 // (tests/test_panel_preload.py prüft die Liste).
-export const MODULES = ["alarmageddon-panel", "strings", "styles", "common", "loader", "list", "sensors", "system", "customsounds",
+export const MODULES = ["alarmageddon-panel", "strings", "styles", "common", "loader", "rowsort", "list", "sensors", "system", "customsounds",
   "routines", "cameras", "camfilm", "camfull", "campip", "actions", "monitor", "notify", "log", "sensorview", "selftest", "healthcheck", "healthlog", "delivery", "groups", "celebrate", "wizard", "xfer", "testrun", "plan", "planedit", "planalign", "planrooms", "plan3d", "plan3dedit", "replay", "seg", "windows"];
 
 // Gleicher Cache-Buster wie am Einstieg (?v=...), damit nach einem Update nie eine alte Datei zum neuen Einstieg geladen wird

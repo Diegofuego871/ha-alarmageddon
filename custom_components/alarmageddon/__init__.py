@@ -7,7 +7,7 @@ import logging
 import os
 import re
 import secrets
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
@@ -64,7 +64,7 @@ from .events import EventLog, async_remove_events
 from .recording import AlarmRecorder, async_remove_recordings
 from .backup import async_start_auto_backup, async_stop_auto_backup
 from .camera_store import async_get_images
-from .cameras import CameraEngine, async_remove_cameras
+from .cameras import CameraEngine, async_remove_cameras, only_sorted
 from .maintenance import async_start_maintenance, async_stop_maintenance
 from .notify import Notifier
 from .panel import async_register_panel, async_remove_panel
@@ -102,6 +102,8 @@ class RuntimeData:
     incidents: MonitorIncidents | None = None
     routines: RoutineEngine | None = None
     cameras: CameraEngine | None = None
+    options: Mapping[str, Any] | None = None  # mit diesen Optionen läuft die Anlage (_async_reload)
+    resorted: Mapping[str, Any] | None = None  # im Panel eben umsortierte Kameras (websocket_api.ws_save_cameras)
 
 
 type AlarmageddonConfigEntry = ConfigEntry[RuntimeData]
@@ -443,6 +445,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     await _isolated(entry, monitors.async_start(), "starting the monitoring", "monitor", hass)
     # Zonen, Modi und Verzögerungen bestimmen, welche Entitäten es gibt und wem zugehört wird: neu laden.
     # Der Zustand (scharf, Verzögerung, Alarm) übersteht das über die Wiederherstellung der Entität.
+    entry.runtime_data.options = entry.options
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     # Neue Voreinstellungen ändern, welche Sensoren immer aktiv sind und wem zugehört wird: neu laden
     entry.async_on_unload(settings.add_listener(lambda: hass.async_create_task(hass.config_entries.async_reload(entry.entry_id)), entry.entry_id))
@@ -503,6 +506,13 @@ def _remove_unused_zones(hass: HomeAssistant, entry: ConfigEntry, controller: Al
 
 
 async def _async_reload(hass: HomeAssistant, entry: AlarmageddonConfigEntry) -> None:
+    runtime = getattr(entry, "runtime_data", None)  # fehlt, solange ein Neuladen zwischen Entladen und Laden steht
+    # Im Panel nur die Kameras umsortiert (2.52.0): die Anlage läuft weiter, ohne Lücke und mit den Bildern von PastVision. Jeder andere Weg lädt neu, auch
+    # wenn sich nur die Reihenfolge unterscheidet: ein Backup verlässt sich darauf, dass die Anlage danach seine Voreinstellungen sieht
+    if runtime is not None and runtime.resorted is not None and runtime.resorted == entry.options and only_sorted(runtime.options or {}, entry.options):
+        runtime.options = entry.options
+        runtime.cameras.async_sorted()
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

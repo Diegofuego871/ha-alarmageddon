@@ -119,7 +119,11 @@ window.__camSim = ({ params, states, iso, now }) => {
         }
         // Wie der Server: fehlen die Schalter, entscheidet die Batterie der Kamera (hier: window.__camBattery)
         const battery = (id) => (window.__camBattery || []).includes(id);
+        const sorted = (list) => JSON.stringify([...list].sort((a, b) => (a.entity_id < b.entity_id ? -1 : 1)).map((c) => [c.entity_id, c.all, c.sensors, c.check, c.past]));
+        const was = sorted(sys.cameras);
         sys.cameras = msg.cameras.map((c) => ({ check: !battery(c.entity_id), past: !battery(c.entity_id), ...c, sensors: c.all ? [] : [...c.sensors] }));
+        // Nur umsortiert: die Anlage lädt nicht neu (cameras.only_sorted)
+        if (sorted(sys.cameras) === was) return { ok: true, reload: false };
         reload();
         return { ok: true, reload: true };
       }

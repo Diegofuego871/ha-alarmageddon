@@ -3881,6 +3881,9 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-camopt { display: inline-flex; align-items: center; gap: 10px; color: var(--ag-text2); font-size: 13.5px; }
 .ag-camopt > .ag-seg { color: var(--ag-text); }
 .ag-camopt > select { min-width: 120px; }
+/* "Läuft" (2.52.0, Wunsch des Nutzers): Immer = nicht scharf (grün) und scharf (rot), Nur scharf = rot; dieselben Farben wie beim Abstand des Selbsttests */
+.ag-seg[data-seg="cam-past_always"] > button > svg { color: var(--ag-success); flex: none; margin-right: -4px; }
+.ag-seg[data-seg="cam-past_always"] > button > svg:last-of-type { color: var(--ag-error); margin-right: 0; }
 .ag-camnote { display: flex; gap: 9px; align-items: center; margin-top: 12px; padding: 9px 12px; border-radius: 12px; background: var(--ag-subtle); color: var(--ag-text2); font-size: 13px; line-height: 1.4; }
 .ag-camsum .ag-settx { min-width: 0; }
 :host([narrow]) .ag-camrow { flex-wrap: wrap; row-gap: 0; }
@@ -3904,9 +3907,6 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 /* Zeitstrahl aus PastVision (türkis) und dem Alarm (rot), dazwischen die Glocke (2.49.0), seit 2.50.0 immer zu sehen */
 .ag-camfilm { margin-top: 10px; color: var(--ag-text); line-height: 1.45; }
 .ag-camfilm p, .ag-camfilm > .ag-bk-sub + p { margin: 2px 0 0; color: var(--ag-text2); }
-/* Kapitel der Einstellungen (2.50.0): in PastVision zwei Teile, "Aufnahme" und "Speicher" */
-.ag-campart { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ag-divider); }
-.ag-campart-t { display: block; font-size: 14.5px; font-weight: 600; color: var(--ag-text); }
 .ag-camsub { display: flex; align-items: flex-start; gap: 14px; margin-top: 16px; }
 .ag-camsub > .ag-toggle { order: 2; margin-left: auto; flex: none; }
 .ag-camsub > div { min-width: 0; }
@@ -3914,21 +3914,31 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-camsub small { display: block; margin-top: 2px; color: var(--ag-text2); font-size: 13px; line-height: 1.45; }
 .ag-camslow { display: block; margin-top: 4px; color: var(--ag-warning-text); }
 .ag-camline { display: flex; align-items: flex-start; margin: 16px 0 4px; color: var(--ag-text); }
-.ag-camline > div { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ag-camline > div::before { content: ""; height: 6px; margin: 9px 0 9px; background: var(--ag-error); border-radius: 0 3px 3px 0; }
-.ag-camline > .past { flex: 2 1 0; }
+.ag-camline > label { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ag-camline > label::before { content: ""; height: 6px; margin: 9px 0 6px; background: var(--ag-error); border-radius: 0 3px 3px 0; }
 .ag-camline > .past::before { background: var(--ag-cam); border-radius: 3px 0 0 3px; }
 .ag-camline > .past.none::before { background: var(--ag-divider); }
-.ag-camline > div > small { color: var(--ag-text2); font-size: 12.5px; }
-.ag-camline > div > b { font-size: 13.5px; }
+.ag-camline > label > small { color: var(--ag-text2); font-size: 12.5px; }
+/* Die Glocke braucht nur oben Platz: darunter liegt zwischen den beiden Feldern derselbe Abstand wie zwischen zwei Knöpfen */
+.ag-camline > label > select { width: auto; } .ag-camline > .past > select { margin-right: -8px; } .ag-camline > .main > select { margin-left: -8px; } .ag-camline > .main > small { margin-left: -8px; }
+.ag-camline + .ag-camopts, .ag-camsub + .ag-camopts { margin-top: 16px; }
 .ag-camline-bell { width: 24px; height: 24px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; flex: none; }
-:host([narrow]) .ag-camfilm, :host([narrow]) .ag-camline, :host([narrow]) .ag-campart { flex: 1 1 100%; min-width: 0; }
+:host([narrow]) .ag-camfilm, :host([narrow]) .ag-camline { flex: 1 1 100%; min-width: 0; }
+:host([narrow]) .ag-camline > label > select { padding-left: 11px; padding-right: 30px; background-position: right 10px center; }
 
 /* Fenster */
 :host(:not([narrow])) dialog.ag-camdlg { width: min(1020px, calc(100vw - 32px)); }
 .ag-camlis { display: flex; flex-direction: column; }
 .ag-camli { display: grid; grid-template-columns: 176px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--ag-divider); }
 .ag-camli:first-child { border-top: 0; }
+/* Umordnen am Greifer (2.52.0), wie im Fenster "Ansicht" */
+.ag-camlis { position: relative; } .ag-camlis.sort { padding-top: 6px; }
+.ag-camlis.sort > .ag-camli { grid-template-columns: 176px minmax(0, 1fr) auto 44px; }
+.ag-camli > .ag-colgrip { width: 44px; height: 44px; cursor: grab; touch-action: none; color: var(--ag-text2); border-color: transparent; background: transparent; }
+.ag-camlis.sorting, .ag-camlis.sorting * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.ag-camli.drag { background: var(--ag-primary-soft); border-top-color: transparent; border-radius: 10px; box-shadow: 0 0 0 6px var(--ag-primary-soft); }
+.ag-camli.drag > .ag-colgrip { color: var(--ag-primary); }
+.ag-camsort { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; } .ag-camsort > svg { flex: none; }
 .ag-camli .ag-cam-msg { font-size: 12px; gap: 2px; } .ag-camli .ag-cam-msg small { display: none; }
 .ag-camli-tx > b { display: block; font-weight: 500; font-size: 15px; }
 .ag-camli-tx > small { display: block; margin-top: 2px; color: var(--ag-text2); font-size: 12.5px; }
@@ -3936,7 +3946,12 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-camli { grid-template-columns: 112px minmax(0, 1fr); gap: 10px 12px; align-items: start; }
 :host([narrow]) .ag-camli .ag-cam { border-radius: 10px; }
 :host([narrow]) .ag-camli .ag-cam-msg svg { width: 20px; height: 20px; }
-:host([narrow]) .ag-camli .ag-wf-btns { grid-column: 1 / -1; justify-content: flex-end; }
+:host([narrow]) .ag-camlis.sort > .ag-camli { grid-template-columns: 112px minmax(0, 1fr) 44px; }
+:host([narrow]) .ag-camli > .ag-colgrip { grid-area: 1 / 3; }
+/* Die Marken der Sensoren nutzen die ganze Breite, nur Name und Stand lassen dem Greifer Platz */
+:host([narrow]) .ag-camlis.sort .ag-camli-tx { grid-area: 1 / 2 / auto / -1; }
+:host([narrow]) .ag-camlis.sort .ag-camli-tx > :is(b, small) { padding-right: 46px; }
+:host([narrow]) .ag-camli .ag-wf-btns { grid-column: 1 / -1; grid-row: 2; justify-content: flex-end; }
 :host([narrow]) :is(#ag-camlist, #ag-camtest, #ag-camedit, #ag-camadd) .ag-dlg-btns > .ag-btn { flex: 1; justify-content: center; }
 .ag-camheadrow { display: flex; align-items: center; gap: 12px; padding-right: 54px; }
 .ag-dlg .ag-camheadrow > h3 { flex: 1; min-width: 0; margin: 0; min-height: 42px; display: flex; align-items: center; font-size: 21px; font-weight: 400; }

@@ -27,7 +27,7 @@ for (const mobile of [false, true]) {
   await s.tap('[data-film-act="speed"][data-v="4"]');
   await s.ev("r.__img = r.querySelector('.ag-film-img > img'); return 1");
   await s.tap('[data-film-act="play"]');
-  check(`${tag}: Abspielen beginnt von vorn, Knopf rot mit "Stopp"`, await s.waitFor("const v=Number(r.querySelector('.ag-film-range').value); return v >= 1 && v < 20 && r.querySelector('[data-film-act=\"play\"]').classList.contains('ag-running')"));
+  check(`${tag}: Abspielen beginnt von vorn, Knopf rot mit Pause (nicht Stopp)`, await s.waitFor("const v=Number(r.querySelector('.ag-film-range').value); const b=r.querySelector('[data-film-act=\"play\"]'); return v >= 1 && v < 20 && b.classList.contains('ag-running') && b.querySelector('path').getAttribute('d') === 'M14,19H18V5H14M6,19H10V5H6V19Z' && /^(Anhalten|Pause)$/.test(b.getAttribute('aria-label'))"));
   const from = await at(s);
   for (let k = 0; k < 3; k += 1) {
     await s.ev("r.host.log.render()");
@@ -39,7 +39,7 @@ for (const mobile of [false, true]) {
   await s.tap('[data-film-act="play"]');
   const stop = await at(s);
   await s.page.waitForTimeout(700);
-  check(`${tag}: Stopp hält genau dort an`, (await at(s)) === stop && await s.ev("return !r.querySelector('[data-film-act=\"play\"]').classList.contains('ag-running')"));
+  check(`${tag}: Pause hält genau dort an`, (await at(s)) === stop && await s.ev("return !r.querySelector('[data-film-act=\"play\"]').classList.contains('ag-running')"));
   // Andere Kamera: gleicher Zeitpunkt
   await s.tap('[data-film-act="cam"]:not(.on)');
   check(`${tag}: die andere Kamera steht beim selben Zeitpunkt`, (await at(s)) === stop && await s.ev("return r.querySelector('.ag-film-h .on').textContent.includes('Flur')"));
@@ -61,6 +61,21 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-confirm [data-c="yes"]');
   check(`${tag}: danach ist der Bereich weg, der Alarm bleibt`, await s.waitFor("return !r.querySelector('.ag-film') && !r.querySelector('.ag-tag.cam') && !!r.querySelector('.ag-inc')", 8000));
   check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
+  await s.page.close();
+}
+
+// Reiter in der Reihenfolge der Kameras (2.52.0, camsort-e2e.mjs). Zuerst zu sehen ist die vorderste der Kameras, die als erste aufnahmen: die des
+// auslösenden Sensors, nicht eine, die erst später dazukam. Eine entfernte Kamera steht am Schluss
+for (const [late, known, tabs, shown] of [[0, ["camera.flur", "camera.eingang"], "Flur,Eingang", "Flur"], [45, ["camera.flur", "camera.eingang"], "Flur,Eingang", "Eingang"], [0, ["camera.flur"], "Flur,Eingang", "Flur"]]) {
+  const s = await open(browser, { query: "&cams=1" });
+  await s.ev(`const sys=r.host._system(); sys.cameras = ${JSON.stringify(known)}.map((id) => sys.cameras.find((c) => c.entity_id === id)); return 1`);
+  await s.tap('[data-tab="log"]');
+  await s.waitFor("return !!r.querySelector('.ag-inc .ag-tag.cam')");
+  await s.sim(`for (const store of Object.values(window.__camStore)) store['camera.flur'] = store['camera.flur'].slice(${late}); return 1`);
+  await s.tap('.ag-inc:has(.ag-tag.cam) .ag-inc-head');
+  await s.waitFor("return !!r.querySelector('.ag-film-range')");
+  const got = await s.ev("const b=[...r.querySelectorAll('.ag-film-h [data-film-act=\"cam\"]')]; const name=(x) => x.textContent.split('·')[0].trim(); return [b.map(name).join(), name(b.find((x) => x.classList.contains('on')))]");
+  check(`Reiter des Films in der eigenen Reihenfolge (${known.length} Kameras, Flur ${late} s später): ${tabs}, zuerst ${shown}`, got[0] === tabs && got[1] === shown, JSON.stringify(got));
   await s.page.close();
 }
 

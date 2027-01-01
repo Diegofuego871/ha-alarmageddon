@@ -11,8 +11,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, pickLocale, translate, ensureLang, rememberedLang, rememberLang }, { CSS },
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, isCamera, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows }, { CamerasUi }, { FilmUi }, { FullUi },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows", "cameras", "camfilm", "camfull"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows }, { CamerasUi }, { FilmUi }, { FullUi }, { RowSort }
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows", "cameras", "camfilm", "camfull", "rowsort"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
@@ -70,6 +70,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._fetchSeq = 0;
     this._sig = "";
     this._lastHtml = new WeakMap();
+    this.rowSort = new RowSort(); // Zeilen am Greifer umordnen: vor den Teilen, die ihre Listen dort anmelden
     this.list = new ListUi(this);
     this.sensors = new SensorsUi(this);
     this.systemUi = new SystemUi(this);
@@ -286,7 +287,7 @@ class AlarmageddonPanel extends HTMLElement {
       if (el?.matches?.("[data-pv=zoom-value], [data-pe=zoom-value]")) keepAboveKeyboard(el, el.closest(".ag-pl-ctl"));
     });
     this._root.addEventListener("pointerdown", (ev) => {
-      if (this.list.onPointerDown(ev)) return; // Spalten im Fenster "Ansicht" umordnen (1.132.0)
+      if (this.rowSort.onPointerDown(ev)) return; // Spalten im Fenster "Ansicht", Kameras
       this.planEdit.onPointerDown(ev);
       this.plan.onPointerDown(ev);
       this.sensors.onPointerDown(ev);
@@ -300,7 +301,7 @@ class AlarmageddonPanel extends HTMLElement {
       }
       if (this.planEdit.onKeyDown(ev)) return;
       if (this.plan.onKeyDown(ev)) return;
-      if (this.list.onKeyDown(ev)) return;
+      if (this.rowSort.onKeyDown(ev)) return;
       // Einrichtungsassistent: Escape fragt "Später?" (nur ohne offenes Fenster, das Escape selbst schliesst)
       if (ev.key === "Escape" && this.wizard.active && !this._root.querySelector("dialog[open]")) {
         ev.preventDefault();
@@ -323,14 +324,14 @@ class AlarmageddonPanel extends HTMLElement {
     const win = this.ownerDocument.defaultView;
     // Ziehen über mehrere Felder: Zuhörer am Fenster, nicht am Element (LEARNINGS)
     win.addEventListener("pointermove", (ev) => {
-      this.list.onPointerMove(ev);
+      this.rowSort.onPointerMove(ev);
       this.planEdit.onPointerMove(ev);
       this.plan.onPointerMove(ev);
       this.sensors.onPointerMove(ev);
       this.actions.onPointerMove(ev);
     }, life);
     const end = (ev) => {
-      this.list.onPointerEnd(ev);
+      this.rowSort.onPointerEnd(ev);
       this.planEdit.onPointerEnd(ev);
       this.plan.onPointerEnd(ev);
       this.sensors.endPaint();
@@ -889,9 +890,10 @@ class AlarmageddonPanel extends HTMLElement {
     }
   }
 
+  // `icon`: ein Symbol oder mehrere nebeneinander (Liste von Namen)
   _segHtml(name, items, current, attr = "data-act", cls = "") {
     return `<div class="ag-seg ${cls}" role="tablist" data-seg="${name}">${items
-      .map(([key, label, icon]) => `<button role="tab" ${attr}="${key}" class="${current === key ? "on" : ""}" aria-selected="${current === key}">${icon ? ic(icon, 20) : ""}<span>${esc(label)}</span></button>`)
+      .map(([key, label, icon]) => `<button role="tab" ${attr}="${key}" class="${current === key ? "on" : ""}" aria-selected="${current === key}">${icon ? [icon].flat().map((i) => ic(i, 20)).join("") : ""}<span>${esc(label)}</span></button>`)
       .join("")}</div>`;
   }
 

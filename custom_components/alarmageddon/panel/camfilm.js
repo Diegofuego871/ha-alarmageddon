@@ -9,7 +9,7 @@
 // gehört cameras.js; zum Herunterladen macht der Server daraus eine Videodatei.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText } = await import(`./common.js${V}`);
+const { ic, esc, errText, inOrder } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const SPEEDS = [1, 2, 4];
@@ -109,12 +109,12 @@ export class FilmUi {
       const res = await this.host._hass.callWS({ type: "alarmageddon/recording_images", entry_id: record.entry_id, recording: record.id });
       const first = !film.cams;
       const before = film.cams && this._shots(film)[film.i];
-      film.cams = res.cameras.filter((c) => c.images.length);
+      film.cams = this._sorted(res.cameras.filter((c) => c.images.length));
       film.count = count;
       film.stale = false;
       film.loaded = Date.now();
       film.error = "";
-      if (!film.cams.some((c) => c.camera === film.cam)) film.cam = film.cams[0]?.camera || "";
+      if (!film.cams.some((c) => c.camera === film.cam)) film.cam = this._start(film.cams);
       // Zuerst steht das Bild im Moment des Alarms da (nicht das erste von PastVision); danach bleibt das gewählte stehen, auch wenn neue dazukommen
       film.i = first ? Math.max(0, this._shots(film).findIndex((s) => s.ms >= 0)) : this._near(film, before?.ms ?? 0);
     } catch (err) {
@@ -124,6 +124,17 @@ export class FilmUi {
       film.busy = false;
     }
     if (this.films.get(record.id) === film) this._render(film);
+  }
+
+  // Reiter in der Reihenfolge der Kameras (2.52.0); eine, die es nicht mehr gibt, steht am Schluss
+  _sorted(cams) {
+    return inOrder(cams, this.host.cameras.all().map((c) => c.id), (c) => c.camera);
+  }
+
+  // Zuerst zu sehen: unter den Kameras, die als erste aufnahmen (die des auslösenden Sensors), die vorderste
+  _start(cams) {
+    const first = Math.min(...cams.map((c) => c.images[0].ms));
+    return cams.find((c) => c.images[0].ms <= first + 3000)?.camera || "";
   }
 
   _shots(film) {
@@ -206,7 +217,7 @@ export class FilmUi {
     const speeds = this.host._segHtml(`filmspeed-${film.record.id}`, SPEEDS.map((v) => [String(v), `${v}×`]), String(this.speed), 'data-film-act="speed" data-v', "small ag-filmspeed");
     film.el.innerHTML = `${title}<div class="ag-film-main"><div class="ag-film-l">
         <div class="ag-cam ag-film-img"><img alt="" draggable="false"><span class="ag-film-ph"></span><span class="ag-cam-b bl ag-film-at"></span>${fullBtn(t("camFull"), 'data-film-act="full"')}</div>
-        <div class="ag-film-ctl">${act("prev", "prev", t("camPrev"))}${act("play", film.playing ? "stop" : "play", t(film.playing ? "rpPause" : "rpPlay"), `ag-film-play ${film.playing ? "ag-running" : ""}`)}${act("next", "next", t("camNext"))}
+        <div class="ag-film-ctl">${act("prev", "prev", t("camPrev"))}${act("play", film.playing ? "pause" : "play", t(film.playing ? "rpPause" : "rpPlay"), `ag-film-play ${film.playing ? "ag-running" : ""}`)}${act("next", "next", t("camNext"))}
           <span class="ag-film-scrub"><input type="range" class="ag-film-range" data-film-act="range" min="0" max="${shots.length - 1}" step="1" value="${film.i}" style="--track:${this._track(film)}" aria-label="${esc(t("camScrub"))}"></span></div></div>
       <div class="ag-film-r">${held ? btns : ""}<div class="ag-film-top"><span class="ag-t2 ag-small ag-film-n"></span>${speeds}</div><div class="ag-film-ths">${thumbs}</div>${held ? "" : btns}</div></div>`;
     this.host._placePills();
@@ -326,7 +337,7 @@ export class FilmUi {
     if (!b) return;
     const label = this._t(film.playing ? "rpPause" : "rpPlay");
     b.classList.toggle("ag-running", film.playing);
-    b.innerHTML = ic(film.playing ? "stop" : "play", 26);
+    b.innerHTML = ic(film.playing ? "pause" : "play", 26); // Pause, nicht Stopp: der Film bleibt beim Bild stehen und läuft dort weiter
     b.title = label;
     b.setAttribute("aria-label", label);
   }

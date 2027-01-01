@@ -166,7 +166,7 @@ from .const import (
 )
 from . import battery_guard
 from .camera_hold import get_holds
-from .cameras import CameraError, camera_names, cameras_of, engine_of, settings_of as camera_settings_of
+from .cameras import CameraError, camera_names, cameras_of, engine_of, only_sorted, settings_of as camera_settings_of
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
@@ -1862,7 +1862,7 @@ async def ws_delete_recording_images(hass: HomeAssistant, connection, msg: dict[
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Kameras einer Anlage und zu welchen Sensoren sie gehören (sofort gespeichert; lädt die Anlage neu wie alle Optionen)."""
+    """Kameras einer Anlage, ihre Reihenfolge und zu welchen Sensoren sie gehören (sofort gespeichert; lädt die Anlage neu, ausser es ist nur umsortiert)."""
     if (entry := _entry(hass, connection, msg)) is None:
         return
     # Nur Kameras, die es gibt; eine gespeicherte, die gerade fehlt, darf bleiben (sonst liesse sich keine andere mehr ändern)
@@ -1875,8 +1875,13 @@ async def ws_save_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     cameras = [{"check": c["entity_id"] not in batteries, "past": c["entity_id"] not in batteries, **c} for c in msg["cameras"]]
     # Die Einstellungen immer mit: ohne sie gälte die Anlage beim nächsten Start als eine von 2.50.0 oder älter (schemas.camera_push_to_steps)
     options = {**entry.options, CONF_CAMERAS: cameras, CONF_CAMERA_SETTINGS: entry.options.get(CONF_CAMERA_SETTINGS) or {}}
+    # Nur umsortiert: die Anlage muss nicht neu laden (__init__._async_reload), ausser sie lädt gerade wegen einer anderen Änderung
+    runtime = getattr(entry, "runtime_data", None)
+    stays = runtime is not None and runtime.cameras is not None and runtime.options == entry.options and only_sorted(entry.options, options)
+    if stays:
+        runtime.resorted = options
     changed = hass.config_entries.async_update_entry(entry, options=options)
-    connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
+    connection.send_result(msg["id"], {"ok": True, "reload": bool(changed) and not stays})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_camera", vol.Required("entry_id"): str, vol.Required("camera"): vol.All(str, vol.Length(max=210)),

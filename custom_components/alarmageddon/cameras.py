@@ -19,7 +19,7 @@ Eine ausgeschaltete Kamera (Privatsphäre) ist kein Fehler. Der Zustand in Home 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -94,6 +94,17 @@ def cameras_of(options: Any) -> list[dict[str, Any]]:
         out[entity_id] = {"entity_id": entity_id, "all": item.get("all") is not False, "check": item.get("check") is not False,
                           "past": item.get("past") is not False, "sensors": [s for s in sensors if isinstance(s, str)] if isinstance(sensors, list) else []}
     return list(out.values())
+
+
+def only_sorted(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
+    """
+    Unterscheiden sich die Optionen nur in der Reihenfolge der Kameras (2.52.0)? Dann muss die Anlage nicht neu laden: dabei verlöre PastVision die Bilder,
+    die es bereithält. Im Zweifel nein: neu laden ist immer richtig.
+    """
+    old, new = before.get(CONF_CAMERAS), after.get(CONF_CAMERAS)
+    if not isinstance(old, list) or not isinstance(new, list) or old == new or {**before, CONF_CAMERAS: None} != {**after, CONF_CAMERAS: None}:
+        return False
+    return len(old) == len(new) and all(camera in old for camera in new) and all(camera in new for camera in old)
 
 
 def camera_names(hass: HomeAssistant, ids: set[str], aliases: dict[str, str]) -> dict[str, dict[str, str | None]]:
@@ -252,6 +263,11 @@ class CameraEngine:
         if self.settings["check"] and any(c["check"] for c in self.cameras):
             self._unsubs.append(async_track_time_interval(self.hass, self._tick, timedelta(seconds=CAMERA_CHECK_TICK)))
         self._check_begin()
+
+    @callback
+    def async_sorted(self) -> None:
+        """Nur die Reihenfolge ist anders (`only_sorted`): dieselben Kameras, alles läuft weiter."""
+        self.cameras = cameras_of(self.entry.options)
 
     async def async_stop(self) -> None:
         """

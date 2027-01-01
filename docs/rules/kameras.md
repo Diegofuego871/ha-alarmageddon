@@ -68,8 +68,16 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   Ein Tipp dreht jederzeit die eingestellte Zeit zurück und zeigt sie dort unten als Film (`camfilm.held`, beginnt beim ältesten Bild), zum Abspielen und Herunterladen; das Live-Bild läuft
   weiter. "Neu holen", Schliessen und eine andere Kamera geben die Bilder auf dem Server frei.
 - **Zeichen von PastVision (seit 2.50.0, Wunsch des Nutzers 2027-01-01):** überall `pastVision`, eine Kamera mit ausgesparter Sanduhr; `history` heisst im Panel "Verlauf" und steht nie für PastVision.
-- **Einstellungen in Kapiteln (seit 2.50.0, Vorgabe des Nutzers 2027-01-01):** Titel mit Strich davor (`.ag-chap-t`); alles zum Film steht bei PastVision ("Aufnahme", "Speicher"). Die Grafik
+- **Einstellungen in Kapiteln (seit 2.50.0, Vorgabe des Nutzers 2027-01-01):** Titel mit Strich davor (`.ag-chap-t`); alles zum Film steht bei PastVision. Die Grafik
   (`.ag-camline`) ist immer zu sehen, im "i" steht nur der Text.
+- **PastVision ist ein einziger Block (seit 2.52.0, Wünsche des Nutzers 2027-01-01: "Nimm alles zusammen, ohne den Trennstrich", "Mach diese Settings gleich unterhalb der Linie, auf gleicher Höhe"; 2.50.0 und
+  2.51.0 hatten zwei Teile, "Aufnahme" und "Speicher"):** keine Trennstriche und keine Zwischentitel. Die Auswahlfelder "Vor dem Alarm" und "Ab dem Alarm" stehen direkt unter dem Zeitstrahl, gleich breit und auf
+  gleicher Höhe, nirgends ein zweites Mal; "Wie lang wird der Film?" steht ganz am Schluss. "Läuft": "Immer" trägt das grüne und das rote Schild nebeneinander, "Nur scharf" nur das rote (Farben wie beim Selbsttest).
+- **Reihenfolge der Kameras (seit 2.52.0, Wunsch des Nutzers 2027-01-01: "Ich möchte die Kameras sortieren können. Die gilt dann auch auf dem Dashboard"):** die der gespeicherten Liste (`options["cameras"]`), am
+  Greifer umzuordnen (`rowsort.js`, `cameras.js _sort`), sofort gespeichert. Jede Ansicht nimmt sie aus `cameras.list()` oder `cameras.all()` und sortiert nie selbst; die Reiter des Films folgen ihr
+  (`camfilm._sorted`), zuerst zu sehen ist eine der Kameras, die als erste aufnahmen. Mehrere Anlagen: die Kameras der ersten zuerst.
+  **Im Panel umsortiert lädt die Anlage nicht neu** (`ws_save_cameras` meldet es an: `runtime.resorted`, `cameras.only_sorted`, `__init__._async_reload`): sonst verlöre PastVision seine Bilder. Jeder andere Weg lädt neu,
+  auch wenn sich nur die Reihenfolge unterscheidet: ein Backup benachrichtigt eine Anlage nicht eigens über neue Voreinstellungen, wenn sich ihre Optionen ändern, weil sie ohnehin neu lädt.
 - **Bild in Bild (seit 2.50.0, Wunsch des Nutzers 2027-01-01, `campip.js`):** ein eigenes `<video>` mit dem Stream von Home Assistant (`camera/stream`, `camera/webrtc/*`) und den Rechten des
   angemeldeten Kontos. Ausnahme zu "im Hintergrund ruht alles". Es hängt am Dokument, nicht am Panel: Home Assistant entfernt ein Panel nach fünf Minuten im Hintergrund. Der Browser öffnet es
   nur kurz nach einem Tippen, darum gibt es den zweiten Knopf "Kleines Fenster öffnen". Kommt kein Bild mehr, schliesst es sich: lieber keines als ein eingefrorenes. Die Adresse des Streams
@@ -88,8 +96,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 
 ## Prüfen
 
-- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" und "Kamerabilder ans Handy" in `scripts/mutation_check.py`,
-  Suiten `cameras-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs` und `camlive-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
+- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, `test_camera_order.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" "Kamerabilder ans Handy" und "Reihenfolge der Kameras" in `scripts/mutation_check.py`,
+  Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs` und `camlive-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
 - Nicht am echten Gerät geprüft (Stand 2.51.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf
