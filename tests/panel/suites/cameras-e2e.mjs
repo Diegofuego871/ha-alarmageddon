@@ -102,15 +102,50 @@ for (const mobile of [false, true]) {
   await config(s);
   check(`${tag}: Kapitel zwischen "Eigene Töne" und "Selbsttest"`, await s.ev("const h=[...r.querySelectorAll('.ag-sys-form .ag-chap-t')].map((x) => x.textContent.trim()); const i=h.indexOf('Kameras'); return i > 0 && h[i-1] === 'Eigene Töne' && /Selbsttest|HealthCheck/.test(h[i+1])"), await s.ev("return [...r.querySelectorAll('.ag-sys-form .ag-chap-t')].map((x) => x.textContent.trim()).join(' | ')"));
   check(`${tag}: Zeile mit Zahl und Hinweis auf die Kamera ohne Bild`, await s.ev("const t=r.querySelector('.ag-camsum .ag-settx'); return t.innerText.replace(/\\s+/g,' ').trim() === '4 Kameras Kamera Einfahrt liefert kein Bild'"));
-  check(`${tag}: fünf Einstellungen mit Schalter, alle an`, await s.ev("const t=[...r.querySelectorAll('.ag-cams [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'push,save,past,from_entry,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
-  check(`${tag}: die Notiz rechnet mit dem Takt und PastVision (150 Bilder)`, await s.ev("return r.querySelector('[data-cam-row=\"save\"] .ag-camnote').innerText.includes('Rund 150 Bilder oder 29 MB')"));
+  check(`${tag}: die Karte hat nur die zwei Knöpfe "Hinzufügen" und "Einstellungen", keine Einstellung`, await s.ev("const c=r.querySelector('.ag-cams'); return [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join() === 'Hinzufügen,Einstellungen' && !c.querySelector('.ag-toggle, select')"));
   check(`${tag}: kein Element ragt aus der Karte`, await s.ev("const c=r.querySelector('.ag-cams').getBoundingClientRect(); return [...r.querySelectorAll('.ag-cams *')].every((e) => { const b=e.getBoundingClientRect(); return !b.width || (b.left >= c.left - 1 && b.right <= c.right + 1); })"));
-  await s.tap('.ag-cams [data-cam="set"][data-key="every"][data-v="0.5"]');
-  check(`${tag}: halbe Sekunde gewählt: die Notiz rechnet neu, eine Änderung`, await s.waitFor("return r.querySelector('[data-cam-row=\"save\"] .ag-camnote').innerText.includes('Rund 300 Bilder') && [...r.querySelectorAll('.ag-foot')].some((f) => f.innerText.includes('1 Änderung'))"));
-  await s.tap('.ag-cams [data-cam="tog"][data-key="check"]');
+
+  // ----- Fenster mit zwei Reitern: Einstellungen (2.49.0) -----
+  const L = "#ag-camlist";
+  await s.tap('.ag-cams [data-cam="open"]');
+  check(`${tag}: das Fenster hat zwei gleich breite Reiter "Kameras" und "Einstellungen" und beginnt mit den Kameras`, await s.waitFor("const b=[...r.querySelectorAll('#ag-camlist .ag-camtabs > button')]; return b.map((x) => x.textContent.trim()).join() === 'Kameras,Einstellungen' && b[0].classList.contains('on') && Math.abs(b[0].offsetWidth - b[1].offsetWidth) <= 2 && !r.querySelector('#ag-camlist [data-cam=\"set-save\"]')"));
+  await s.tap(`${L} [data-cam="tab"][data-v="set"]`);
+  check(`${tag}: fünf Einstellungen mit Schalter, alle an, in der Reihenfolge des Ablaufs`, await s.waitFor("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'push,save,past,from_entry,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
+  check(`${tag}: beim Bild aufs Handy steht, an wen es im Alarm geht`, await s.ev("return r.querySelector('[data-cam-row=\"push\"] .ag-camnote').innerText.trim() === 'Im Alarm geht es an: leo, partnerin'"));
+  check(`${tag}: PastVision reicht bis 5 Minuten, in sechs Schritten`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"past_seconds\"]').options].map((o) => o.textContent).join() === '10 Sekunden,30 Sekunden,1 Minute,2 Minuten,3 Minuten,5 Minuten'"));
+  check(`${tag}: der Speicherplatz ist wählbar, 250 MB bis 10 GB`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"max_mb\"]').options].map((o) => o.textContent).join() === '250 MB,500 MB,1 GB,2 GB,5 GB,10 GB'"));
+  const note = (row) => s.ev(`return r.querySelector('#ag-camlist [data-cam-row="${row}"] .ag-camnote').innerText.trim()`);
+  check(`${tag}: die Notiz rechnet mit dem Takt und PastVision (150 Bilder) und nennt den belegten Platz`, (await note("save")) === "Rund 150 Bilder oder 29 MB je Kamera und Alarm. Belegt: 24 MB von höchstens 500 MB.", await note("save"));
+  check(`${tag}: nichts geändert: Speichern ist gesperrt, kein Punkt am Reiter`, await s.ev("return r.querySelector('[data-cam=\"set-save\"]').disabled && !r.querySelector('#ag-camlist .has-edit')"));
+  // Info zum Aufklappen: wie sich die beiden Zeiten unterscheiden
+  check(`${tag}: die Erklärung "Wie lang wird der Film?" ist zugeklappt`, await s.ev("return !r.querySelector('#ag-camlist .ag-camfilm').open"));
+  await s.tap(`${L} [data-cam="film-about"]`);
+  check(`${tag}: aufgeklappt: Zeitstrahl mit beiden Werten, mehrere Alarme und Platz erklärt`, await s.waitFor("const d=r.querySelector('#ag-camlist .ag-camfilm'); const x=d.innerText; return d.open && [...d.querySelectorAll('.ag-camline b')].map((b) => b.textContent).join() === '30 Sekunden,höchstens 2 Minuten' && x.includes('Jeder Alarm hat seinen eigenen Film') && x.includes('für rund 17 Filme einer Kamera')"), await s.ev("return r.querySelector('#ag-camlist .ag-camfilm').innerText"));
+  await s.tap(`${L} [data-cam="set"][data-key="every"][data-v="0.5"]`);
+  check(`${tag}: halbe Sekunde gewählt: die Notiz rechnet neu, die Erklärung bleibt offen, Punkt am Reiter`, await s.waitFor("return r.querySelector('[data-cam-row=\"save\"] .ag-camnote').innerText.includes('Rund 300 Bilder') && r.querySelector('#ag-camlist .ag-camfilm').open && r.querySelector('#ag-camlist [data-v=\"set\"]').classList.contains('has-edit')"));
+  const pick = async (key, v) => { await (await s.el(`${L} select[data-key="${key}"]`)).selectOption(String(v)); await s.page.waitForTimeout(150); };
+  await pick("past_seconds", 300);
+  check(`${tag}: 5 Minuten zurück: die Notiz nennt die Grenze des Arbeitsspeichers und was sie bedeutet`, (await note("past")).startsWith("Braucht höchstens 64 MB Arbeitsspeicher je Kamera.") && (await note("past")).includes("von weiter zurück gibt es weniger"), await note("past"));
+  await pick("seconds", 600);
+  await pick("max_mb", 250);
+  check(`${tag}: reicht der Platz nicht für einen Film, steht es da`, (await note("save")).endsWith("höchstens 250 MB. Das reicht nicht für einen ganzen Film: er würde früher enden."), await note("save"));
+  await pick("max_mb", 2048);
+  check(`${tag}: mit 2 GB reicht er, in GB geschrieben`, (await note("save")).endsWith("Belegt: 24 MB von höchstens 2 GB."), await note("save"));
+  await s.tap(`${L} [data-cam="tog"][data-key="check"]`);
   check(`${tag}: ohne Überwachung fallen ihre Auswahlfelder weg`, await s.waitFor("return !r.querySelector('[data-cam-row=\"check\"] select')"));
-  await s.tap('[data-sys="save"]');
-  check(`${tag}: gespeichert wird mit der Seite`, await s.waitFor("return r.host._system('e_haus')?.camera_settings?.every === 0.5 && r.host._system('e_haus').camera_settings.check === false && r.host._system('e_haus').camera_settings.past === true", 8000));
+  check(`${tag}: nichts ragt aus dem Fenster`, await s.ev("const c=r.querySelector('#ag-camlist').getBoundingClientRect(); return [...r.querySelectorAll('#ag-camlist .ag-camset *')].every((e) => { const b=e.getBoundingClientRect(); return !b.width || (b.left >= c.left - 1 && b.right <= c.right + 1); })"));
+  // Der Entwurf überlebt den anderen Reiter; Schliessen fragt nach
+  await s.tap(`${L} [data-cam="tab"][data-v="cams"]`);
+  check(`${tag}: im Reiter "Kameras" bleibt der Punkt, die Änderung ist noch da`, await s.ev("return r.querySelector('#ag-camlist [data-v=\"set\"]').classList.contains('has-edit') && r.host._dlgDirty(r.querySelector('#ag-camlist'))"));
+  await s.tap(`${L} [data-cam="close"]`);
+  check(`${tag}: Schliessen mit einer Änderung fragt nach`, await s.waitFor("return !!r.querySelector('#ag-confirm')?.open"));
+  await s.tap('#ag-confirm [data-c="no"]');
+  await s.tap(`${L} [data-cam="tab"][data-v="set"]`);
+  await s.ev("window.__saves = []; const h=r.host._hass; const c=h.callWS.bind(h); h.callWS = (m) => { if (m.type === 'alarmageddon/save_system') window.__saves.push(Object.keys(m).sort().join()); return c(m); }; return 1");
+  await s.tap(`${L} [data-cam="set-save"]`);
+  check(`${tag}: gespeichert, das Fenster schliesst`, await closed(s, "ag-camlist"));
+  check(`${tag}: alle Werte sind angekommen`, await s.waitFor("const c=r.host._system('e_haus')?.camera_settings; return c?.every === 0.5 && c.check === false && c.past === true && c.past_seconds === 300 && c.seconds === 600 && c.max_mb === 2048", 8000));
+  check(`${tag}: geschickt wurden nur die Einstellungen der Kameras, nichts von der Seite dahinter`, JSON.stringify(await s.ev("return window.__saves")) === '["camera_settings,entry_id,type"]', JSON.stringify(await s.ev("return window.__saves")));
   await s.waitFor("return !r.querySelector('.ag-root').classList.contains('ag-ldwrap')", 8000);
 
   // ----- Fenster "Kameras" und einer Kamera -----
@@ -135,11 +170,16 @@ for (const mobile of [false, true]) {
   // Testbild
   await s.tap('[data-cam="edit"][data-id="camera.garten"]');
   await s.tap('#ag-camedit [data-cam="test"]');
-  check(`${tag}: Testbild: die Rückmeldung nennt die Zahl der Empfänger`, await s.waitFor("return [...r.querySelectorAll('.ag-toast')].some((t) => t.textContent.includes('Testbild an 2 Empfänger gesendet'))"));
+  await s.tap('#ag-camtest [data-cam="test-go"]');
+  check(`${tag}: Testbild: die Rückmeldung nennt, an wen es ging`, await s.waitFor("return [...r.querySelectorAll('.ag-toast')].some((t) => t.textContent.includes('Testbild gesendet an leo, partnerin'))"));
   await s.sim('window.__camTest = "camera_timeout"');
-  await s.waitFor("return !r.querySelector('#ag-camedit [data-cam=\"test\"]').disabled");
+  await closed(s, "ag-camtest");
   await s.tap('#ag-camedit [data-cam="test"]');
+  await s.tap('#ag-camtest [data-cam="test-go"]');
   check(`${tag}: Testbild ohne Antwort der Kamera: ein klarer Satz`, await s.waitFor("return [...r.querySelectorAll('.ag-toast')].some((t) => t.textContent.includes('Die Kamera hat kein Bild geliefert.'))"));
+  check(`${tag}: danach bleibt das Fenster offen, für einen zweiten Versuch`, await s.ev("return r.querySelector('#ag-camtest').open && !r.querySelector('[data-cam=\"test-go\"]').disabled"));
+  await s.tap('#ag-camtest [data-cam="test-close"]');
+  await closed(s, "ag-camtest");
   await s.tap('#ag-camedit [data-cam="edit-all"][data-v="all"]');
   check(`${tag}: "Alle Sensoren": die Liste fällt weg`, await s.waitFor("return !r.querySelector('#ag-camedit .ag-camsens')"));
   await s.tap('#ag-camedit [data-cam="cancel"]');
@@ -169,7 +209,7 @@ for (const mobile of [false, true]) {
 // Ausgeschaltet (Privatsphäre) ist kein Fehler; ein fremder Name ist nie HTML
 {
   const s = await open(browser, { query: "&cams=1", prefs: { "@alarmageddon_view": JSON.stringify({ desktop: { layout: "cameras" } }) } });
-  await s.sim('window.__camError = { "camera.flur": "off" }; window.__camStatus = { "camera.flur": { off: true }, "camera.garten": { name: "<img src=x onerror=window.__xss=1>" } }');
+  await s.sim('window.__camError = { "camera.flur": "off" }; window.__camStatus = { "camera.flur": { off: true } }; window.__aliases = { "camera.garten": "<img src=x onerror=window.__xss=1>" }');
   await s.ev("return r.host._fetch()");
   check("ausgeschaltet: die Kachel sagt es, ohne Orange und ohne Meldung in der Statuskachel", await s.waitFor("const t=r.querySelector('.ag-camtile[data-id=\"camera.flur\"]'); return t && !t.classList.contains('warn') && t.querySelector('.ag-cam-msg').textContent === 'Ausgeschaltet' && !r.querySelector('.ag-rowbtn[data-cam=\"live\"]')", 8000));
   check("der Name einer Kamera ist Text, nie HTML", (await s.ev("return [...r.querySelectorAll('.ag-camtile-tx > b')].some((b) => b.textContent.startsWith('<img')) && !r.querySelector('.ag-camtile-tx img')")) && !(await s.ev("return !!window.__xss")));

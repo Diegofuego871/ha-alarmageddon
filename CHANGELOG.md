@@ -7,7 +7,33 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.49.0] - 2027-01-01
+
+Cameras, part two: pause and rewind the live image, in full screen, with up to 5 minutes of the past, and tidied settings.
+
+### Added
+
+- **Pause in the live image:** "Pause" keeps what the camera has just seen. Jump back, play it, download one image or everything together as a film (MP4).
+- **Full screen in landscape:** for the live image, the paused one and the film of an alarm. If you hold the phone upright, the image is turned, even with the rotation locked; on a computer it is the real full screen.
+- **PastVision up to 5 minutes:** besides 10 seconds, 30 seconds and 1 minute there are 2, 3 and 5 minutes. This needs more memory (at most 64 MB per camera and 256 MB for all of them together, on a small computer at most an eighth); if it is not enough, there are fewer images from further back.
+- **Selectable storage space:** 250 MB, 500 MB, 1, 2, 5 or 10 GB per alarm system. The backups of Home Assistant contain the images and grow with them.
+- **Display name per camera:** the pencil at the title of a camera, just like for the sensors. It applies in the panel, in the log and in notifications.
+- **Test image with recipients:** you see who gets the image in an alarm, and choose who gets the test image.
+- **"How long is the film?":** an explanation you can open shows with your values what the time before the alarm and the time from the alarm on mean, and what happens with several alarms.
+
+### Changed
+
+- **Chapter "Cameras":** it only has the buttons "Add" and "Settings" now. The list of cameras and all settings are in a window of their own with two tabs.
+- **Limit per alarm system:** the storage space for camera images now applies per alarm system; so far it was 500 MB for all of them together. At least 500 MB always stay free on the disk.
+
+### Fixed
+
+- **Buttons on the phone:** a single button is only half a row wide and stands on the left, two buttons share the row exactly in the middle, everywhere in the panel.
+- **"Live" badge:** when opening, it was briefly on the last saved image. Now it only appears with the first image from right now.
+
 ## [2.48.1] - 2027-01-01
+
+Not released; included in 2.49.0.
 
 Messages that never reached an iPhone away from home now arrive, among them the camera image.
 
@@ -4883,7 +4909,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.48.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.1
+[2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0

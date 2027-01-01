@@ -91,6 +91,8 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "delete_recording_images": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},
     "save_cameras": {"entry_id": "ENTRY", "cameras": []},
     "test_camera": {"entry_id": "ENTRY", "camera": "camera.eingang"},
+    "hold_camera": {"camera": "camera.eingang"},
+    "release_camera": {"hold": "x"},
     "log": {},
     "export": {},
     "import": {"data": {}},

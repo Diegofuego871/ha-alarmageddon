@@ -764,3 +764,10 @@ Der Nutzer meldete, das Kamerabild komme nicht an; das Panel zeigte "gesendet", 
 Meldung ab, der Dienst `notify.mobile_app_*` endet trotzdem ohne Fehler, Home Assistant schreibt nur eine Zeile ins Log. Mit `alarmageddon_<Kennung der Anlage>_` sind
 40 Byte schon weg. Zu Hause fällt es nicht auf: dort spricht die App direkt mit Home Assistant. Darum bei jeder neuen Meldung die Grenzen der Gegenseite im Quelltext
 nachlesen, und "angekommen" erst sagen, wenn das Handy unterwegs war (WLAN aus).
+
+## Ein gedrehtes Element dreht auch seine Bedienung (2.49.0)
+
+Safari und die Companion App lassen eine Seite weder ins Vollbild (`requestFullscreen` gibt es am iPhone nur für `<video>`) noch ins Querformat (`screen.orientation.lock`
+fehlt). Das Vollbild der Kameras dreht darum den Inhalt selbst um 90 Grad. Ein `<input type="range">` rechnet dann weiter mit der waagrechten Lage des Fingers und springt: den
+Wert aus den Koordinaten selbst rechnen (`camfull.js`, `scrub`), der Schieber bekommt `pointer-events: none`. `position: fixed` gilt in einem gedrehten Element für dieses, nicht für den
+Bildschirm; die sicheren Ränder drehen mit. Und im echten Vollbild zeigt der Browser nur das eine Element: eine Meldung daneben sieht niemand.

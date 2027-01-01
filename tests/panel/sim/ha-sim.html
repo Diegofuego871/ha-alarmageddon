@@ -644,12 +644,15 @@
           // Wie der Server (Review LOG-31): Zonen nur der eingeschalteten Modi, die übrigen in zones_off
           zones: Object.fromEntries(s.modes.map((m) => [m, s.zones?.[m] || []])), zones_off: Object.fromEntries(["home", "away", "night"].filter((m) => !s.modes.includes(m)).map((m) => [m, s.zones?.[m] || []])),
           camera_status: CAMS.status(s),
+          camera_targets: CAMS.targets(),
+          camera_used: CAMS.used(),
           instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
         users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
         camera_usage: CAMS.usage(),
+        camera_names: CAMS.names(),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         // Glaubwürdiger Batteriestand (1.188.0) wie der Server (battery_guard.py); Tests setzen window.__batteryLevels
         battery_levels: window.__batteryLevels || {},
@@ -1313,6 +1316,8 @@
       return { entry_id: created.entry_id };
     }
     const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
+    // Pause im Live-Bild: gehört zu keiner Anlage (die Kamera kann in mehreren stehen)
+    if (/^alarmageddon\/(hold|release)_camera$/.test(msg.type)) return CAMS.command(msg);
     if (!sys) throw err("not_found");
     if (msg.type === "alarmageddon/wizard") {
       // Wie settings.async_set_wizard
@@ -1709,7 +1714,7 @@
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   window.hass_fetchWithAuth = async (path, init) => {
     if (path.startsWith("/api/alarmageddon/plan_images")) return window.__planFetch(path, init);
-    if (path.startsWith("/api/alarmageddon/camera_live/")) return CAMS.fetch(path);
+    if (/^\/api\/alarmageddon\/camera_(live|held)\//.test(path)) return CAMS.fetch(path);
     // Eigene Töne nur mit Anmeldung (2.16.0): das Panel holt sie mit fetchWithAuth; Tests lesen window.__soundFetches
     if (path.startsWith("/alarmageddon_custom/") && !init?.method) {
       window.__soundFetches.push(path);

@@ -49,7 +49,7 @@ from .const import (
 )
 from .camera_store import CameraImages
 from .controller import AlarmController
-from .devices import display_name, notify_name, sensor_info
+from .devices import notify_name, sensor_info
 from .notify_langs import MORE_TEXTS
 from .schemas import active_steps
 from .startup import STARTUP_POLL, async_get_startup
@@ -434,8 +434,8 @@ def text(hass: HomeAssistant, key: str, **values: Any) -> str:
 
 
 def camera_label(hass: HomeAssistant, entity_id: str) -> str:
-    """Name einer Kamera in Meldungen: "Kamera Eingang"; steht das Wort schon im Namen, nicht noch einmal davor."""
-    name = display_name(hass, entity_id)
+    """Name einer Kamera in Meldungen: "Kamera Eingang"; steht das Wort schon im Namen, nicht noch einmal davor. Der Anzeigename gilt auch hier (2.49.0)."""
+    name = notify_name(hass, entity_id)
     words = ("camera", "kamera", text(hass, "camera_name", name="").strip().casefold())
     return name if any(word in name.casefold() for word in words) else text(hass, "camera_name", name=name)
 
@@ -1039,7 +1039,7 @@ class Notifier:
 
     def camera_recipients(self) -> list[str]:
         """
-        Wer im Alarm das Bild bekommt, über alle Modi der Anlage zusammen: für das Testbild (2.48.1). Je Modus wie im Alarm: die Empfänger seiner Push-Schritte,
+        Wer im Alarm das Bild bekommt, über alle Modi der Anlage zusammen: für das Testbild (2.48.1) und die Anzeige im Panel. Je Modus wie im Alarm: die Empfänger seiner Push-Schritte,
         ohne Push-Schritt die der Art "Alarm". "Immer aktiv" zählt nur mit eigenem Ablauf, sonst gilt der des Modus.
         """
         flows = self.entry.options.get("workflows") or {}
@@ -1049,19 +1049,19 @@ class Notifier:
             out += [t for s in steps for t in self.alarm_recipients(s)] or self._targets("triggered")
         return list(dict.fromkeys(out))
 
-    def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, test: bool = False) -> list[str]:
+    def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, test: list[str] | None = None) -> list[str]:
         """
         Bild einer Kamera zum laufenden Alarm (2.48.0), an dieselben Empfänger wie die Alarmmeldung. Eine eigene Meldung, **nie kritisch und ohne Ton**, aber
         sichtbar ("time-sensitive", seit 2.48.1; mit "passive" legte iOS sie nur in die Mitteilungszentrale, ohne Banner und ohne den Bildschirm zu wecken): die
         kritische Alarmmeldung ist schon draussen und bleibt, wie sie ist (iOS ersetzt eine kritische Meldung nicht). Derselbe tag je Kamera: das nächste Bild
         ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll. Nicht über `_send`: sie gehört weder ins Protokoll als Meldung noch in die Glocke.
-        Die signierte Adresse steht nur in der Meldung. Gibt die erreichten Empfänger zurück.
+        Die signierte Adresse steht nur in der Meldung. `test`: ein Testbild an genau diese Empfänger. Gibt die erreichten Empfänger zurück.
         """
-        targets = self.camera_recipients() if test else list(dict.fromkeys(t for s in self._alarm_steps() for t in self.alarm_recipients(s))) or self._targets("triggered")
+        targets = test if test is not None else list(dict.fromkeys(t for s in self._alarm_steps() for t in self.alarm_recipients(s))) or self._targets("triggered")
         url = images.push_url(data) if targets else None
         if url is None:
             return []
-        payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t("camera_test" if test else "camera_shot", time=dt_util.as_local(when).strftime("%H:%M:%S")),
+        payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t("camera_shot" if test is None else "camera_test", time=dt_util.as_local(when).strftime("%H:%M:%S")),
                                 tag=f"{self._tag()}_{camera}", critical=False, url="/alarmageddon?view=log")
         # `image`: beide Apps hängen es an; `entity_id`: iOS zeigt beim Gedrückthalten das Live-Bild. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
         payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "time-sensitive"},

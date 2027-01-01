@@ -10,9 +10,9 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, pickLocale, translate, ensureLang, rememberedLang, rememberLang }, { CSS },
-  { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows }, { CamerasUi }, { FilmUi },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows", "cameras", "camfilm"].map((name) => import(`./${name}.js${V}`)));
+  { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, isCamera, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows }, { CamerasUi }, { FilmUi }, { FullUi },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows", "cameras", "camfilm", "camfull"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
@@ -50,7 +50,7 @@ function mergePlans(known, plans) {
 }
 
 // Knöpfe, die einen Dialog ohne Speichern schliessen (das X löst den ersten gefundenen aus)
-const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-nt="ex-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"],[data-cam="close"],[data-cam="add-close"],[data-cam="cancel"]';
+const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-nt="ex-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"],[data-cam="close"],[data-cam="add-close"],[data-cam="cancel"],[data-cam="test-close"]';
 
 class AlarmageddonPanel extends HTMLElement {
   constructor() {
@@ -88,6 +88,7 @@ class AlarmageddonPanel extends HTMLElement {
     this.replay = new ReplayUi(this); // Alarm auf dem Plan abspielen (1.121.0)
     this.cameras = new CamerasUi(this); // Kameras (2.48.0)
     this.film = new FilmUi(this); // ihre Bilder im Protokoll
+    this.full = new FullUi(this); // Bild oder Film im Vollbild (2.49.0)
   }
 
   // Ansicht des gewählten Reiters unter Konfiguration
@@ -232,7 +233,7 @@ class AlarmageddonPanel extends HTMLElement {
   _init() {
     this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-menubar"><button type="button" class="ag-menubtn" data-act="ha-menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg><span class="ag-menudot"></span></button></div><div class="ag-content"></div><div class="ag-tabmini-wrap"><i class="ag-tabmini-bg" aria-hidden="true"></i><div class="ag-tabmini-slot"></div></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
-      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camadd"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camedit"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlive"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
+      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camadd"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camedit"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlive"></dialog><dialog class="ag-dlg" id="ag-camtest"></dialog><dialog class="ag-camfull" id="ag-camfull"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-fulldlg" id="ag-testrun"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg" id="ag-pl3d"></dialog><dialog class="ag-dlg" id="ag-p3legend"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
@@ -731,6 +732,7 @@ class AlarmageddonPanel extends HTMLElement {
   // Name eines Sensors überall gleich: der eigene Name der Entität vom Server (devices.display_name), ohne den Namen des Geräts davor;
   // nur ohne Angabe des Servers (Entität nicht in der Anlage, Daten noch nicht da) der Anzeigename von Home Assistant
   _name(entityId) {
+    if (isCamera(entityId)) return this.cameras.name(entityId);
     const info = this._data?.sensors?.[entityId] || this._candidates?.[entityId];
     if (info && !info.missing && info.name) return info.name;
     return this._state(entityId)?.attributes?.friendly_name || entityId;
@@ -739,11 +741,13 @@ class AlarmageddonPanel extends HTMLElement {
   // Anzeigenamen (1.126.0): `_name` ist, was das Panel zeigt (der Server setzt dort mit eingeschaltetem Schalter den Anzeigenamen ein);
   // `_realName` ist immer der Name des Sensors (Titel, Vorbelegung), `_alias` der Anzeigename unabhängig vom Schalter (der Plan zeigt ihn immer)
   _realName(entityId) {
+    if (isCamera(entityId)) return this.cameras.real(entityId);
     const info = this._data?.sensors?.[entityId] || this._candidates?.[entityId];
     return (info && !info.missing && info.sensor_name) || this._name(entityId);
   }
 
   _alias(entityId) {
+    if (isCamera(entityId)) return this.cameras.alias(entityId);
     const info = this._data?.sensors?.[entityId] || this._candidates?.[entityId];
     return (info && info.alias) || "";
   }
@@ -1491,12 +1495,13 @@ class AlarmageddonPanel extends HTMLElement {
       const dfoot = [...top.querySelectorAll(":scope > .ag-pl-foot, :scope > .ag-foot, :scope > .ag-dlg-foot, :scope > .ag-dlg-btns, :scope > .ag-dlg-body > .ag-dlg-btns")]
         .find((x) => { const q = x.getBoundingClientRect(); return q.height > 0 && q.top < innerHeight && q.bottom > 0; });
       el.style.bottom = `${dfoot ? Math.max(24, Math.ceil(innerHeight - dfoot.getBoundingClientRect().top) + 12) : 24}px`;
-      top.appendChild(el);
+      const into = top.querySelector(":scope > [data-toasts]") || top; // das Vollbild (camfull.js) ist gedreht, und im echten Vollbild zählt nur sein Inhalt
+      into.appendChild(el);
       // Viele Fenster zeichnen ihren Inhalt neu (innerHTML) und nähmen die Meldung dabei mit: sie kommt dann wieder ins Fenster
       const keep = new MutationObserver(() => {
-        if (!el.isConnected && top.open) top.appendChild(el);
+        if (!el.isConnected && top.open) into.appendChild(el);
       });
-      keep.observe(top, { childList: true });
+      keep.observe(into, { childList: true });
       this._toastKeep?.disconnect();
       this._toastKeep = keep;
       this._toastTimer = setTimeout(() => {
@@ -2580,6 +2585,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (dlg.id === "ag-plmark") return this.planEdit.markDirty();
     if (dlg.id === "ag-senalias") return this.sensors.aliasDirty();
     if (dlg.id === "ag-camedit") return this.cameras.editDirty(); // Kamera (2.48.0)
+    if (dlg.id === "ag-camlist") return this.cameras.setDirty(); // Einstellungen der Kameras (2.49.0), auch vom Reiter "Kameras" aus
     // Fenster einer Meldung unter Benachrichtigungen (1.69.0): Änderungen seit dem Öffnen, im Entwurf der Seite
     if (dlg.id === "ag-ntkind") return this.notify.kindDirty();
     // Ausnahmen einer Wartungsmeldung (1.146.0): eine geänderte Auswahl

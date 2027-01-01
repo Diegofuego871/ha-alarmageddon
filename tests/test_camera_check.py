@@ -223,11 +223,13 @@ async def test_cameras_over_websocket(hass: HomeAssistant, hass_ws_client) -> No
     hass.states.async_remove(HALL)
     assert (await ws(client, **save, cameras=[assign(HALL)]))["success"]
     await hass.async_block_till_done()
-    changed = {**DEFAULT_CAMERA_SETTINGS, "every": 10, "push": False}
+    changed = {**DEFAULT_CAMERA_SETTINGS, "every": 10, "push": False, "max_mb": 2048}
     assert (await ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, camera_settings=changed))["result"]["reload"]
     await hass.async_block_till_done()
     data = (await ws(client, type=f"{DOMAIN}/data"))["result"]
-    assert data["systems"][0]["camera_settings"] == changed and data["camera_usage"] == {"bytes": 0, "max": 500 * 1024 * 1024, "average": 0}
+    assert hass.data[DATA_CAMERA_IMAGES].limits == {entry.entry_id: 2048 * 1024 * 1024}
+    assert data["systems"][0]["camera_settings"] == changed and data["systems"][0]["camera_used"] == 0
+    assert data["camera_usage"]["average"] == 0 and data["camera_usage"]["ring"] == 64 * 1024 * 1024 <= data["camera_usage"]["memory"] * 2
 
 
 async def test_a_test_image_over_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -238,7 +240,7 @@ async def test_a_test_image_over_websocket(hass: HomeAssistant, hass_ws_client) 
     assert (await ws(client, **ask))["error"]["code"] == "no_recipients"
     calls = async_mock_service(hass, "notify", "mobile_app_handy")
     (await async_get_settings(hass)).notify["alarm_targets"] = ["notify.mobile_app_handy"]
-    assert (await ws(client, **ask))["result"] == {"ok": True, "count": 1}
+    assert (await ws(client, **ask))["result"] == {"ok": True, "targets": ["notify.mobile_app_handy"]}
     await hass.async_block_till_done()
     assert calls[0].data["title"] == "Camera Flur" and calls[0].data["message"].startswith("Test image, ")
     assert (await ws(client, **{**ask, "camera": ENTRANCE}))["error"]["code"] == "not_found"  # nicht in dieser Anlage
@@ -263,15 +265,24 @@ async def test_the_test_image_goes_where_the_image_of_an_alarm_goes(hass: HomeAs
     (await async_get_settings(hass)).notify["alarm_targets"] = ["notify.mobile_app_standard"]
     client = await hass_ws_client(hass)
     ask = {"type": f"{DOMAIN}/test_camera", "entry_id": entry.entry_id, "camera": HALL}
-    assert (await ws(client, **ask))["result"]["count"] == 3
+    want = ["notify.mobile_app_eins", "notify.mobile_app_zwei", "notify.mobile_app_immer"]
+    assert (await ws(client, type=f"{DOMAIN}/data"))["result"]["systems"][0]["camera_targets"] == want  # das Panel zeigt, an wen es geht
+    assert (await ws(client, **ask))["result"]["targets"] == want
     await hass.async_block_till_done()
     assert {name: len(c) for name, c in calls.items()} == {"eins": 1, "zwei": 1, "aus": 0, "immer": 1, "standard": 0}
     # Ein Modus ohne eigenen Push-Schritt meldet an die Empfänger der Art "Alarm": dann bekommen auch sie das Bild
     hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {"home": [step]}})
     await hass.async_block_till_done()
-    assert (await ws(client, **ask))["result"]["count"] == 2
+    assert (await ws(client, **ask))["result"]["targets"] == ["notify.mobile_app_eins", "notify.mobile_app_standard"]
     await hass.async_block_till_done()
     assert {name: len(c) for name, c in calls.items()} == {"eins": 2, "zwei": 1, "aus": 0, "immer": 1, "standard": 1}
+    # Im Panel gewählt: genau dorthin, auch wer sonst kein Bild bekommt; ein Dienst, den es nicht gibt, zählt nicht
+    chosen = await ws(client, **ask, targets=["notify.mobile_app_aus", "notify.mobile_app_weg"])
+    await hass.async_block_till_done()
+    assert chosen["result"]["targets"] == ["notify.mobile_app_aus"] and len(calls["aus"]) == 1 and len(calls["eins"]) == 2
+    assert (await ws(client, **ask, targets=["notify.mobile_app_weg"]))["error"]["code"] == "no_recipients"
+    for bad in ([], ["light.turn_on"], "notify.mobile_app_aus"):
+        assert (await ws(client, **ask, targets=bad))["error"]["code"] == "invalid_format"
 
 
 async def test_a_broken_state_never_stops_the_panel(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
@@ -303,6 +314,14 @@ def test_invalid_camera_settings_are_refused(bad) -> None:
         valid_camera_settings(bad)
 
 
+def test_settings_saved_by_2_48_stay_valid_without_the_storage_limit() -> None:
+    """Der Speicherplatz kam mit 2.49.0: eine gespeicherte Anlage und ein Backup von 2.48 kennen ihn nicht und nehmen den Standard, alles andere bleibt."""
+    old = {**{k: v for k, v in DEFAULT_CAMERA_SETTINGS.items() if k != "max_mb"}, "seconds": 300, "past_seconds": 60}
+    wanted = {**DEFAULT_CAMERA_SETTINGS, "seconds": 300, "past_seconds": 60}
+    assert DEFAULT_CAMERA_SETTINGS["max_mb"] == 500
+    assert cam.settings_of({"camera_settings": old}) == wanted == valid_camera_settings(old)
+
+
 def test_missing_camera_settings_take_the_default() -> None:
     assert valid_camera_settings({}) == DEFAULT_CAMERA_SETTINGS
     assert valid_camera_settings({"every": 0.5})["every"] == 0.5
@@ -332,3 +351,47 @@ async def test_backup_carries_the_choice_never_the_images(hass: HomeAssistant) -
         broken = {**data, "systems": [{**data["systems"][0], "options": {**options, key: value}}]}
         with pytest.raises(vol.Invalid):
             await backup.async_validate(hass, broken)
+
+
+async def test_a_display_name_of_a_camera_counts_everywhere(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    Wunsch des Nutzers 2027-01-01 (2.49.0): "einen Anzeigenamen festlegen … gleiches Prinzip wie bei den Sensoren, gilt überall in Alarmageddon". Panel,
+    Meldung, Protokoll und Wartungszeile nennen ihn; mit ausgeschaltetem "Anzeigenamen verwenden" gilt wieder der Name von Home Assistant.
+    """
+    await add_cameras(hass)
+    entry = await setup_cameras(hass, cameras=[assign(HALL)])
+    client = await hass_ws_client(hass)
+    calls = async_mock_service(hass, "notify", "mobile_app_handy")
+    (await async_get_settings(hass)).notify["alarm_targets"] = ["notify.mobile_app_handy"]
+
+    async def names() -> dict:
+        return (await ws(client, type=f"{DOMAIN}/data"))["result"]["camera_names"]
+
+    assert await names() == {HALL: {"name": "Flur", "real": "Flur", "alias": None}}
+    for entity_id, name in ((HALL, " Treppe   oben "), (ENTRANCE, "Haustür")):
+        assert (await ws(client, type=f"{DOMAIN}/set_display_name", entity_id=entity_id, name=name))["success"]
+    # Auch eine Kamera, die noch zu keiner Anlage gehört, steht unter ihrem Anzeigenamen in der Auswahl
+    assert await names() == {HALL: {"name": "Treppe oben", "real": "Flur", "alias": "Treppe oben"}, ENTRANCE: {"name": "Haustür", "real": "Eingang", "alias": "Haustür"}}
+    assert camera_label(hass, HALL) == "Camera Treppe oben" and entry.runtime_data.cameras.name(HALL) == "Treppe oben"
+    await ws(client, type=f"{DOMAIN}/test_camera", entry_id=entry.entry_id, camera=HALL)
+    await hass.async_block_till_done()
+    assert calls[-1].data["title"] == "Camera Treppe oben"
+    await ws(client, type=f"{DOMAIN}/save_display", use_display_names=False)
+    assert (await names())[HALL] == {"name": "Flur", "real": "Flur", "alias": "Treppe oben"} and camera_label(hass, HALL) == "Camera Flur"
+    await ws(client, type=f"{DOMAIN}/save_display", use_display_names=True)
+    assert (await ws(client, type=f"{DOMAIN}/set_display_name", entity_id=HALL, name=""))["success"]
+    assert (await names())[HALL] == {"name": "Flur", "real": "Flur", "alias": None}
+
+
+async def test_the_display_name_of_a_camera_is_part_of_the_backup(hass: HomeAssistant) -> None:
+    from custom_components.alarmageddon import backup, display_names
+
+    await add_cameras(hass)
+    await setup_cameras(hass, cameras=[assign(HALL)])
+    await display_names.async_set(hass, HALL, "Treppe oben")
+    data = json.loads(json.dumps(await backup.async_export(hass, "2.49.0")))
+    await display_names.async_set(hass, HALL, None)
+    assert camera_label(hass, HALL) == "Camera Flur"
+    await backup.async_restore(hass, await backup.async_validate(hass, data))
+    await hass.async_block_till_done()
+    assert camera_label(hass, HALL) == "Camera Treppe oben"

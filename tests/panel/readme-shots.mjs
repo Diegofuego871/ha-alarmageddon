@@ -285,11 +285,24 @@ for (const lang of ["en", "de"]) {
     await toTools(frame);
     await page.waitForTimeout(700);
   } });
-  await shot(lang, "cameras-config", { tab: "config", height: 1000, query: "&cams=1", prepare: async ({ page, frame }) => {
+  await shot(lang, "cameras-config", { tab: "config", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
     await click('[data-sub="system"]')({ frame });
     await page.waitForTimeout(500);
-    await toElement(frame, ".ag-chap:has(.ag-cams)");
-    await page.waitForTimeout(400);
+    await click('.ag-cams [data-cam="open"]')({ frame });
+    await click('#ag-camlist [data-cam="tab"][data-v="set"]')({ frame });
+    await page.waitForTimeout(900);
+  } });
+  // Ein angehaltenes Live-Bild (2.49.0), zwölf Sekunden zurück
+  await shot(lang, "camera-pause", { tab: "config", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
+    await click('[data-sub="system"]')({ frame });
+    await page.waitForTimeout(500);
+    await click('.ag-cams [data-cam="open"]')({ frame });
+    await click('#ag-camlist [data-cam="live"]')({ frame });
+    await page.waitForTimeout(1200);
+    await click('#ag-camlive [data-cam="hold"]')({ frame });
+    await page.waitForTimeout(1000);
+    for (let i = 0; i < 12; i += 1) await click('#ag-camlive [data-film-act="prev"]')({ frame });
+    await page.waitForTimeout(900);
   } });
   await shot(lang, "camera-film", { tab: "log", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
     await page.waitForTimeout(600);

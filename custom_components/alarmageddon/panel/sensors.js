@@ -3,7 +3,7 @@
 // Änderungen sind ein Entwurf mit "Abbrechen" und "Speichern" (Regel aus ha-device-panel).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, sensorArt, lockView, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, isCamera, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, sensorArt, lockView, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -1234,7 +1234,7 @@ export class SensorsUi {
     const t = (k, v) => esc(this._t(k, v));
     const real = h._realName(f.id);
     h._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("label", "on", `${this._t("aliasTitle")}: ${real}`)}
-      ${chapter(this._t("aliasTitle"), `<label class="ag-pl-field"><input class="ag-input" data-sen="alias-name" maxlength="${ALIAS_MAX}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("aliasTitle")}"><button type="button" class="ag-clear" data-sen="alias-clear" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : ""}`, this._t("aliasHint"))}
+      ${chapter(this._t("aliasTitle"), `<label class="ag-pl-field"><input class="ag-input" data-sen="alias-name" maxlength="${ALIAS_MAX}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("aliasTitle")}"><button type="button" class="ag-clear" data-sen="alias-clear" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : ""}`, this._t(isCamera(f.id) ? "camAliasHint" : "aliasHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-sen="alias-cancel">${ic("close", 18)}${t("cancel")}</button><button class="ag-btn primary" data-sen="alias-save" ${f.busy ? "disabled" : ""}>${ic("floppy", 18)}${t("save")}</button></div></div>`);
   }
 
@@ -1261,6 +1261,7 @@ export class SensorsUi {
       await h._fetch(); // Namen und Plan kommen vom Server: Liste, Karten und Blatt zeichnen danach neu
       // Die Sensoransicht (Stift neben dem Titel, 1.134.0) zeigt den neuen Namen sofort
       if (h.sensorView?.id === f.id && h.sensorView.dlg?.open) h.sensorView.render();
+      if (isCamera(f.id)) h.cameras.renamed();
       h._toast(this._t(name ? "aliasSaved" : "aliasRemoved"));
     } catch (err) {
       f.busy = false;

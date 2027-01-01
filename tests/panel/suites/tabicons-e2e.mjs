@@ -13,7 +13,7 @@ const EXEMPT = [
 ];
 // Leisten, die diese Suite mindestens gesehen haben muss (sonst prüft sie zu wenig)
 const MUST = ["tabs", "mode-", "layout", "view-layout", "view-group", "view-dir", "view-home", "log-pane", "sub", "wf-trigger", "sys-scope", "accprev", "trigger", "action", "op-root",
-  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk", "cam-push_count", "cam-past_always", "cam-all", "film-"];
+  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk", "cam-tabs", "cam-push_count", "cam-past_always", "cam-all", "film-"];
 
 const SCAN = `const EXEMPT=${J(EXEMPT.map(([k]) => k))}; const out=[];
   for (const bar of r.querySelectorAll('.ag-seg')) {
@@ -220,7 +220,11 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-tab="config"]');
     await s.tap('[data-sub="system"]');
     await s.waitFor("return !!r.querySelector('.ag-cams')");
-    await scan(s, "Kapitel Kameras");
+    await s.tap('.ag-cams [data-cam="open"]');
+    await s.tap('#ag-camlist [data-cam="tab"][data-v="set"]');
+    await s.waitFor("return !!r.querySelector('#ag-camlist [data-seg=\"cam-push_count\"]')");
+    await scan(s, "Fenster Kameras, Einstellungen");
+    await s.ev("r.querySelector('#ag-camlist').close(); return 1");
     await s.ev("r.host.cameras.openEdit('camera.eingang'); return 1");
     await s.waitFor("return !!r.querySelector('#ag-camedit [data-seg=\"cam-all\"]')");
     await scan(s, "Fenster einer Kamera");

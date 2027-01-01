@@ -30,7 +30,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       registry[id] = { entity_id: id, area_id: AREAS[id] };
     }
   }
-  const DEFAULTS = { push: true, push_count: 3, push_gap: 3, save: true, every: 1, seconds: 120, keep_days: 30, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
+  const DEFAULTS = { push: true, push_count: 3, push_gap: 3, save: true, every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
   for (const sys of window.__systems) {
     sys.camera_settings = { ...DEFAULTS, ...(sys.camera_settings || {}) };
     sys.cameras = sys.entry_id === "e_haus" && on === "1" ? [
@@ -40,7 +40,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       { entity_id: "camera.flur", all: true, sensors: [], check: true, past: true },
     ] : [];
   }
-  const status = (sys) => Object.fromEntries((sys.cameras || []).map((c) => [c.entity_id, { name: NAMES[c.entity_id] || c.entity_id, checked: iso(12 * 60e3), ok: true, since: null, fails: 0, problem: false,
+  const status = (sys) => Object.fromEntries((sys.cameras || []).map((c) => [c.entity_id, { checked: iso(12 * 60e3), ok: true, since: null, fails: 0, problem: false,
     past: sys.camera_settings.past && c.past !== false, off: false, last: iso(4 * 60e3), last_url: url(draw(KIND[c.entity_id] || "flur", now - 240e3, false, false)), ...(window.__camStatus[c.entity_id] || {}) }]));
   // Bilder eines Alarms: `window.__camStore[Kennung] = { camera: [ms, …] }`
   window.__camStore = window.__camStore || {};
@@ -48,7 +48,16 @@ window.__camSim = ({ params, states, iso, now }) => {
   const err = (code) => ({ code, message: code });
   return {
     registry, status, count,
-    usage: () => ({ bytes: on === "1" ? 24 * 1048576 : 0, max: 500 * 1048576, average: 200 * 1024 }),
+    // Wie der Server: `name` mit "Anzeigenamen verwenden" der Anzeigename
+    names: () => {
+      const aliases = window.__aliases || {};
+      const ids = new Set([...window.__systems.flatMap((s) => (s.cameras || []).map((c) => c.entity_id)), ...Object.keys(aliases).filter((id) => id.startsWith("camera."))]);
+      return Object.fromEntries([...ids].map((id) => [id, { name: (window.__useAliases !== false && aliases[id]) || NAMES[id] || id, real: NAMES[id] || id, alias: aliases[id] || null }]));
+    },
+    used: () => (on === "1" ? 24 * 1048576 : 0),
+    usage: () => ({ average: 200 * 1024, memory: 256 * 1048576, ring: 64 * 1048576 }),
+    // Wer im Alarm das Bild bekommt (2.49.0); window.__camTargets überschreibt es
+    targets: () => window.__camTargets || ["notify.mobile_app_leo", "notify.mobile_app_partnerin"],
     // Ein Alarm mit Eingangsverzögerung und Bildern zweier Kameras; PastVision liefert die 30 Sekunden davor
     record: () => {
       if (on !== "1") return null;
@@ -73,8 +82,22 @@ window.__camSim = ({ params, states, iso, now }) => {
       ] };
     },
     command: async (msg, sys, reload) => {
-      if (!/^alarmageddon\/(save_cameras|test_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
+      if (!/^alarmageddon\/(save_cameras|test_camera|hold_camera|release_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
       window.__camCalls.push(JSON.parse(JSON.stringify(msg)));
+      // Pause im Live-Bild: die Bilder der letzten Sekunden, das letzte zuletzt
+      if (msg.type === "alarmageddon/hold_camera") {
+        if (window.__camHold) throw err(window.__camHold);
+        const end = Date.now();
+        const owner = window.__systems.find((x) => x.cameras.some((c) => c.entity_id === msg.camera));
+        const back = owner.camera_settings.past ? owner.camera_settings.past_seconds : 12;
+        const hold = `hold${(window.__camHolds = (window.__camHolds || 0) + 1)}`;
+        window.__camHeld = hold;
+        return { hold, camera: msg.camera, name: NAMES[msg.camera], end: new Date(end).toISOString(), images: Array.from({ length: back + 1 }, (_x, i) => ({ ms: (i - back) * 1000, url: url(draw(KIND[msg.camera], end + (i - back) * 1000, false)) })) };
+      }
+      if (msg.type === "alarmageddon/release_camera") {
+        if (window.__camHeld === msg.hold) window.__camHeld = null;
+        return { ok: true };
+      }
       if (!sys) throw err("not_found");
       if (msg.type === "alarmageddon/save_cameras") {
         const seen = new Set();
@@ -91,7 +114,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       }
       if (msg.type === "alarmageddon/test_camera") {
         if (window.__camTest) throw err(window.__camTest);
-        return { ok: true, count: 2 };
+        return { ok: true, targets: msg.targets || window.__camTargets || [] };
       }
       if (msg.type === "alarmageddon/recording_images") {
         if (window.__camImagesFail) throw err("unknown_error");
@@ -106,6 +129,13 @@ window.__camSim = ({ params, states, iso, now }) => {
     // Live-Bild (hass.fetchWithAuth): `?once` gleich, `?after=` erst mit einem neuen Bild (hier nach 400 ms)
     fetch: async (path) => {
       const u = new URL(path, location.href);
+      if (u.pathname.includes("/camera_held/")) {
+        window.__camFilms = [...(window.__camFilms || []), u.pathname];
+        await new Promise((ok) => setTimeout(ok, 300));
+        const error = window.__camFilmError || (u.pathname.includes(`/${window.__camHeld}/`) ? "" : "gone");
+        if (error) return { ok: false, status: error === "gone" ? 404 : 503, json: async () => ({ error }), headers: { get: () => null } };
+        return { ok: true, status: 200, blob: async () => new Blob(["film"], { type: "video/mp4" }), headers: { get: () => null } };
+      }
       const id = decodeURIComponent(u.pathname.split("/").pop());
       window.__camFetches.push({ id, query: u.search, at: Date.now() });
       if (u.searchParams.has("after")) await new Promise((ok) => setTimeout(ok, window.__camLiveMs ?? 400));

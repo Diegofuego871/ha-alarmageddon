@@ -6,7 +6,7 @@ eines platzierten Sensors (`mark.name`) trägt denselben Namen, damit Editor, Ab
 schreiben: die Sensor-Einstellungen über `async_set`, der Plan-Editor über das Speichern des Plans (`async_from_plan`).
 
 Nur Anzeige: Fehlertexte und Entitäten nennen weiter den Namen des Sensors (`devices.display_name`); Meldungen nennen seit 1.138.0 den Anzeigenamen
-(`devices.notify_name`, Entscheid des Nutzers 2026-12-04). Nichts hier berührt eine Anlage; die Aufrufer fangen Fehler ab.
+(`devices.notify_name`, Entscheid des Nutzers 2026-12-04). Kameras haben seit 2.49.0 ebenso einen Anzeigenamen, sie stehen auf keinem Plan. Nichts hier berührt eine Anlage; die Aufrufer fangen Fehler ab.
 """
 
 from __future__ import annotations

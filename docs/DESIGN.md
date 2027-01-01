@@ -297,6 +297,8 @@ Zwei oder mehr Knöpfe in einer Zeile teilen sich auf dem Handy die Breite zu gl
 auch auf der Karte des Assistenten. Keine eigenen Breiten oder Ausrichtungen je Zeile; der Text bricht bei sehr breiter Schrift um, ragt nie über den Rand.
 Einzelne Knöpfe untereinander (Umbenennen, Akzentfarbe) sind linksbündig und gleich breit.
 
+Seit 2.49.0 gilt eine Regel für jede `.ag-btnrow` am Handy: zwei genau gleich breite Spalten. Ein einzelner Knopf steht links und reicht bis zur Mitte, nie über die ganze Zeile.
+
 ## Plan der Übersicht (seit 1.112.0, Wunsch und Entscheide des Nutzers vom 2026-12-01, Konzept `docs/KONZEPT-PLAN.md`)
 
 - **Ansicht:** dritte Taste "Plan" der Reiterleiste `Liste | Karten | Plan` (gleitende Kapsel, `data-list-layout`); auf dem Handy in einer eigenen Zeile über der Suche, am Computer in der Zeile der Übersicht. Eine Karte `.ag-pl-card` mit der Stockwerkleiste (Reiterleiste mit Kapsel `data-seg="planfloor"`, Zähler als orange Kapsel, auf dem Handy die Kurznamen), dem Plan und der Legende; rechts (Handy darunter) die Karten "Raum" und "Jetzt aktiv".

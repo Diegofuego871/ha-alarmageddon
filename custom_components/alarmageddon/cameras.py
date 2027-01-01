@@ -54,8 +54,9 @@ from .const import (
     MAX_CAMERAS,
 )
 from .camera_fetch import CameraError, async_still, is_off
+from .camera_hold import get_holds
 from .camera_store import CameraImages, record_key
-from .devices import display_name
+from .devices import display_name, notify_name
 from .past_vision import Frame, get_past_vision
 from .schemas import camera_choice
 
@@ -87,6 +88,15 @@ def cameras_of(options: Any) -> list[dict[str, Any]]:
         out[entity_id] = {"entity_id": entity_id, "all": item.get("all") is not False, "check": item.get("check") is not False,
                           "past": item.get("past") is not False, "sensors": [s for s in sensors if isinstance(s, str)] if isinstance(sensors, list) else []}
     return list(out.values())
+
+
+def camera_names(hass: HomeAssistant, ids: set[str], aliases: dict[str, str]) -> dict[str, dict[str, str | None]]:
+    """
+    Namen der Kameras fürs Panel (2.49.0), wie bei den Sensoren: `name` ist, was es zeigt, `real` der Name in Home Assistant, `alias` der Anzeigename unabhängig
+    vom Schalter "Anzeigenamen verwenden". Auch für Kameras, die gerade zu keiner Anlage gehören, aber einen Anzeigenamen haben (Fenster "Kamera hinzufügen").
+    """
+    wanted = ids | {entity_id for entity_id in aliases if entity_id.startswith("camera.")}
+    return {entity_id: {"name": notify_name(hass, entity_id), "real": display_name(hass, entity_id), "alias": aliases.get(entity_id)} for entity_id in sorted(wanted)}
 
 
 def settings_of(options: Any) -> dict[str, Any]:
@@ -167,7 +177,9 @@ class CameraEngine:
         self.images = images
         self.cameras = cameras_of(entry.options)
         self.settings = settings_of(entry.options)
+        images.limits[entry.entry_id] = self.settings["max_mb"] * 1024 * 1024
         self.vision = get_past_vision(hass, images)
+        self.holds = get_holds(hass)
         self._ctl = controller
         self._recorder = recorder
         self._notifier = notifier
@@ -228,6 +240,9 @@ class CameraEngine:
         for task in (*self._tasks, *([self._checking] if self._checking else [])):
             task.cancel()
         self.images.on_change.pop(self.entry.entry_id, None)
+        # Festgehaltene Bilder gehören keiner Anlage; mit der letzten, die geladen ist, gehen sie
+        if not any(e.state is ConfigEntryState.LOADED for e in self.hass.config_entries.async_entries(DOMAIN) if e is not self.entry):
+            self.holds.release()
         if self.cameras:
             await self._store.async_save(self.status)
 
@@ -445,7 +460,8 @@ class CameraEngine:
                     self._ctl.record("camera", camera=camera.entity_id, name=self.name(camera.entity_id), images=count)
 
     def name(self, entity_id: str) -> str:
-        return display_name(self.hass, entity_id)
+        """Wie die Meldungen: der Anzeigename der Kamera (2.49.0), sonst ihr Name in Home Assistant."""
+        return notify_name(self.hass, entity_id)
 
     # ----- Ein Bild holen -----
 
@@ -462,10 +478,17 @@ class CameraEngine:
         self._good(entity_id, now)
         return data
 
-    async def async_test(self, entity_id: str) -> list[str]:
-        """Testbild an die Empfänger der Alarmmeldung (Knopf im Fenster der Kamera). Wirft CameraError; leere Liste: niemand eingerichtet."""
+    def recipients(self) -> list[str]:
+        """Wer im Alarm das Bild bekommt (für das Panel)."""
+        return self._notifier.camera_recipients() if self._notifier is not None else []
+
+    async def async_test(self, entity_id: str, targets: list[str] | None = None) -> list[str]:
+        """
+        Testbild an die gewählten Empfänger, ohne Wahl an die des Bilds im Alarm. Wirft CameraError; leere Liste: niemand eingerichtet oder keiner der Dienste
+        existiert.
+        """
         data = await self.async_fetch(entity_id)
-        return self._notifier.send_camera(entity_id, data, dt_util.utcnow(), self.images, test=True) if self._notifier is not None else []
+        return self._notifier.send_camera(entity_id, data, dt_util.utcnow(), self.images, test=self.recipients() if targets is None else targets) if self._notifier is not None else []
 
     # ----- Prüfen -----
 
@@ -482,7 +505,7 @@ class CameraEngine:
         for config in self.cameras:
             entity_id = config["entity_id"]
             last = self.images.last(entity_id)
-            out[entity_id] = {"name": self.name(entity_id), **self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
+            out[entity_id] = {**self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
                               "past": self.vision.turning(entity_id) and self._looks_back(config), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
         return out
 
@@ -549,18 +572,23 @@ class CameraEngine:
         self.status[entity_id] = {"checked": now.isoformat(), "ok": old["ok"], "since": since, "fails": old["fails"] + 1, "off": False}
 
 
+@callback
+def engine_of(hass: HomeAssistant, entity_id: str) -> CameraEngine | None:
+    """Die erste geladene Anlage, zu der diese Kamera gehört; None: keine, dann gibt es auch kein Bild."""
+    engines = [e.runtime_data.cameras for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.runtime_data.cameras is not None]
+    return next((e for e in engines if any(c["entity_id"] == entity_id for c in e.cameras)), None)
+
+
 async def async_live(hass: HomeAssistant, entity_id: str, after: datetime, once: bool) -> tuple[str, tuple[datetime, bytes] | None]:
     """
     Ein Bild für das Panel: (Grund, warum es keines gibt, Bild). Nur Kameras einer Anlage. `once` (Kacheln der Übersicht): das Bild des Rads, wenn es dreht,
     sonst das letzte oder ein einzelnes; das Rad dreht deswegen nicht weiter (Kamera mit Batterie).
     """
-    engines = [e.runtime_data.cameras for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.runtime_data.cameras is not None]
-    engine = next((e for e in engines if any(c["entity_id"] == entity_id for c in e.cameras)), None)
-    if engine is None:
+    if (engine := engine_of(hass, entity_id)) is None:
         return "missing", None
     try:
         if not once:
-            frame = await engine.vision.async_watch(entity_id, max(after, dt_util.utcnow() - timedelta(seconds=CAMERA_LIVE_AGE)))
+            frame = await engine.vision.async_watch(entity_id, max(after, dt_util.utcnow() - timedelta(seconds=CAMERA_LIVE_AGE)), engine.settings["past_seconds"])
             return "timeout", tuple(frame) if frame is not None else None
         last = engine.images.last(entity_id)
         if last is None or is_off(hass, entity_id) or (dt_util.utcnow() - last[2]).total_seconds() > CAMERA_LIVE_AGE:

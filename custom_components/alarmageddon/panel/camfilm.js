@@ -4,6 +4,9 @@
 //
 // Das Protokoll zeichnet sich während eines Alarms jede Sekunde neu. Der Film ist darum ein eigenes, bleibendes Element je Alarm: das Protokoll schreibt nur
 // eine leere Stelle (`slot`), `mount` hängt ihn danach wieder hinein. So läuft er weiter, und das Bild verschwindet nie.
+//
+// Derselbe Film zeigt ein angehaltenes Live-Bild (2.49.0, `held`): gezählt wird bis zum Moment der Pause, er beginnt dort und spielt von vorn. Das Fenster
+// gehört cameras.js; zum Herunterladen macht der Server daraus eine Videodatei.
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, errText } = await import(`./common.js${V}`);
@@ -17,6 +20,8 @@ const WAIT_MAX = 4000; // ms: so lange wartet er auf ein Bild, das noch lädt
 const FRESH_MS = 3000; // laufender Alarm: höchstens so oft fragt er nach neuen Bildern
 const URLS_MS = 50 * 60000; // danach holt ein Fehler neue Adressen (sie gelten eine Stunde)
 const THUMBS = [8, 16]; // Vorschaubilder am Handy und am Computer
+const HELD_URL = "/api/alarmageddon/camera_held/";
+export const fullBtn = (label, attrs) => `<button type="button" class="ag-cam-full" ${attrs} title="${esc(label)}" aria-label="${esc(label)}">${ic("fit", 22)}</button>`;
 const PHASE_ICON = { past: "history", entry: "timer", main: "alert", disarmed: "shieldOff", after: "check" };
 
 export class FilmUi {
@@ -45,11 +50,12 @@ export class FilmUi {
       const film = this._film(record);
       film.record = record;
       film.phases = phasesOf(record);
-      if (film.el.parentElement !== slot) slot.appendChild(film.el);
+      if (film.el.parentElement !== slot && this.host.full.film !== record.id) slot.appendChild(film.el); // im Vollbild bleibt er dort
       this._refresh(film);
     }
     for (const [id, film] of this.films) {
-      if (used.has(id)) continue;
+      if (used.has(id) || film.record.held) continue;
+      if (this.host.full.film === id) this.host.full.close(); // der Alarm ist weg, während sein Film im Vollbild lief
       this._pause(film);
       this.films.delete(id);
     }
@@ -57,8 +63,26 @@ export class FilmUi {
   }
 
   stop() {
-    for (const film of this.films.values()) this._pause(film);
-    this.films.clear();
+    for (const [id, film] of this.films) if (!film.record.held) this.drop(id);
+  }
+
+  drop(id) {
+    const film = this.films.get(id);
+    if (!film) return;
+    this._pause(film);
+    this.films.delete(id);
+  }
+
+  // Ein angehaltenes Live-Bild; gibt sein Element zurück. Zuerst steht das Bild im Moment der Pause da
+  held(held) {
+    const fresh = !this.films.has(held.hold);
+    const film = this._film({ id: held.hold, start: held.end, end: held.end, images: held.images.length, held: true });
+    if (fresh) {
+      Object.assign(film, { cams: [{ camera: held.camera, name: held.name, images: held.images }], cam: held.camera, count: held.images.length, loaded: Date.now(), i: held.images.length - 1 });
+      film.el.classList.add("held");
+      this._render(film);
+    }
+    return film.el;
   }
 
   _film(record) {
@@ -117,20 +141,20 @@ export class FilmUi {
   // ----- Zeichnen -----
 
   _phase(film, ms) {
-    if (ms < 0) return "past";
+    if (ms < 0 || film.record.held) return "past";
     const at = new Date(film.record.start).getTime() + ms;
     const hit = film.phases.filter((p) => new Date(p.start).getTime() <= at).at(-1);
     return hit ? hit.phase : film.phases[0]?.phase || "main";
   }
 
-  _phaseName(phase) {
-    return phase === "past" ? "PastVision" : this._t(`zone_${phase}`);
+  _phaseName(film, phase) {
+    return film.record.held ? this._t("camHeld") : phase === "past" ? "PastVision" : this._t(`zone_${phase}`);
   }
 
-  _off(ms) {
+  _off(ms, held = false) {
     const s = Math.round(Math.abs(ms) / 100) / 10;
     const text = s < 60 ? `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: s < 10 ? 1 : 0 }).format(s)} s` : this.host.log._dur(Math.abs(ms));
-    return `${ms < 0 ? "−" : "+"}${text}`;
+    return `${ms < 0 ? "−" : ms || !held ? "+" : ""}${text}`; // angehalten ist "0 s" der Moment der Pause, im Alarm "+0 s" sein Beginn
   }
 
   // Der Schieber zeigt die Phasen nach Zahl der Bilder: so steht der Griff immer genau auf seinem
@@ -165,7 +189,8 @@ export class FilmUi {
 
   _render(film) {
     const t = (k, v) => this._t(k, v);
-    const title = `<div class="ag-film-h">${ic("imgs", 22)}<b>${esc(t("camImagesTitle"))}</b>${film.cams?.length ? this.host._segHtml(`film-${film.record.id}`, film.cams.map((c) => [c.camera, `${c.name} · ${c.images.length}`, "cctv"]), film.cam, `data-film-act="cam" data-v`, "small ag-filmcams") : ""}</div>`;
+    const { held } = film.record;
+    const title = held ? "" : `<div class="ag-film-h">${ic("imgs", 22)}<b>${esc(t("camImagesTitle"))}</b>${film.cams?.length ? this.host._segHtml(`film-${film.record.id}`, film.cams.map((c) => [c.camera, `${this.host.cameras.nameThen(c.camera, c.name)} · ${c.images.length}`, "cctv"]), film.cam, `data-film-act="cam" data-v`, "small ag-filmcams") : ""}</div>`;
     const shots = this._shots(film);
     if (!shots.length) {
       if (!film.cams && !film.error) loaderStart(this.host._root, this.host);
@@ -174,14 +199,16 @@ export class FilmUi {
       return;
     }
     const act = (name, icon, label, cls = "") => `<button type="button" class="ag-iconbtn ag-film-b ${cls}" data-film-act="${name}" title="${esc(label)}" aria-label="${esc(label)}">${ic(icon, name === "play" ? 26 : 22)}</button>`;
-    const thumbs = this._thumbs(film).map((i) => `<button type="button" class="ag-film-th" data-film-act="go" data-i="${i}" data-phase="${this._phase(film, shots[i].ms)}" aria-label="${esc(this._off(shots[i].ms))}"><img src="${esc(shots[i].url)}" alt="" loading="lazy" decoding="async" draggable="false"><span>${esc(this._off(shots[i].ms))}</span></button>`).join("");
+    const thumbs = this._thumbs(film).map((i) => `<button type="button" class="ag-film-th" data-film-act="go" data-i="${i}" data-phase="${this._phase(film, shots[i].ms)}" aria-label="${esc(this._off(shots[i].ms, held))}"><img src="${esc(shots[i].url)}" alt="" loading="lazy" decoding="async" draggable="false"><span>${esc(this._off(shots[i].ms, held))}</span></button>`).join("");
+    // Angehalten stehen die Knöpfe gleich unter dem Schieber, dort wo vorher "Pause" stand; im Protokoll unter den Vorschaubildern
+    const btns = `<div class="ag-btnrow ag-film-btns">${held ? `<button type="button" class="ag-btn" data-film-act="live">${ic("cctv", 18)}${esc(t("camBackLive"))}</button>` : ""}<button type="button" class="ag-btn" data-film-act="load">${ic("download", 18)}${esc(t("camLoad"))}</button>${
+          held ? `<button type="button" class="ag-btn" data-film-act="film" ${shots.length < 2 || film.saving ? "disabled" : ""}>${ic("download", 18)}${esc(t(film.saving ? "camFilmBusy" : "camFilmLoad"))}</button>` : film.record.end ? `<button type="button" class="ag-btn ag-inc-del" data-film-act="del">${ic("trash", 18)}${esc(t("camImagesDelete"))}</button>` : ""}</div>`;
     const speeds = this.host._segHtml(`filmspeed-${film.record.id}`, SPEEDS.map((v) => [String(v), `${v}×`]), String(this.speed), 'data-film-act="speed" data-v', "small ag-filmspeed");
     film.el.innerHTML = `${title}<div class="ag-film-main"><div class="ag-film-l">
-        <div class="ag-cam ag-film-img"><img alt="" draggable="false"><span class="ag-film-ph"></span><span class="ag-cam-b bl ag-film-at"></span></div>
+        <div class="ag-cam ag-film-img"><img alt="" draggable="false"><span class="ag-film-ph"></span><span class="ag-cam-b bl ag-film-at"></span>${fullBtn(t("camFull"), 'data-film-act="full"')}</div>
         <div class="ag-film-ctl">${act("prev", "prev", t("camPrev"))}${act("play", film.playing ? "stop" : "play", t(film.playing ? "rpPause" : "rpPlay"), `ag-film-play ${film.playing ? "ag-running" : ""}`)}${act("next", "next", t("camNext"))}
-          <input type="range" class="ag-film-range" data-film-act="range" min="0" max="${shots.length - 1}" step="1" value="${film.i}" style="--track:${this._track(film)}" aria-label="${esc(t("camScrub"))}"></div></div>
-      <div class="ag-film-r"><div class="ag-film-top"><span class="ag-t2 ag-small ag-film-n"></span>${speeds}</div><div class="ag-film-ths">${thumbs}</div>
-        <div class="ag-btnrow ag-film-btns"><button type="button" class="ag-btn" data-film-act="load">${ic("download", 18)}${esc(t("camLoad"))}</button>${film.record.end ? `<button type="button" class="ag-btn ag-inc-del" data-film-act="del">${ic("trash", 18)}${esc(t("camImagesDelete"))}</button>` : ""}</div></div></div>`;
+          <span class="ag-film-scrub"><input type="range" class="ag-film-range" data-film-act="range" min="0" max="${shots.length - 1}" step="1" value="${film.i}" style="--track:${this._track(film)}" aria-label="${esc(t("camScrub"))}"></span></div></div>
+      <div class="ag-film-r">${held ? btns : ""}<div class="ag-film-top"><span class="ag-t2 ag-small ag-film-n"></span>${speeds}</div><div class="ag-film-ths">${thumbs}</div>${held ? "" : btns}</div></div>`;
     this.host._placePills();
     this._paint(film);
   }
@@ -202,14 +229,14 @@ export class FilmUi {
     const badge = el.querySelector(".ag-film-ph");
     if (badge.dataset.phase !== phase) {
       badge.dataset.phase = phase;
-      badge.innerHTML = `${ic(PHASE_ICON[phase] || "alert", 15)}${esc(this._phaseName(phase))}`;
+      badge.innerHTML = `${ic(film.record.held ? "pause" : PHASE_ICON[phase] || "alert", 15)}${esc(this._phaseName(film, phase))}`;
     }
-    el.querySelector(".ag-film-at").textContent = `${this.host.log._clock(at.toISOString())} · ${this._off(shot.ms)}`;
+    el.querySelector(".ag-film-at").textContent = `${this.host.log._clock(at.toISOString())} · ${this._off(shot.ms, film.record.held)}`;
     el.querySelector(".ag-film-n").textContent = this._t("camImageOf", { n: film.i + 1, count: shots.length });
-    img.alt = `${film.cams.find((c) => c.camera === film.cam)?.name || ""}, ${this._off(shot.ms)}`;
+    img.alt = `${this.host.cameras.nameThen(film.cam, film.cams.find((c) => c.camera === film.cam)?.name)}, ${this._off(shot.ms, film.record.held)}`;
     const range = el.querySelector(".ag-film-range");
     range.value = String(film.i);
-    range.setAttribute("aria-valuetext", this._off(shot.ms));
+    range.setAttribute("aria-valuetext", this._off(shot.ms, film.record.held));
     const list = this._thumbs(film);
     const near = list.reduce((a, b) => (Math.abs(b - film.i) < Math.abs(a - film.i) ? b : a), list[0]);
     for (const b of el.querySelectorAll(".ag-film-th")) b.classList.toggle("on", Number(b.dataset.i) === near);
@@ -218,10 +245,18 @@ export class FilmUi {
   }
 
   _broken(film) {
+    if (film.record.held) return void this._heldGone(film);
     if (Date.now() - film.loaded < URLS_MS || film.busy) return;
     film.stale = true;
     film.at = 0;
     this._refresh(film);
+  }
+
+  // Ein festgehaltenes Bild fehlt: hat es der Server nicht mehr (zehn Minuten ohne Zugriff, Neustart), geht es zurück zum Live-Bild
+  async _heldGone(film) {
+    const url = this._shots(film)[film.i]?.url;
+    const res = await fetch(url).catch(() => null);
+    if (res && res.status === 404 && this.films.get(film.record.id) === film) this.host.cameras.backLive(true);
   }
 
   // ----- Abspielen -----
@@ -338,6 +373,9 @@ export class FilmUi {
       film.count = -1;
       this._refresh(film);
     } else if (act === "load") this._save(film);
+    else if (act === "film") this._saveFilm(film);
+    else if (act === "live") this.host.cameras.backLive();
+    else if (act === "full") this.host.full.show(film.record.held ? null : film.record.id);
     else if (act === "del") this._delete(film);
     return true;
   }
@@ -349,17 +387,64 @@ export class FilmUi {
     return true;
   }
 
-  async _save(film) {
+  // Der Schieber im Vollbild (camfull.js); `part`: 0 bis 1
+  scrub(id, part) {
+    const film = this.films.get(id);
+    if (!film) return;
+    const i = Math.round(part * (this._shots(film).length - 1));
+    if (i !== film.i || film.playing) this._go(film, i);
+  }
+
+  nameOf(id) {
+    const film = this.films.get(id);
+    return film ? this.host.cameras.nameThen(film.cam, film.cams?.find((c) => c.camera === film.cam)?.name) : "";
+  }
+
+  // Aus dem Vollbild zurück an die Stelle im Protokoll; ist der Alarm inzwischen weg, hält der Film an
+  home(id) {
+    const film = this.films.get(id);
+    const slot = [...this.host._root.querySelectorAll(".ag-filmslot[data-film]")].find((x) => x.dataset.film === id);
+    if (film && slot) slot.appendChild(film.el);
+    else this.drop(id);
+  }
+
+  _save(film) {
     const shot = this._shots(film)[film.i];
-    const cam = film.cams.find((c) => c.camera === film.cam);
-    const at = new Date(new Date(film.record.start).getTime() + shot.ms);
+    return this.saveImage(film.cam, shot.url, new Date(new Date(film.record.start).getTime() + shot.ms));
+  }
+
+  // Name einer Datei: Kamera und Zeitpunkt
+  _file(camera, at) {
     const pad = (n) => String(n).padStart(2, "0");
+    return `${camera.slice(7)}-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
+  }
+
+  // Die Videodatei eines angehaltenen Live-Bilds: der Server erstellt sie erst jetzt, das dauert je nach Rechner und Länge
+  async _saveFilm(film) {
+    if (film.saving) return;
+    film.saving = true;
+    this._render(film);
     try {
-      const res = await fetch(shot.url);
+      const res = await this.host._hass.fetchWithAuth(`${HELD_URL}${film.record.id}/film.mp4`);
+      if (!res.ok) throw { code: (await res.json().catch(() => ({}))).error || "failed" };
+      const first = new Date(new Date(film.record.start).getTime() + this._shots(film)[0].ms);
+      this.host.log._download(`${this._file(film.cam, first)}.mp4`, await res.blob(), "video/mp4");
+    } catch (err) {
+      if (err?.code === "gone") {
+        if (this.films.get(film.record.id) === film) this.host.cameras.backLive(true);
+      } else this.host._toast(this._t("camFilmFail"));
+    } finally {
+      film.saving = false;
+      if (this.films.get(film.record.id) === film) this._render(film);
+    }
+  }
+
+  async saveImage(camera, url, at) {
+    try {
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
-      const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
-      this.host.log._download(`${cam.camera.slice(7)}-${stamp}.${{ "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[blob.type] || "jpg"}`, blob, blob.type);
+      this.host.log._download(`${this._file(camera, at)}.${{ "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[blob.type] || "jpg"}`, blob, blob.type);
     } catch (err) {
       this.host._toast(this._t("errGeneric", { message: errText(err) }));
     }

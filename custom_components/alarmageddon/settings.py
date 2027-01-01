@@ -765,7 +765,7 @@ class Settings:
         return lambda: self._listeners.remove(item)
 
 
-DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}\Z")  # lock seit 1.149.0 (Schlösser als Anzeige)
+DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock|camera)\.[a-z0-9_]{1,200}\Z")  # lock seit 1.149.0 (Schlösser als Anzeige), camera seit 2.49.0
 
 
 def clean_display_name(value: Any) -> str | None:
@@ -777,7 +777,7 @@ def clean_display_name(value: Any) -> str | None:
 
 
 def valid_display_names(raw: Any) -> dict[str, str]:
-    """Anzeigenamen aus Ablage, Backup oder Aufruf: nur Sensoren mit gültiger Kennung und gültigem Namen, höchstens MAX_DISPLAY_NAMES. Ungültiges fällt weg."""
+    """Anzeigenamen aus Ablage, Backup oder Aufruf: nur Sensoren, Schlösser und Kameras mit gültiger Kennung und gültigem Namen, höchstens MAX_DISPLAY_NAMES. Ungültiges fällt weg."""
     out: dict[str, str] = {}
     if not isinstance(raw, Mapping):
         return out

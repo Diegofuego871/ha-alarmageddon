@@ -12,6 +12,8 @@ Zwei Wege zum Bild (camera_fetch.py): einzelne Bilder über Home Assistant, oder
 oder die einzelnen Bilder zu lange brauchen. Liefert ein Weg nichts, kommt der andere an die Reihe. Eine Kamera ohne Bild bekommt immer seltener eine
 Anfrage, im Alarm aber weiter im Takt.
 
+Bis zu 5 Minuten zurück (2.49.0, Wunsch des Nutzers): wird der Speicher knapp, fällt nie die Zeit weg, sondern es gibt von früher weniger Bilder (`_thin`).
+
 Ob eine Kamera ausgefallen ist, sagt nur die Prüfung (cameras.py): das Rad meldet Bilder, nie Ausfälle.
 """
 
@@ -30,14 +32,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .camera_fetch import CameraError, async_film, async_still, is_off, ready, stills_from_stream
-from .camera_store import CameraImages
+from .camera_store import CameraImages, ring_total
 from .const import (
     CAMERA_FILM_RETRY,
     CAMERA_LINGER,
     CAMERA_OFF_RETRY,
     CAMERA_RETRY_MAX,
     CAMERA_RING_MAX,
-    CAMERA_RING_TOTAL,
     CAMERA_TIMEOUT,
     CAMERA_VIEW_EVERY,
     CAMERA_VIEW_KEEP,
@@ -178,10 +179,13 @@ class PastVision:
                 return None
         return None
 
-    async def async_watch(self, entity_id: str, after: datetime) -> Frame | None:
-        """Ein Bild für das offene Live-Bild im Panel. Das Rad dreht, solange jemand zusieht (bis kurz nach der letzten Anfrage)."""
+    async def async_watch(self, entity_id: str, after: datetime, keep: float = 0.0) -> Frame | None:
+        """
+        Ein Bild für das offene Live-Bild im Panel. Das Rad dreht, solange jemand zusieht (bis kurz nach der letzten Anfrage), und behält dabei `keep` Sekunden:
+        so lässt sich auch ohne PastVision bis zum Öffnen des Live-Bilds zurückspringen (`camera_hold.py`).
+        """
         ready(self.hass, entity_id)
-        self.want("view", entity_id, CAMERA_VIEW_EVERY)
+        self.want("view", entity_id, CAMERA_VIEW_EVERY, keep)
         self.wheels[entity_id].watched_until = asyncio.get_running_loop().time() + CAMERA_VIEW_KEEP
         return await self.async_next(entity_id, after, CAMERA_TIMEOUT)
 
@@ -290,13 +294,29 @@ class PastVision:
     def _forget(self, wheel: _Wheel, now: datetime) -> None:
         """Alte Bilder wegwerfen; das neueste bleibt immer. Dazu die Grenzen: je Kamera und für alle zusammen (das grösste Rad gibt zuerst her)."""
         limit = now - timedelta(seconds=wheel.keep + wheel.every)
-        while len(wheel.frames) > 1 and (wheel.frames[0].when < limit or wheel.size > CAMERA_RING_MAX):
+        while len(wheel.frames) > 1 and wheel.frames[0].when < limit:
             wheel.size -= len(wheel.frames.popleft().data)
-        while sum(w.size for w in self.wheels.values()) > CAMERA_RING_TOTAL:
+        while len(wheel.frames) > 1 and wheel.size > CAMERA_RING_MAX:
+            self._thin(wheel)
+        while sum(w.size for w in self.wheels.values()) > ring_total():
             biggest = max(self.wheels.values(), key=lambda w: w.size if len(w.frames) > 1 else 0)
             if len(biggest.frames) <= 1:
                 return
-            biggest.size -= len(biggest.frames.popleft().data)
+            self._thin(biggest)
+
+    @staticmethod
+    def _thin(wheel: _Wheel) -> None:
+        """
+        Ein Bild weniger: jenes, das am wenigsten fehlt, nämlich mit der kleinsten Lücke gemessen an seinem Alter. So bleibt die ganze Zeit sichtbar, die letzten
+        Sekunden dicht und von früher weniger. Das erste und das neueste Bild bleiben.
+        """
+        frames = list(wheel.frames)
+        now = frames[-1].when
+        gone = 0 if len(frames) < 3 else min(
+            range(1, len(frames) - 1), key=lambda i: (frames[i + 1].when - frames[i - 1].when) / max(timedelta(seconds=1), now - frames[i].when)
+        )
+        wheel.size -= len(frames[gone].data)
+        del wheel.frames[gone]
 
 
 def get_past_vision(hass: HomeAssistant, images: CameraImages) -> PastVision:

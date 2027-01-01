@@ -35,7 +35,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
-from homeassistant.util import slugify
+from homeassistant.util import dt as dt_util, slugify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -165,7 +165,8 @@ from .const import (
     WIZARD_STEPS,
 )
 from . import battery_guard
-from .cameras import CameraError, cameras_of, settings_of as camera_settings_of
+from .camera_hold import get_holds
+from .cameras import CameraError, camera_names, cameras_of, engine_of, settings_of as camera_settings_of
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
@@ -222,6 +223,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delete_recording_images)
     websocket_api.async_register_command(hass, ws_save_cameras)
     websocket_api.async_register_command(hass, ws_test_camera)
+    websocket_api.async_register_command(hass, ws_hold_camera)
+    websocket_api.async_register_command(hass, ws_release_camera)
     websocket_api.async_register_command(hass, ws_alarm_seen)
     websocket_api.async_register_command(hass, ws_incident_seen)
     websocket_api.async_register_command(hass, ws_delete_incident)
@@ -483,6 +486,15 @@ def _battery_levels(hass: HomeAssistant, sensors: dict[str, Any]) -> dict[str, i
     return out
 
 
+def _camera_targets(entry: ConfigEntry) -> list[str]:
+    """Wer im Alarm das Bild bekommt (2.49.0, Rückmeldung des Nutzers: "nicht klar, wo die hingeht"). Nie ein Fehler."""
+    try:
+        return entry.runtime_data.cameras.recipients() if entry.runtime_data.cameras is not None else []
+    except Exception:  # noqa: BLE001 - nur eine Anzeige
+        _LOGGER.exception("%s: the recipients of the camera images could not be read", entry.title)
+        return []
+
+
 def _camera_status(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     """Stand der Kameras einer Anlage; das letzte Bild als signierte Adresse (für "Kein Bild": es steht abgedunkelt dahinter). Nie ein Fehler."""
     try:
@@ -561,6 +573,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "cameras": cameras_of(entry.options),
                 "camera_settings": camera_settings_of(entry.options),
                 "camera_status": _camera_status(hass, entry),
+                "camera_targets": _camera_targets(entry),
+                "camera_used": images.used(entry.entry_id) if (images := hass.data.get(DATA_CAMERA_IMAGES)) is not None else 0,
                 "monitors": entry.options.get(CONF_MONITORS) or [],
                 # Regeln, die gerade ausserhalb ihrer Grenzen sind: id -> seit wann und welcher Sensor
                 # Vorfälle der Überwachung (1.130.0): der neueste ungelesene, für den orangen Kreis im Kopf
@@ -640,7 +654,9 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "prealarms": [{"id": key, "seconds": seconds, "url": f"{SOUNDS_URL_PATH}/{key}.wav"} for key, seconds in PREALARMS.items()],
         # Eigene Töne des Nutzers (1.39.0): für alle Anlagen und alle Arten von Tönen wählbar
         "custom_sounds": _custom_listing(hass),
-        # Kamerabilder (2.48.0): belegter Platz aller Anlagen, Obergrenze und mittlere Grösse eines Bilds
+        # Namen der Kameras (2.49.0), mit ihrem Anzeigenamen
+        "camera_names": camera_names(hass, {c["entity_id"] for s in systems for c in s["cameras"]}, settings.display_names),
+        # Kamerabilder (2.48.0): mittlere Grösse eines Bilds und der Arbeitsspeicher von PastVision
         "camera_usage": images.usage() if (images := hass.data.get(DATA_CAMERA_IMAGES)) is not None else None,
         # Plan der Übersicht (1.112.0): Stockwerke, Symbole, Räume und Grenzen; ohne Plan leer
         "plans": _plans_payload(hass, msg.get("plan_revs"), msg.get("plan_tag")),
@@ -1586,12 +1602,12 @@ async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) 
 @websocket_api.async_response
 async def ws_set_display_name(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """
-    Anzeigename eines Sensors (1.126.0): ein Name je Sensor für das ganze Panel und den Plan; ein leerer Name entfernt ihn. Nur Anzeige: Entitäten
+    Anzeigename eines Sensors (1.126.0) oder einer Kamera (2.49.0): ein Name für das ganze Panel und den Plan; ein leerer Name entfernt ihn. Nur Anzeige: Entitäten
     und Fehlertexte nennen weiter den Namen des Sensors, Meldungen seit 1.138.0 den Anzeigenamen. Der Name wird geprüft wie ein Name im Plan (Länge), die Kennung muss ein Sensor sein.
     """
     entity_id = msg["entity_id"]
     if not DISPLAY_ENTITY_RE.match(entity_id):
-        connection.send_error(msg["id"], "invalid_entity", "Not a sensor")
+        connection.send_error(msg["id"], "invalid_entity", "Not a sensor or camera")
         return
     name = None
     if msg["name"].strip():
@@ -1817,7 +1833,7 @@ async def ws_recording_images(hass: HomeAssistant, connection, msg: dict[str, An
         return
     listing = images.listing(entry.entry_id, msg["recording"])
     connection.send_result(msg["id"], {"cameras": [
-        {"camera": f"camera.{camera}", "name": display_name(hass, f"camera.{camera}"),
+        {"camera": f"camera.{camera}", "name": notify_name(hass, f"camera.{camera}"),
          "images": [{"ms": shot.ms, "url": images.signed(entry.entry_id, msg["recording"], camera, shot)} for shot in shots]}
         for camera, shots in sorted(listing.items(), key=lambda kv: kv[1][0].ms)
     ]})
@@ -1861,11 +1877,12 @@ async def ws_save_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_camera", vol.Required("entry_id"): str, vol.Required("camera"): vol.All(str, vol.Length(max=210))})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_camera", vol.Required("entry_id"): str, vol.Required("camera"): vol.All(str, vol.Length(max=210)),
+                                   vol.Optional("targets"): vol.All(NOTIFY_TARGETS, vol.Length(min=1))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_test_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Testbild einer Kamera der Anlage an die Empfänger der Alarmmeldung."""
+    """Testbild einer Kamera der Anlage: an die gewählten Empfänger, ohne Wahl an die, die im Alarm das Bild bekommen. Die Antwort nennt, an wen es ging."""
     if (entry := _entry(hass, connection, msg)) is None:
         return
     cameras = entry.runtime_data.cameras
@@ -1873,14 +1890,39 @@ async def ws_test_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         connection.send_error(msg["id"], "not_found", "No such camera")
         return
     try:
-        sent = await cameras.async_test(msg["camera"])
+        sent = await cameras.async_test(msg["camera"], msg.get("targets"))
     except CameraError as err:
         connection.send_error(msg["id"], f"camera_{err.code}", "The camera delivers no image")
         return
     if not sent:
         connection.send_error(msg["id"], "no_recipients", "No recipients")
         return
-    connection.send_result(msg["id"], {"ok": True, "count": len(sent)})
+    connection.send_result(msg["id"], {"ok": True, "targets": sent})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/hold_camera", vol.Required("camera"): vol.All(str, vol.Length(max=210))})
+@websocket_api.require_admin
+@callback
+def ws_hold_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Pause im Live-Bild (2.49.0): die Bilder, die PastVision von dieser Kamera gerade hat, bleiben abrufbar, bis das Panel sie freigibt."""
+    if (engine := engine_of(hass, msg["camera"])) is None:
+        connection.send_error(msg["id"], "not_found", "No such camera")
+        return
+    if not (frames := engine.vision.since(msg["camera"], dt_util.utc_from_timestamp(0))):
+        connection.send_error(msg["id"], "camera_empty", "No images yet")
+        return
+    holds = get_holds(hass)
+    hold = holds.hold(msg["camera"], frames)
+    connection.send_result(msg["id"], {"hold": hold.hold_id, "camera": hold.camera, "name": notify_name(hass, hold.camera), "end": frames[-1].when.isoformat(), "images": holds.listing(hold)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/release_camera", vol.Required("hold"): vol.All(str, vol.Length(max=64))})
+@websocket_api.require_admin
+@callback
+def ws_release_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Zurück zum Live-Bild: die festgehaltenen Bilder gibt niemand mehr aus, ihr Speicher wird frei. Auch ohne sie (schon weg) kein Fehler."""
+    get_holds(hass).release(msg["hold"])
+    connection.send_result(msg["id"], {"ok": True})
 
 
 @websocket_api.websocket_command(

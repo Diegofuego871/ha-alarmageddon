@@ -98,7 +98,7 @@ Die Wiedergabe nimmt den Plan so, wie er am Tag des Alarms war, mit Zahlen für 
 
 ### Kameras und PastVision
 
-Jede Kamera aus Home Assistant kann zu allen oder zu einzelnen Sensoren gehören. Bei einem Alarm folgt ihr Bild der Push-Meldung, und im Protokoll läuft der Alarm als Film ab. **PastVision** behält laufend die letzten Sekunden im Arbeitsspeicher, wie eine Bodycam: Der Film beginnt, bevor der Alarm beginnt. Ein Alarm wartet nie auf eine Kamera.
+Jede Kamera aus Home Assistant kann zu allen oder zu einzelnen Sensoren gehören. Bei einem Alarm folgt ihr Bild der Push-Meldung, und im Protokoll läuft der Alarm als Film ab. **PastVision** behält laufend die letzten Sekunden im Arbeitsspeicher, wie eine Bodycam: Der Film beginnt, bevor der Alarm beginnt. Ein Alarm wartet nie auf eine Kamera. Im Live-Bild hältst du mit "Pause" die letzten Minuten an, springst zurück und lädst sie als Film herunter, auf Wunsch im Vollbild.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-film-de.png" alt="Kamerabilder eines Alarms im Protokoll: grosses Bild, Abspielen, Schieber in den Farben der Phasen und Vorschaubilder" width="100%" loading="lazy"></p>
 

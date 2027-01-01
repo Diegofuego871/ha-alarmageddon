@@ -1015,13 +1015,17 @@ export class LogUi {
     for (const e of entries) {
       const first = e.kind === "camera" && out.find((o) => o.kind === "camera" && o.images === e.images && Math.abs(new Date(e.t).getTime() - new Date(o.t).getTime()) < 15000);
       if (!first) out.push(e);
-      else out[out.indexOf(first)] = { ...first, names: [...(first.names || [first.name]), e.name] };
+      else out[out.indexOf(first)] = { ...first, names: [...(first.names || [this._cameraName(first)]), this._cameraName(e)] };
     }
     return out;
   }
 
+  _cameraName(e) {
+    return String(this.host.cameras.nameThen(e.camera, e.name));
+  }
+
   _cameraText(e) {
-    const names = new Intl.ListFormat(this.host._locale, { type: "conjunction" }).format((e.names || [e.name || e.camera]).map(String));
+    const names = new Intl.ListFormat(this.host._locale, { type: "conjunction" }).format(e.names || [this._cameraName(e)]);
     return this._t(e.names ? "logCameraEach" : "logCameraOne", { names, images: this.host.cameras._n("camImages", e.images) });
   }
 
@@ -1325,7 +1329,7 @@ export class LogUi {
     a.href = URL.createObjectURL(blob);
     a.download = name;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // ein Film (2.49.0) braucht länger als eine Textdatei
   }
 
   exportFile() {

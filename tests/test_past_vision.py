@@ -14,7 +14,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alarmageddon import camera_fetch as cf, past_vision as pv
+from custom_components.alarmageddon import camera_fetch as cf, camera_store as store, past_vision as pv
 from custom_components.alarmageddon.const import CAMERA_LIVE_URL, DATA_CAMERA_IMAGES, DATA_PAST_VISION, DOMAIN
 from custom_components.alarmageddon.past_vision import PastVision
 
@@ -104,6 +104,46 @@ async def test_one_wheel_for_everyone(hass: HomeAssistant) -> None:
     assert fakes[HALL].calls == calls + 1
 
 
+async def test_little_memory_means_fewer_old_images_never_less_time(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Fünf Minuten zurück (2.49.0): reicht der Speicher nicht für alle Bilder, bleibt die ganze Zeit da, die letzten Sekunden dicht, von früher weniger. Gerechnet
+    mit gestellten Zeitpunkten, ohne laufendes Rad.
+    """
+    vision, _fakes = await vision_of(hass)
+    wheel = vision.wheels[HALL] = pv._Wheel(HALL, wants={"a": pv.Want(0.5, 300, False)})
+    now = dt_util.utcnow()
+    monkeypatch.setattr(pv, "CAMERA_RING_MAX", 200 * 100)
+    for number in range(900):  # siebeneinhalb Minuten, ein Bild je halbe Sekunde
+        frame = pv.Frame(now + timedelta(seconds=number / 2), b"x" * 100)
+        wheel.frames.append(frame)
+        wheel.size += 100
+        vision._forget(wheel, frame.when)
+    times = [f.when for f in wheel.frames]
+    assert len(times) == 200 and wheel.size == 200 * 100 and times == sorted(times)
+    assert timedelta(seconds=290) <= times[-1] - times[0] <= timedelta(seconds=301)
+    gaps = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
+    assert max(gaps[-10:]) <= 1 and max(gaps) <= 12
+    vision.wheels.clear()
+
+
+@pytest.fixture
+def fresh_total():
+    """Der Wert gilt für den ganzen Lauf: vor und nach diesem Test neu berechnen."""
+    store.ring_total.cache_clear()
+    yield store.ring_total
+    store.ring_total.cache_clear()
+
+
+def test_the_memory_for_all_cameras_follows_the_machine(monkeypatch, fresh_total) -> None:
+    for pages, wanted in ((2**18, 128), (2**20, 256), (2**24, 256)):  # 1, 4 und 64 GB
+        store.ring_total.cache_clear()
+        monkeypatch.setattr(store.os, "sysconf", lambda name, n=pages: 4096 if name == "SC_PAGE_SIZE" else n)
+        assert store.ring_total() == wanted * 1024 * 1024
+    store.ring_total.cache_clear()
+    monkeypatch.setattr(store.os, "sysconf", lambda _name: -1)  # unbekannt
+    assert fresh_total() == 128 * 1024 * 1024
+
+
 async def test_the_limits_drop_the_oldest_images_first(hass: HomeAssistant, monkeypatch) -> None:
     vision, _fakes = await vision_of(hass)
     size = len(JPEG) + 4
@@ -111,11 +151,11 @@ async def test_the_limits_drop_the_oldest_images_first(hass: HomeAssistant, monk
     vision.want("a", HALL, 0.01, keep=60)
     await run_for(0.15)
     assert len(vision.since(HALL, EPOCH)) == 3
-    monkeypatch.setattr(pv, "CAMERA_RING_TOTAL", 4 * size)
+    monkeypatch.setattr(pv, "ring_total", lambda: 4 * size)
     vision.want("a", ENTRANCE, 0.01, keep=60)
     await run_for(0.15)
     assert sum(w.size for w in vision.wheels.values()) <= 4 * size
-    monkeypatch.setattr(pv, "CAMERA_RING_TOTAL", size)
+    monkeypatch.setattr(pv, "ring_total", lambda: size)
     await run_for(0.05)
     assert [len(w.frames) for w in vision.wheels.values()] == [1, 1]  # das neueste bleibt immer
 

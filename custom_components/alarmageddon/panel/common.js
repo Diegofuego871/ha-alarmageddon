@@ -9,6 +9,7 @@ export const P = {
   img: "M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z",
   imgs: "M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6",
   prev: "M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z",
+  pause: "M14,19H18V5H14M6,19H10V5H6V19Z",
   next: "M16,18H18V6H16M6,18L14.5,12L6,6V18Z",
   disk: "M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12.1,16L11.22,13.77C10.95,13.29 11.11,12.68 11.59,12.4L12.45,11.9C12.93,11.63 13.54,11.79 13.82,12.27L15.74,14.69C17.12,13.59 18,11.9 18,10A6,6 0 0,0 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.08L12.95,12.77L12.09,13.27Z",
   send: "M2,21L23,12L2,3V10L17,12L2,14V21Z",
@@ -54,6 +55,7 @@ export const P = {
   area: "M2,2H8V4H16V2H22V8H20V16H22V22H16V20H8V22H2V16H4V8H2V2M16,8V6H8V8H6V16H8V18H16V16H18V8H16M4,4V6H6V4H4M18,4V6H20V4H18M4,18V20H6V18H4M18,18V20H20V18H18Z",
   minus: "M19,13H5V11H19V13Z",
   floppy: "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z",
+  fitOut: "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z",
   fit: "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z",
   text: "M5,4V7H10.5V19H13.5V7H19V4H5Z",
   orderUp: "M19 7H22L18 3L14 7H17V21H19M2 17H12V19H2M6 5V7H2V5M2 11H9V13H2V11Z",
@@ -784,6 +786,7 @@ export const rowIcon = (name, on = false, cls = "") => `<span class="ag-oav ${on
 export const perModeIcon = (on) => rowIcon("tune", on);
 
 // sub (2.17.1): zweite, kleinere Zeile unter dem Titel (am Handy das Stockwerk) statt eines Trennpunkts im Titel; wie jede Zeile unter einem Titel mit txt()
+export const isCamera = (entityId) => String(entityId || "").startsWith("camera.");
 export const iconTitle = (icon, cls, text, sub = "") => `<h3 class="ag-ttl"><span class="ag-oav ag-ttl-av ${cls}" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}${sub ? ` <small class="ag-ttl-sub">${txt(sub)}</small>` : ""}</span></h3>`;
 // "Was ist im Backup?": Zeilen mit "# " sind Zwischentitel, mit "- " eigene Punkte, alles andere ein Absatz (1.99.0, Wunsch des Nutzers: Punkte einzeln aufzählen)
 export const bkAboutBody = (text) => {

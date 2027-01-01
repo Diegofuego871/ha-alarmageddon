@@ -19,7 +19,9 @@ import asyncio
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 import logging
+import os
 from pathlib import Path
 import re
 import secrets
@@ -47,9 +49,11 @@ from .const import (
     CAMERA_PUSH_MAX,
     CAMERA_PUSH_URL,
     CAMERA_PUSH_VALID,
-    CAMERA_TOTAL_MAX,
+    CAMERA_RING_MAX,
+    CAMERA_RING_TOTAL,
     CAMERA_URL_VALID,
     DATA_CAMERA_IMAGES,
+    DEFAULT_CAMERA_SETTINGS,
 )
 from .events import iso_time
 
@@ -62,7 +66,7 @@ _CAMERA = re.compile(r"\A[a-z0-9_]{1,200}\Z")
 _FILE = re.compile(r"\A(-?[0-9]{1,9})\.(jpg|png|webp|gif)\Z")  # mit Minus: vor dem Alarm (PastVision)
 _TIME = re.compile(r"\A[0-9]{1,13}\Z")  # Millisekunden
 # Nie ausführbar, nie geraten (auch wenn jemand die Adresse direkt öffnet), wie die Planbilder
-_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"}
+HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"}
 
 
 class Shot(NamedTuple):
@@ -108,6 +112,19 @@ def _key_time(key: str) -> datetime | None:
         return None
 
 
+@lru_cache(maxsize=1)
+def ring_total() -> int:
+    """
+    So viel Arbeitsspeicher nimmt PastVision für alle Kameras zusammen höchstens (2.49.0, bis zu 5 Minuten zurück): CAMERA_RING_TOTAL, auf einem kleinen Rechner
+    ein Achtel. Home Assistant darf nie am Speicher scheitern, sonst gibt es gar keinen Alarm.
+    """
+    try:
+        size, pages = os.sysconf("SC_PAGE_SIZE"), os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError):
+        size = pages = -1
+    return min(CAMERA_RING_TOTAL, size * pages // 8) if size > 0 and pages > 0 else CAMERA_RING_TOTAL // 2
+
+
 class CameraImages:
     """Die Bilder aller Anlagen: Verzeichnis im Speicher (nur im Event-Loop geändert), Dateien im Executor."""
 
@@ -118,6 +135,7 @@ class CameraImages:
         self.index: dict[str, dict[str, dict[str, list[Shot]]]] = {}
         # Wer wissen will, dass sich die Zahl der Bilder einer Anlage ausserhalb eines laufenden Alarms geändert hat (Protokoll im Panel)
         self.on_change: dict[str, Callable[[], None]] = {}
+        self.limits: dict[str, int] = {}  # Obergrenze je Anlage in Bytes (Einstellung "max_mb"); ohne Eintrag der Standard
         self.running: set[tuple[str, str]] = set()  # laufende Alarme: sie räumt die Obergrenze nie weg
         self.fetching: dict[str, asyncio.Task] = {}  # laufende Anfrage je Kamera, für alle Anlagen gemeinsam (cameras.py)
         self._mutex = threading.Lock()  # eine Dateiaktion nach der anderen: nie ein Bild nach dem Löschen seines Alarms
@@ -167,9 +185,13 @@ class CameraImages:
         return [s for records in self.index.values() for cameras in records.values() for shots in cameras.values() for s in shots]
 
     def usage(self) -> dict[str, int]:
-        """Belegter Platz auf dem Datenträger, die Obergrenze und die mittlere Grösse eines Bilds (für die Schätzung im Panel)."""
+        """Für die Schätzung im Panel: die mittlere Grösse eines Bilds und der Arbeitsspeicher, den PastVision höchstens nimmt (für alle Kameras, je Kamera)."""
         sizes = [s.size for s in self._shots() if s.data is None]
-        return {"bytes": sum(sizes), "max": CAMERA_TOTAL_MAX, "average": round(sum(sizes) / len(sizes)) if sizes else 0}
+        return {"average": round(sum(sizes) / len(sizes)) if sizes else 0, "memory": ring_total(), "ring": CAMERA_RING_MAX}
+
+    def used(self, entry_id: str) -> int:
+        """Belegter Platz einer Anlage auf dem Datenträger."""
+        return sum(s.size for cameras in self.index.get(entry_id, {}).values() for shots in cameras.values() for s in shots if s.data is None)
 
     def count(self, entry_id: str, record_id: Any) -> int:
         key = record_key(record_id)
@@ -196,13 +218,11 @@ class CameraImages:
         if (entry_id, key) in self._dropped:
             return False
         if memory:
-            if sum(s.size for s in self._shots() if s.data is not None) + len(data) > CAMERA_MEMORY_MAX:
+            if sum(s.size for s in self._shots() if s.data is not None) + len(data) > ring_total() + CAMERA_MEMORY_MAX:
                 return False
             self._insert(entry_id, key, name, Shot(ms, ext, len(data), bytes(data)))
             return True
-        if not self._make_room(len(data)):
-            return False
-        if not await self.hass.async_add_executor_job(self._write, entry_id, key, name, f"{ms}.{ext}", data) or (entry_id, key) in self._dropped:
+        if not await self._store(entry_id, key, name, f"{ms}.{ext}", data) or (entry_id, key) in self._dropped:
             return False
         self._insert(entry_id, key, name, Shot(ms, ext, len(data)))
         return True
@@ -213,21 +233,48 @@ class CameraImages:
         # Dasselbe Bild noch einmal (Alarm nach einem Neuladen in derselben Millisekunde): eines bleibt
         shots[:] = sorted([*(s for s in shots if s.ms != shot.ms), shot], key=lambda s: s.ms)
 
-    def _write(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> bool:
+    async def _store(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> bool:
+        """
+        Ein Bild auf den Datenträger. Fehlt dort der freie Platz, geben zuerst die ältesten Alarme der Anlage ihre Bilder her (2.49.0): das Bild von jetzt ist
+        wichtiger. Reicht auch das nicht (etwas anderes füllt den Datenträger), bleiben sie, und dieses Bild fällt weg.
+        """
+        if not self._make_room(entry_id, len(data)):
+            return False
+        missing = await self.hass.async_add_executor_job(self._write, entry_id, key, name, file, data)
+        if missing > 0:
+            old = self._old(entry_id)
+            if missing > sum(size for _key, size in old):
+                self._warn("there is too little free space")
+                return False
+            for gone, size in old:
+                if missing > 0:
+                    await self.async_drop(entry_id, gone)
+                    missing -= size
+            missing = await self.hass.async_add_executor_job(self._write, entry_id, key, name, file, data)
+            if missing > 0:
+                self._warn("there is too little free space")
+        return missing == 0
+
+    def _old(self, entry_id: str) -> list[tuple[str, int]]:
+        """Die Alarme einer Anlage mit ihrer Grösse, der älteste zuerst, nie ein laufender."""
+        records = self.index.get(entry_id, {})
+        return [(key, sum(s.size for shots in records[key].values() for s in shots if s.data is None)) for key in sorted(records) if (entry_id, key) not in self.running]
+
+    def _write(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> int:
+        """0: geschrieben, -1: nicht (gelöscht oder ein Fehler), sonst so viele Bytes fehlen auf dem Datenträger."""
         with self._mutex:
             if (entry_id, key) in self._dropped:
-                return False
+                return -1
             folder = self.dir / entry_id / key / name
             try:
                 folder.mkdir(parents=True, exist_ok=True)
-                if shutil.disk_usage(folder).free < CAMERA_FREE_MIN:
-                    self._warn("there is too little free space")
-                    return False
+                if (missing := CAMERA_FREE_MIN - shutil.disk_usage(folder).free) > 0:
+                    return missing
                 (folder / file).write_bytes(data)
             except OSError as err:
                 self._warn(type(err).__name__)
-                return False
-            return True
+                return -1
+            return 0
 
     def _warn(self, reason: str) -> None:
         if not self._warned:
@@ -235,22 +282,23 @@ class CameraImages:
             _LOGGER.warning("Camera images of an alarm could not be stored: %s", reason)
 
     @callback
-    def _make_room(self, size: int) -> bool:
-        """Obergrenze für alle Anlagen: die ältesten Alarme geben ihre Bilder her, nie ein laufender."""
-        used = self.usage()["bytes"]
-        old = sorted((key, entry_id) for entry_id, records in self.index.items() for key in records if (entry_id, key) not in self.running)
-        while used + size > CAMERA_TOTAL_MAX and old:
-            key, entry_id = old.pop(0)
-            used -= sum(s.size for shots in self.index[entry_id][key].values() for s in shots if s.data is None)
+    def _make_room(self, entry_id: str, size: int = 0) -> bool:
+        """Obergrenze der Anlage (seit 2.49.0 wählbar, `limits`): die ältesten Alarme geben ihre Bilder her, nie ein laufender."""
+        limit = self.limits.get(entry_id, DEFAULT_CAMERA_SETTINGS["max_mb"] * 1024 * 1024)
+        used = self.used(entry_id)
+        for key, freed in self._old(entry_id):
+            if used + size <= limit:
+                break
+            used -= freed
             self.async_drop(entry_id, key)
-        return used + size <= CAMERA_TOTAL_MAX
+        return used + size <= limit
 
     async def async_flush(self, entry_id: str, record_id: str) -> None:
         """Der Alarm hat ausgelöst: die Bilder der Eingangsverzögerung auf den Datenträger. Was nicht hinpasst, fällt weg."""
         key = record_key(record_id)
         for name, shots in list(self.index.get(entry_id, {}).get(key or "", {}).items()):
             for shot in [s for s in shots if s.data is not None]:
-                stored = self._make_room(shot.size) and await self.hass.async_add_executor_job(self._write, entry_id, key, name, shot.name, shot.data)
+                stored = await self._store(entry_id, key, name, shot.name, shot.data)
                 if (entry_id, key) in self._dropped:
                     return
                 shots[:] = [s._replace(data=None) if s is shot else s for s in shots if s is not shot or stored]
@@ -258,18 +306,20 @@ class CameraImages:
     # ----- Löschen -----
 
     @callback
-    def async_drop(self, entry_id: str, key: str) -> None:
-        """Alle Bilder eines Alarms löschen (`key`: record_key). Sofort aus dem Verzeichnis, die Dateien gleich danach im Executor."""
+    def async_drop(self, entry_id: str, key: str) -> asyncio.Future[None]:
+        """Alle Bilder eines Alarms löschen (`key`: record_key). Sofort aus dem Verzeichnis, die Dateien gleich danach im Executor (darauf wartet, wer will)."""
         if not _ENTRY.match(entry_id) or not _RECORD.match(key):
-            return
+            (done := self.hass.loop.create_future()).set_result(None)
+            return done
         self._dropped.add((entry_id, key))
         cameras = self.index.get(entry_id, {}).pop(key, None)
         if not self.index.get(entry_id):
             self.index.pop(entry_id, None)
         # Auch ohne Eintrag im Verzeichnis: ein Bild, das gerade geschrieben wird, steht noch nicht darin
-        self.hass.async_add_executor_job(self._remove, self.dir / entry_id / key)
+        removed = self.hass.async_add_executor_job(self._remove, self.dir / entry_id / key)
         if cameras:
             self._changed(entry_id)
+        return removed
 
     def _remove(self, folder: Path) -> None:
         with self._mutex:
@@ -307,6 +357,7 @@ class CameraImages:
             when = _key_time(key)
             if key not in keys or when is None or when < limit:
                 self.async_drop(entry_id, key)
+        self._make_room(entry_id)  # eine kleinere Obergrenze gilt gleich, nicht erst beim nächsten Alarm
 
     async def async_remove_entry(self, entry_id: str) -> None:
         """Alle Bilder einer Anlage löschen (Anlage gelöscht oder ihr Protokoll zurückgesetzt)."""
@@ -314,6 +365,7 @@ class CameraImages:
             return
         for key in list(self.index.get(entry_id, {})):
             self.async_drop(entry_id, key)
+        self.limits.pop(entry_id, None)
         await self.hass.async_add_executor_job(self._remove, self.dir / entry_id)
 
     async def async_cleanup(self, known: set[str]) -> None:
@@ -387,7 +439,7 @@ def _images(request: web.Request) -> CameraImages | None:
     return hass.data.get(DATA_CAMERA_IMAGES)
 
 
-def _admin(request: web.Request) -> bool:
+def is_admin(request: web.Request) -> bool:
     user = request.get("hass_user")
     return user is not None and user.is_admin
 
@@ -400,14 +452,14 @@ class CameraImageView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, entry_id: str, recording: str, camera: str, name: str) -> web.Response:
-        if not _admin(request):
+        if not is_admin(request):
             return web.json_response({"error": "unauthorized"}, status=401)
         images = _images(request)
         found = await images.async_read(entry_id, recording, camera, name) if images is not None else None
         if found is None:
             return web.Response(status=404)
         # Ein Bild ändert sich nie: beim Abspielen holt der Browser es nur einmal
-        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
+        return web.Response(body=found[0], content_type=found[1], headers={**HEADERS, "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
 
 
 class CameraLastView(HomeAssistantView):
@@ -418,13 +470,13 @@ class CameraLastView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, camera: str) -> web.Response:
-        if not _admin(request):
+        if not is_admin(request):
             return web.json_response({"error": "unauthorized"}, status=401)
         images = _images(request)
         found = images.last(camera) if images is not None else None
         if found is None:
             return web.Response(status=404)
-        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": "private, no-store"})
+        return web.Response(body=found[0], content_type=found[1], headers={**HEADERS, "Cache-Control": "private, no-store"})
 
 
 class CameraLiveView(HomeAssistantView):
@@ -438,7 +490,7 @@ class CameraLiveView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, camera: str) -> web.Response:
-        if not _admin(request):
+        if not is_admin(request):
             return web.json_response({"error": "unauthorized"}, status=401)
         from .cameras import async_live  # noqa: PLC0415 - cameras.py baut auf dieser Datei auf
 
@@ -449,7 +501,7 @@ class CameraLiveView(HomeAssistantView):
         if found is None:
             return web.json_response({"error": code}, status=404 if code == "missing" else 503)
         when, data = found
-        headers = {**_HEADERS, "Cache-Control": "private, no-store", "X-Image-Time": str(round(when.timestamp() * 1000))}
+        headers = {**HEADERS, "Cache-Control": "private, no-store", "X-Image-Time": str(round(when.timestamp() * 1000))}
         return web.Response(body=data, content_type=MIME[image_ext(data) or "jpg"], headers=headers)
 
 
@@ -465,7 +517,7 @@ class CameraPushView(HomeAssistantView):
         found = images.push_image(name) if images is not None else None
         if found is None:
             return web.Response(status=404)
-        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": "private, no-store"})
+        return web.Response(body=found[0], content_type=found[1], headers={**HEADERS, "Cache-Control": "private, no-store"})
 
 
 async def async_get_images(hass: HomeAssistant) -> CameraImages:

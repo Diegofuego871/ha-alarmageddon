@@ -112,5 +112,34 @@ for (const [lang, mobile, width] of cases) {
   check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+// 2.49.0 (Wünsche des Nutzers 2027-01-01, zwei Bildschirmfotos): auf dem Handy ist jeder Knopf einer Zeile genau halb so breit wie die Zeile, der erste
+// linksbündig, egal ob einer oder zwei dastehen. Ein Kapitel ohne Kamera hatte einen einzelnen Knopf über die ganze Breite, mit Kameras waren die beiden
+// verschieden breit. Geprüft wird jede Zeile .ag-btnrow und dazu, dass überhaupt kein Knopf einer Karte breiter ist: so fällt auch ein neues Kapitel auf.
+const HALF = `const box = arg ? r.querySelector(arg) : r.querySelector('.ag-view'); const vis = (e) => e.getClientRects().length > 0; const bad = []; let rows = 0, single = 0;
+  for (const row of box.querySelectorAll('.ag-btnrow')) { if (!vis(row) || row.closest('dialog:not([open])')) continue; const w = row.getBoundingClientRect(); const b = [...row.querySelectorAll(':scope > .ag-btn')].filter(vis).map((e) => ({ t: e.textContent.trim(), r: e.getBoundingClientRect(), fits: e.scrollWidth <= e.clientWidth + 1 }));
+    if (!b.length) continue; rows += 1; if (b.length === 1) single += 1; const half = (w.width - 8) / 2;
+    if (Math.abs(b[0].r.left - w.left) > 1 || b.some((x) => Math.abs(x.r.width - half) > 1 || !x.fits || x.r.height < 38) || (b.length === 2 && (Math.abs(b[0].r.top - b[1].r.top) > 1 || Math.abs(b[0].r.height - b[1].r.height) > 1))) bad.push(b.map((x) => x.t + ' ' + Math.round(x.r.width) + '/' + Math.round(half) + ' x ' + Math.round(x.r.height) + (x.fits ? '' : ' ragt hinaus'))); }
+  const wide = [...box.querySelectorAll('.ag-card .ag-btn')].filter((e) => vis(e) && !e.closest('dialog') && e.getBoundingClientRect().width > e.closest('.ag-card').clientWidth * 0.56).map((e) => e.textContent.trim());
+  return { rows, single, bad, wide }`;
+for (const [lang, width, query] of [["de", 390, ""], ["de", 488, ""], ["de", 488, "&cams=1&sounds=1&groups=sample&hc=sample"], ["de", 320, "&cams=1"], ["en", 390, "&cams=1"], ["fr", 390, "&cams=1"], ["it", 390, "&cams=1"], ["es", 390, "&cams=1"], ["ru", 390, "&cams=1"]]) {
+  for (const sub of ["system", "notify"]) {
+    const s = await open(browser, { mobile: true, lang, tab: "config", prefs: { sub }, query, size: { width, height: 844 } });
+    await s.waitFor("return !!r.querySelector('.ag-view .ag-btnrow .ag-btn')");
+    await s.page.waitForTimeout(400);
+    const m = await s.ev(HALF, "");
+    check(`${lang}/Handy ${width} px${query ? " (gefüllt)" : ""}: ${sub}: jeder Knopf genau die halbe Zeile, linksbündig, auch ein einzelner; keiner breiter`,
+      m.rows >= (sub === "system" ? 12 : 1) && (sub !== "system" || m.single >= (query ? 5 : 6)) && !m.bad.length && !m.wide.length, JSON.stringify(m));
+    await s.ctx.close();
+  }
+}
+for (const step of ["presets", "code", "notify", "done"]) {
+  const s = await open(browser, { mobile: true, lang: "de", query: `&wizard=open&wzstep=${step}` });
+  await s.waitFor("return !!r.querySelector('.ag-wz .ag-btnrow .ag-btn')");
+  await s.page.waitForTimeout(400);
+  const m = await s.ev(HALF, ".ag-wz");
+  check(`de/Handy: Assistent, Schritt ${step}: jeder Knopf einer Zeile genau die halbe Zeile, linksbündig`, m.rows >= 1 && !m.bad.length, JSON.stringify(m));
+  await s.ctx.close();
+}
+
 await browser.close();
 done();

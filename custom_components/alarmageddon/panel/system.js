@@ -8,7 +8,6 @@ const { soundSrc, dropSoundSrc, stopSound, ic, esc, txt, MODE_KEY, MODE_ICON, er
 const { LANG_NAMES, rememberLang } = await import(`./strings.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
-const { CAM_GROUPS } = await import(`./cameras.js${V}`);
 
 const MAX = 3600;
 // Abstand des Selbsttests in Minuten (seit 1.67.0, Wunsch des Nutzers 2026-11-19: auch Minuten, etwa alle 5 bei scharfer Anlage); wie der Server
@@ -154,7 +153,6 @@ export class SystemUi {
       armCode: Boolean(s.code_arm_required) && Boolean(s.has_code), // Scharfschalten verlangt den Code (im Panel seit 1.89.0, nur mit einem Code)
       ackCode: Boolean(s.code_ack_required) && Boolean(s.has_code), // Quittieren verlangt den Code (nur mit einem Code)
       modeCode: s.code_mode_required !== false && Boolean(s.has_code), // Moduswechsel verlangt den Code (1.88.0, Standard an, nur mit einem Code)
-      cam: { ...(s.camera_settings || {}) }, // Kameras (2.48.0): Bild aufs Handy, Bilder speichern, PastVision, Überwachung
       auto: this.autoOf(this.host._data?.auto_backup),
       // Abstand des Selbsttests (1.65.0, Kapitel HealthCheck; gilt für alle Anlagen, gespeichert in den Benachrichtigungen): nicht scharf und solange
       // eine Anlage scharf ist (Wunsch des Nutzers 2026-11-19: zwei Zeiten); je Zahl und Einheit, gespeichert in Minuten (seit 1.67.0)
@@ -221,7 +219,6 @@ export class SystemUi {
     for (const scope of ALL_MODES) if (Object.keys(a.per[scope]).some((k) => a.per[scope][k] !== d.per[scope][k])) n += 1;
     for (const m of ALL_MODES) if (a.modes[m] !== d.modes[m]) n += 1;
     if (a.always !== d.always) n += 1;
-    for (const keys of CAM_GROUPS) if (keys.some((k) => a.cam[k] !== d.cam[k])) n += 1;
     if (a.monitor !== d.monitor) n += 1;
     if (a.raPer !== d.raPer) n += 1;
     // Je Reiter mit Änderungen zählt einmal (wie bei den Zeiten); ohne den Schalter der gemeinsame Nachalarm
@@ -319,7 +316,7 @@ export class SystemUi {
       + (ra.on ? sub("sysRealarmCount", "sysRealarmCountHint", `<span class="ag-num ${raBad ? "bad" : ""}"><input type="number" min="${REALARM[0]}" max="${REALARM[1]}" step="1" inputmode="numeric" data-sys="realarm-count" value="${esc(Number.isFinite(ra.count) ? ra.count : "")}" aria-label="${esc(this._t("sysRealarmCount"))}"><span class="ag-t2">${esc(this._t("sysRealarmTimes"))}</span></span>`) : "");
     const afterAlarm = chapter(this._t("chapAfterAlarm"), `<div class="ag-pmgroup ag-ragroup ${d.raPer ? "on" : ""}">${raSwitch}${raLine}${card(realarmRows)}</div>`, this._t("chapAfterAlarmHint"));
     const html = chapter(this._t("sysModes"), card(modesRow), this._t("sysModesHint")) + afterAlarm + perMode
-      + this.rt.html(modes) + this._codesHtml(d) + this._customSoundsHtml() + this.host.cameras.chapterHtml(d) + this._healthHtml(d, bad) + this._backupHtml() + this._accentHtml(d) + this._wizardHtml() + this._deleteHtml();
+      + this.rt.html(modes) + this._codesHtml(d) + this._customSoundsHtml() + this.host.cameras.chapterHtml() + this._healthHtml(d, bad) + this._backupHtml() + this._accentHtml(d) + this._wizardHtml() + this._deleteHtml();
     // Beim Tippen nie neu aufbauen (Cursor bliebe nicht stehen), nur bei Schaltern und Auswahl
     h._setHtml(form, html);
     h._placePills();
@@ -1343,18 +1340,16 @@ export class SystemUi {
       // Nachalarm pro Modus (1.89.0): alle Auslöser; eine ungültige Höchstzahl eines ausgeschalteten bleibt beim gespeicherten Wert (sie gilt ja nicht)
       const raBase = this.base(s).ra;
       const realarm_scopes = Object.fromEntries(RA_SCOPES.map((k) => [k, { enabled: d.ra[k].on, count: raOk(d.ra[k].count) ? d.ra[k].count : raBase[k].count }]));
-      const camChanged = JSON.stringify(d.cam) !== JSON.stringify(this.base(s).cam);
       saved = await h._hass.callWS({ type: "alarmageddon/save_system", entry_id: s.entry_id, mode_settings, per_mode_settings: d.perMode,
         home_enabled: d.modes.home, away_enabled: d.modes.away, night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, plan_card: d.planCard, routines: d.routines,
         realarm_enabled: d.realarm, ...(d.realarm ? { realarm_count: d.realarmCount } : {}), realarm_per_mode: d.raPer, ...(d.raPer ? { realarm_scopes } : {}),
-        ...(camChanged ? { camera_settings: d.cam } : {}),
         // Die Schalter zum Code nur mit einem Code: ohne Code lehnt der Server "an" ab, und "Moduswechsel" behält seinen gespeicherten Wert
         // (Standard an), der gilt, sobald ein Code dazukommt
         ...(s.has_code ? codes : {}) });
       Object.assign(s, { per_mode_settings: d.perMode, mode_settings: JSON.parse(JSON.stringify(mode_settings)), night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, plan_card: d.planCard, modes, routines: JSON.parse(JSON.stringify(d.routines)),
         ...(s.has_code ? codes : {}),
         realarm_enabled: d.realarm, ...(d.realarm ? { realarm_count: d.realarmCount } : {}), realarm_per_mode: d.raPer,
-        ...(d.raPer ? { realarm_scopes: { ...(s.realarm_scopes || {}), ...realarm_scopes } } : {}), ...(camChanged ? { camera_settings: { ...d.cam } } : {}) });
+        ...(d.raPer ? { realarm_scopes: { ...(s.realarm_scopes || {}), ...realarm_scopes } } : {}) });
       // Abstand des Selbsttests (1.65.0): nur dieser Wert der Benachrichtigungen, alles andere bleibt, wie es ist
       const stBase = this.base(s);
       const [off, on] = [stMinutes(d.stOff), stMinutes(d.stOn)];

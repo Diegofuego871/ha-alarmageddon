@@ -53,7 +53,7 @@ for (const mobile of [false, true]) {
   await s.waitFor("return !!r.querySelector('.ag-film-range')");
   // Laden
   const [file] = await Promise.all([s.page.waitForEvent("download", { timeout: 5000 }).catch(() => null), s.tap('[data-film-act="load"]')]);
-  check(`${tag}: "Bild laden" legt eine Datei mit Kamera und Zeitpunkt ab`, /\.(jpg|jpeg|png|webp|svg)$/.test(file?.suggestedFilename() || ""), file?.suggestedFilename());
+  check(`${tag}: "Bild herunterladen" legt eine Datei mit Kamera und Zeitpunkt ab`, /\.(jpg|jpeg|png|webp|svg)$/.test(file?.suggestedFilename() || ""), file?.suggestedFilename());
   // Löschen: fragt, danach bleibt der Alarm ohne Bilder
   await s.tap('[data-film-act="del"]');
   check(`${tag}: Löschen fragt zuerst`, await s.waitFor("return !!r.querySelector('#ag-confirm')?.open"));

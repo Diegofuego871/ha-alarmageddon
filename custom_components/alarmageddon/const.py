@@ -81,14 +81,16 @@ CONF_CAMERA_SETTINGS: Final = "camera_settings"
 CAMERA_RE: Final = r"^camera\.[a-z0-9_]{1,200}\Z"
 MAX_CAMERAS: Final = 20
 CAMERA_CHOICES: Final = {
-    "push_count": (1, 3), "push_gap": (3, 5), "every": (0.5, 1, 2, 5, 10), "past_seconds": (10, 30, 60), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
+    "push_count": (1, 3), "push_gap": (3, 5), "every": (0.5, 1, 2, 5, 10), "past_seconds": (10, 30, 60, 120, 180, 300), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
+    "max_mb": (250, 500, 1024, 2048, 5120, 10240),
     "check_minutes": (15, 30, 60, 180, 360, 720, 1440), "fails": (1, 2, 3, 5, 10),
 }
 CAMERA_SWITCHES: Final = ("push", "save", "from_entry", "check", "past", "past_always")
 DEFAULT_CAMERA_SETTINGS: Final = {
-    "push": True, "push_count": 3, "push_gap": 3, "save": True, "every": 1, "seconds": 120, "keep_days": 30, "from_entry": True,
+    "push": True, "push_count": 3, "push_gap": 3, "save": True, "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True,
     "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30,
 }
+DATA_CAMERA_HOLDS: Final = f"{DOMAIN}_camera_holds"  # festgehaltene Ausschnitte des Live-Bilds (camera_hold.py)
 DATA_CAMERA_IMAGES: Final = f"{DOMAIN}_camera_images"  # die Bilder aller Anlagen (camera_store.py)
 DATA_CAMERA_STATUS: Final = f"{DOMAIN}_camera_status"  # Stand der Prüfung je Anlage, übersteht das Neuladen
 CAMERAS_STORE_KEY: Final = f"{DOMAIN}.cameras"  # + ".<entry_id>": derselbe Stand, übersteht den Neustart
@@ -97,19 +99,22 @@ CAMERA_IMAGE_URL: Final = "/api/alarmageddon/camera_image"
 CAMERA_LAST_URL: Final = "/api/alarmageddon/camera_last"
 CAMERA_PUSH_URL: Final = "/api/alarmageddon/camera_push"
 CAMERA_LIVE_URL: Final = "/api/alarmageddon/camera_live"
+CAMERA_HELD_URL: Final = "/api/alarmageddon/camera_held"
+CAMERA_HELD_KEEP: Final = 600  # Sekunden ohne Zugriff, nach denen festgehaltene Bilder wegfallen (camera_hold.py)
+CAMERA_HELD_MAX: Final = 3  # so viele festgehaltene Ausschnitte zugleich
+CAMERA_CLIP_TIMEOUT: Final = 180  # Sekunden, die das Umwandeln in einen Film höchstens braucht
 CAMERA_TIMEOUT: Final = 10  # Sekunden, die ein Bild höchstens braucht
 CAMERA_IMAGE_MAX: Final = 8 * 1024 * 1024  # grösser nimmt die Integration kein Bild an (die Companion App nimmt höchstens 10 MB)
-CAMERA_TOTAL_MAX: Final = 500 * 1024 * 1024  # alle Bilder aller Anlagen; darüber fallen die ältesten Alarme weg
 CAMERA_FREE_MIN: Final = 500 * 1024 * 1024  # so viel Platz bleibt auf dem Datenträger immer frei
-CAMERA_MEMORY_MAX: Final = 128 * 1024 * 1024  # Bilder der Eingangsverzögerung (nur im Speicher, bis der Alarm auslöst)
+CAMERA_MEMORY_MAX: Final = 128 * 1024 * 1024  # Bilder der Eingangsverzögerung (nur im Speicher, bis der Alarm auslöst), dazu die von PastVision (ring_total)
 CAMERA_LAST_MAX: Final = 2 * 1024 * 1024  # letztes Bild je Kamera für die Anzeige "kein Bild", nur im Speicher
 CAMERA_PUSH_VALID: Final = 3600  # Sekunden, die das Bild einer Meldung abrufbar bleibt
 CAMERA_PUSH_MAX: Final = 60  # so viele Bilder von Meldungen höchstens zugleich
 CAMERA_URL_VALID: Final = 3600  # Sekunden, die die Adressen der Bilder im Protokoll gelten
 # PastVision (past_vision.py): die letzten Sekunden jeder Kamera, nur im Arbeitsspeicher
 DATA_PAST_VISION: Final = f"{DOMAIN}_past_vision"
-CAMERA_RING_MAX: Final = 32 * 1024 * 1024  # Bilder je Kamera; darüber fallen die ältesten weg (gemessen: 1080p rund 90 KB je Bild)
-CAMERA_RING_TOTAL: Final = 128 * 1024 * 1024  # dasselbe für alle Kameras zusammen
+CAMERA_RING_MAX: Final = 64 * 1024 * 1024  # Bilder je Kamera (gemessen: 1080p rund 90 KB je Bild, 5 Minuten im Takt von 0.5 s also 54 MB); darüber wird ausgedünnt
+CAMERA_RING_TOTAL: Final = 256 * 1024 * 1024  # dasselbe für alle Kameras zusammen, nie mehr als ein Achtel des Arbeitsspeichers (camera_store.ring_total)
 CAMERA_LINGER: Final = 5  # Sekunden, die ein Rad ohne Anmeldung noch dreht (Neuladen einer Anlage)
 CAMERA_RETRY_MAX: Final = 60  # Sekunden: höchstens so lange Pause, solange eine Kamera kein Bild liefert
 CAMERA_OFF_RETRY: Final = 5  # Sekunden: so oft sieht das Rad nach, ob eine ausgeschaltete Kamera wieder an ist (fragt nur Home Assistant)
@@ -170,7 +175,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 626  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 627  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

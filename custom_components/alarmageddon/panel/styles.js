@@ -1079,7 +1079,6 @@ button.ag-tr-row { cursor: pointer; }
 /* Voreinstellungen gezielt auf Sensoren anwenden (1.91.0, Mockup docs/mockups/voreinstellungen-anwenden-v1, Variante A): Zeile unter der Tabelle der
    Voreinstellungen (Symbol oben links, Text, Knopf; nach "Übernehmen" orange umrandet mit "Noch nicht gespeichert") und das Fenster #ag-papply */
 .ag-wz-presets > .ag-btnrow { display: flex; gap: 8px; margin-top: 12px; }
-:host([narrow]) .ag-wz-presets > .ag-btnrow > .ag-btn { flex: 0 0 calc(50% - 4px); justify-content: center; } /* ein einzelner Knopf: halbe Zeile wie jeder Knopf eines Paars */
 .ag-papplyrow { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-top: 14px; border: 1px solid var(--ag-divider); border-radius: 16px; background: var(--ag-card); }
 .ag-papplyrow > .ag-oav { flex: none; }
 .ag-papplyrow .ag-settx { flex: 1; min-width: 0; min-height: var(--ag-tile); display: flex; flex-direction: column; justify-content: center; }
@@ -1090,8 +1089,6 @@ button.ag-tr-row { cursor: pointer; }
 .ag-papplyrow.chosen { border-color: color-mix(in srgb, var(--ag-warning) 55%, var(--ag-divider)); background: color-mix(in srgb, var(--ag-warning) 6%, var(--ag-card)); }
 :host([narrow]) .ag-papplyrow { flex-wrap: wrap; }
 :host([narrow]) .ag-papplyrow .ag-settx { flex: 1 1 0; }
-:host([narrow]) .ag-papplyrow .ag-btnrow { flex: 1 1 100%; flex-wrap: nowrap; }
-:host([narrow]) .ag-papplyrow .ag-btnrow .ag-btn { flex: 1; justify-content: center; min-width: 0; }
 dialog#ag-papply { width: min(1040px, calc(100vw - 32px)); }
 :host([narrow]) dialog#ag-papply { width: 100vw; max-width: 100vw; }
 :host(:not([narrow])) dialog#ag-papply[open] { height: min(92vh, 900px); }
@@ -1277,7 +1274,13 @@ textarea.ag-input { height: auto; padding: 10px 12px; resize: vertical; }
 :host([narrow]) .ag-rtleaf select.ag-input { flex: 1 1 140px; min-width: 0; }
 :host([narrow]) .ag-rtdev { flex: 1 1 100%; }
 .ag-btnrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-:host([narrow]) .ag-codes .ag-btnrow { justify-content: flex-start; }
+/* Knöpfe einer Zeile auf dem Handy (2.49.0, Wunsch des Nutzers 2027-01-01): jeder ist genau die halbe Zeile breit, linksbündig, egal ob einer oder
+   zwei dastehen. Diese eine Regel gilt für alle .ag-btnrow. Bis 2.48.1 zog "flex: 1" jeden Knopf auf den ganzen freien Platz und die halbe Breite eines
+   einzelnen Knopfs stand nur als Ausnahme bei einzelnen Karten: jedes neue Kapitel mit einem Knopf ging darum wieder über die ganze Breite. Langer Text
+   wird auf schmalen Handys etwas kleiner und bricht dann um, der Knopf wird nie breiter. */
+:host([narrow]) .ag-btnrow { width: 100%; flex: none; margin-left: 0; justify-content: flex-start; }
+:host([narrow]) .ag-btnrow > .ag-btn { flex: 0 0 calc(50% - 4px); max-width: calc(50% - 4px); min-width: 0; box-sizing: border-box; padding: 2px min(12px, 1.6vw); gap: min(8px, 1.4vw); white-space: normal; overflow-wrap: anywhere; text-align: start; line-height: 1.15; font-size: clamp(13px, 3.46vw, 1em); }
+:host([narrow]) .ag-btnrow > .ag-btn > svg { width: clamp(15px, 4.1vw, 18px); height: clamp(15px, 4.1vw, 18px); flex: none; }
 
 #ag-codes .ag-dlg-body { gap: 14px; }
 #ag-codes .ag-fld small { font-size: 12.5px; }
@@ -2095,21 +2098,7 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 .ag-rtsum { align-items: center; flex-wrap: wrap; row-gap: 12px; }
 .ag-rtsum .ag-settx { flex: 1 1 12em; min-width: 0; }
 .ag-rtsum .ag-btnrow { margin-left: auto; }
-:host([narrow]) .ag-rtsum .ag-btnrow { flex: 1 1 100%; margin-left: 0; }
-:host([narrow]) .ag-rtsum .ag-btnrow > .ag-btn { flex: 1 1 0; justify-content: center; } /* gleich breit in jeder Zeile (Routinen, eigene Töne, Codes; 1.64.0): reicht der Platz nicht, behält der längere seinen Text */
-:host([narrow]) .ag-accrow .ag-btnrow, :host([narrow]) .ag-namerow .ag-btnrow { justify-content: flex-start; }
-:host([narrow]) .ag-accrow .ag-btnrow > .ag-btn, :host([narrow]) .ag-namerow .ag-btnrow > .ag-btn { flex: 0 0 auto; }
-/* "Umbenennen" und "Akzentfarbe ändern" untereinander gleich gross, linksbündig (Wunsch des Nutzers 2026-11-28); die Breite deckt beide Sprachen */
-:host([narrow]) .ag-namerow .ag-btnrow > .ag-btn, :host([narrow]) .ag-accrow .ag-btnrow > .ag-btn { min-width: 220px; justify-content: center; }
-:host([narrow]) .ag-langrow > select { min-width: 220px; }
-:host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn > svg { width: 16px; height: 16px; flex: none; }
-:host([narrow]) .ag-wzrow .ag-btnrow:has(> .ag-btn:only-child) { justify-content: flex-start; }
-:host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn:not(:only-child) { white-space: normal; text-align: center; line-height: 1.2; padding-top: 6px; padding-bottom: 6px; } /* breite Schrift (CI): der Text bricht um, statt über den Knopf zu ragen; beide Knöpfe bleiben gleich hoch (Zeile streckt) */
-:host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn:only-child, :host([narrow]) .ag-dangerzone .ag-btnrow > .ag-btn { flex: 0 0 calc(50% - 4px); max-width: calc(50% - 4px); justify-content: center; padding-left: 8px; padding-right: 8px; }
-:host([narrow]) .ag-dangerzone .ag-btnrow { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
-/* Ein einzelner Knopf einer Zeile ("Assistent starten", "Zurücksetzen", "Löschen") ist auf dem Handy genau so gross wie ein Knopf von zweien: die halbe Zeile, linksbündig (Wunsch des Nutzers 2026-11-28: alle Knöpfe gleich gross) */ /* ein einzelner Knopf ("Assistent starten") bleibt linksbündig und so gross wie "Anlage löschen" darunter (1.74.1), nur zwei Knöpfe teilen sich die Zeile */
-:host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn { min-width: 0; padding-left: 8px; padding-right: 8px; gap: 6px; font-size: 14px; } /* "Fortsetzen" und "Nicht mehr anzeigen" teilen sich die Zeile je zur Hälfte wie überall (Wunsch des Nutzers 2026-11-28); bei sehr breiter Schrift bricht der Text um statt über den Rand zu ragen */
-/* Assistent starten: linksbündig und so gross wie "Anlage löschen" darunter, nicht über die ganze Breite (Wunsch des Nutzers 2026-11-21) */
+:host([narrow]) .ag-langrow > select { min-width: calc(50% - 4px); } /* mindestens so breit wie "Umbenennen" und "Akzentfarbe ändern" daneben */
 /* Fenster der eigenen Töne: auf dem Handy stehen die Knöpfe unter dem Namen (wie bei den Routinen), damit der Name Platz hat */
 :host([narrow]) .ag-cs-pop .ag-csrow { flex-wrap: wrap; }
 :host([narrow]) .ag-cs-pop .ag-csrow .ag-settx { flex: 1 1 0; min-width: 0; }
@@ -2567,7 +2556,6 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 .ag-wz-where > .ag-ic, .ag-wz-where > svg { flex: none; margin-top: 2px; }
 .ag-wz-moreopen { justify-content: space-between; }
 .ag-wz-moreopen .ag-settx { flex: 1 1 260px; }
-.ag-wz.narrow .ag-wz-moreopen > .ag-btn { flex: 1 1 100%; justify-content: center; }
 .ag-wz-sum .ag-setrow { align-items: center; }
 .ag-wz-sum .ag-oav { --ag-tile: 38px; color: var(--ag-primary); background: var(--ag-primary-soft); }
 .ag-wz-readyrow { flex-wrap: wrap; }
@@ -3901,6 +3889,18 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-camopt > .ag-seg:has(> button:nth-child(5)) > button { flex: 1; padding: 0 4px; }
 :host([narrow]) .ag-camopt > select { max-width: 190px; min-width: 140px; }
 :host([narrow]) .ag-camnote { flex: 1 1 100%; }
+/* "Wie lang wird der Film?" (2.49.0): Zeitstrahl aus PastVision (türkis) und dem Alarm (rot), dazwischen die Glocke */
+.ag-camfilm { margin-top: 10px; color: var(--ag-text); line-height: 1.45; }
+.ag-camfilm p, .ag-camfilm > .ag-bk-sub + p { margin: 2px 0 0; color: var(--ag-text2); }
+.ag-camline { display: flex; align-items: flex-start; margin: 12px 0 14px; }
+.ag-camline > div { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ag-camline > div::before { content: ""; height: 6px; margin: 9px 0 9px; background: var(--ag-error); border-radius: 0 3px 3px 0; }
+.ag-camline > .past { flex: 2 1 0; }
+.ag-camline > .past::before { background: var(--ag-cam); border-radius: 3px 0 0 3px; }
+.ag-camline > div > small { color: var(--ag-text2); font-size: 12.5px; }
+.ag-camline > div > b { font-size: 13.5px; }
+.ag-camline-bell { width: 24px; height: 24px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; flex: none; }
+:host([narrow]) .ag-camfilm { flex: 1 1 100%; }
 
 /* Fenster */
 :host(:not([narrow])) dialog.ag-camdlg { width: min(1020px, calc(100vw - 32px)); }
@@ -3915,7 +3915,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-camli .ag-cam { border-radius: 10px; }
 :host([narrow]) .ag-camli .ag-cam-msg svg { width: 20px; height: 20px; }
 :host([narrow]) .ag-camli .ag-wf-btns { grid-column: 1 / -1; justify-content: flex-end; }
-:host([narrow]) #ag-camlist .ag-dlg-btns > .ag-btn { flex: 1; justify-content: center; }
+:host([narrow]) :is(#ag-camlist, #ag-camtest, #ag-camedit, #ag-camadd) .ag-dlg-btns > .ag-btn { flex: 1; justify-content: center; }
 .ag-camheadrow { display: flex; align-items: center; gap: 12px; padding-right: 54px; }
 .ag-dlg .ag-camheadrow > h3 { flex: 1; min-width: 0; margin: 0; min-height: 42px; display: flex; align-items: center; font-size: 21px; font-weight: 400; }
 .ag-campks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -3933,16 +3933,17 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-camtwo .ag-chap { margin-top: 0; }
 :host([narrow]) .ag-camtwo { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .ag-cambtns { justify-content: flex-start; margin-top: 12px; }
-:host([narrow]) .ag-cambtns > .ag-btn { flex: 1; justify-content: center; }
 .ag-camsws { padding: 0; margin-top: 12px; border-top: 1px solid var(--ag-divider); }
 .ag-camsws .ag-settx { min-width: 0; }
 .ag-cambel { margin: 10px 2px 12px; line-height: 1.4; }
 .ag-camall { display: flex; }
+/* Fenster mit den Reitern "Kameras" und "Einstellungen" (2.49.0) und "Testbild senden" */
+.ag-seg.ag-camtabs { display: flex; }
+.ag-camset { padding: 0; }
+.ag-camtest-h { margin: 0; line-height: 1.45; } .ag-camtest-h > b { color: var(--ag-text); font-weight: 500; }
 .ag-camall > button { flex: 1; }
 .ag-camtwo .ag-tools { margin: 0; }
-.ag-camtwo .ag-tools > .list-search { flex: 1 1 100%; max-width: none; }
-:host([narrow]) .ag-camsum .ag-btnrow { flex-wrap: nowrap; }
-:host([narrow]) .ag-camsum .ag-btnrow > .ag-btn { padding: 0 10px; gap: 6px; flex: 1 1 auto; }
+.ag-camtwo .ag-tools > .list-search, :host([narrow]) .ag-dlg-body .ag-camtwo .ag-tools > .list-search { flex: 1 1 100%; max-width: none; }
 .ag-elist.ag-camsens { max-height: min(46vh, 400px); margin-top: 12px; }
 :host([narrow]) .ag-elist.ag-camsens { max-height: none; }
 .ag-camarea { padding: 7px 13px; background: var(--ag-subtle); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--ag-divider); }
@@ -3973,6 +3974,19 @@ dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f
 #ag-camlive .ag-tint-cams { --ag-tint: #4fb3bf; }
 :host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1180px, calc(100vw - 32px), calc((100dvh - 330px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); }
 #ag-camlive .ag-campill:not(.ok):not(.err):not(.warn) { background: rgba(255,255,255,.12); color: #e4e4e4; }
+/* Pause im Live-Bild (2.49.0): Knöpfe unter dem Bild; angehalten steht an derselben Stelle der Film, das Bild gleich gross */
+.ag-camctl { display: grid; gap: 10px; }
+.ag-camctl > .ag-btnrow { justify-content: flex-start; }
+.ag-camctl > small { line-height: 1.4; }
+.ag-film.held { border: 0; padding: 0; margin: 0; background: none; }
+.ag-film.held .ag-film-btns { margin: 0 0 12px; }
+/* Titel einer Kamera mit Stift für den Anzeigenamen (2.49.0), wie in der Sensoransicht */
+.ag-camttl-tx { min-width: 0; flex: 1; display: grid; }
+.ag-camttl-n { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ag-camttl-n > span { min-width: 0; overflow-wrap: anywhere; }
+.ag-camttl-tx > small { font-size: 13px; font-weight: 400; line-height: 1.35; }
+.ag-film.held .ag-film-main { grid-template-columns: minmax(0, 1fr); margin-top: 0; gap: 12px; }
+:host(:not([narrow])) .ag-film.held .ag-film-ths { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .ag-camstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 :host([narrow]) .ag-camstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ag-camth { padding: 0; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: transparent; cursor: pointer; display: block; min-width: 0; }
@@ -4012,10 +4026,35 @@ dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f
 .ag-film-btns { margin-top: 12px; justify-content: flex-start; }
 .ag-film-none { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; position: relative; min-height: 90px; text-align: center; }
 .ag-seq-item.cam .ag-mini { background: color-mix(in srgb, var(--ag-cam) 16%, transparent); color: var(--ag-cam); }
-:host([narrow]) .ag-film { padding: 12px; }
+:host([narrow]) .ag-film:not(.held) { padding: 12px; }
 :host([narrow]) .ag-film-main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 :host([narrow]) .ag-film-h > .ag-seg { flex: 1 1 100%; }
 :host([narrow]) .ag-seg.ag-filmspeed { display: flex; width: auto; }
 :host([narrow]) .ag-seg.ag-filmspeed > button { min-width: 46px; min-height: 36px; }
-:host([narrow]) .ag-film-btns > .ag-btn { flex: 1; justify-content: center; padding: 0 10px; }
+/* Vollbild im Querformat (2.49.0, camfull.js): das Bild füllt den Bildschirm, am Handy im Hochformat um 90° gedreht (oben im Bild ist rechts am Handy). Die
+   sicheren Ränder drehen sich mit: links im Bild liegt dann die Aussparung oben am Handy, rechts der Home-Balken */
+.ag-cam-full { position: absolute; right: 6px; bottom: 6px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.ag-cam-full:hover { background: rgba(0,0,0,.8); } .ag-cam-full:focus-visible, .ag-fs-b:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.ag-film-scrub { flex: 1; min-width: 60px; display: flex; }
+dialog.ag-camfull { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; overflow: hidden; }
+dialog.ag-camfull::backdrop { background: #000; }
+#ag-camfull .ag-fs { position: absolute; inset: 0; background: #000; overflow: hidden; --fs-l: max(12px, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)); --fs-r: max(12px, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px)); --fs-t: max(10px, var(--ag-st)); --fs-b: max(10px, var(--ag-sb)); }
+@media (orientation: portrait) and (pointer: coarse) {
+  #ag-camfull .ag-fs { inset: 0 auto auto 100vw; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: rotate(90deg); --fs-l: max(16px, env(safe-area-inset-top, 0px), var(--ag-st)); --fs-r: max(16px, var(--ag-sb)); --fs-t: 10px; --fs-b: 10px; }
+}
+#ag-camfull .ag-fs-pic, #ag-camfull .ag-fs-pic > .ag-cam, #ag-camfull .ag-fs .ag-film, #ag-camfull .ag-fs .ag-film-img { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; }
+#ag-camfull .ag-fs .ag-film-main, #ag-camfull .ag-fs .ag-film-l { display: contents; } #ag-camfull .ag-fs .ag-film-h, #ag-camfull .ag-fs .ag-film-r, #ag-camfull .ag-fs .ag-cam-full { display: none; }
+#ag-camfull .ag-fs .ag-cam-b.tl, #ag-camfull .ag-fs .ag-film-ph { left: var(--fs-l); top: var(--fs-t); } #ag-camfull .ag-fs .ag-cam-b.bl { left: var(--fs-l); bottom: calc(var(--fs-b) + 12px); font-size: 14px; }
+#ag-camfull .ag-fs.film .ag-cam-b.bl { bottom: calc(var(--fs-b) + 62px); }
+#ag-camfull .ag-fs .ag-film-ctl { position: absolute; z-index: 2; left: var(--fs-l); right: calc(var(--fs-r) + 116px); bottom: var(--fs-b); margin: 0; }
+#ag-camfull .ag-fs .ag-film-ctl > .ag-iconbtn { background: rgba(0,0,0,.6); border-color: rgba(255,255,255,.25); color: #fff; } #ag-camfull .ag-fs .ag-film-ctl > .ag-film-play { background: var(--ag-primary); } #ag-camfull .ag-fs .ag-film-ctl > .ag-film-play.ag-running { background: var(--ag-error); }
+#ag-camfull .ag-fs .ag-film-scrub { touch-action: none; cursor: pointer; } #ag-camfull .ag-fs .ag-film-range { pointer-events: none; margin: 0; }
+#ag-camfull .ag-fs-name { position: absolute; z-index: 2; right: var(--fs-r); top: var(--fs-t); max-width: 50%; padding: 4px 12px; border-radius: 999px; background: rgba(0,0,0,.6); font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ag-camfull .ag-fs-bar { position: absolute; z-index: 3; right: var(--fs-r); bottom: var(--fs-b); display: flex; gap: 10px; }
+#ag-camfull .ag-fs.film:not(:has([data-cam="back-live"])) .ag-film-ctl { right: calc(var(--fs-r) + 62px); }
+#ag-camfull .ag-fs-b { width: 50px; height: 50px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+/* Marken und Meldung: ein feiner Rand, sonst endet die Marke auf dem schwarzen Streifen neben dem Bild scheinbar mittendrin; die Meldung oben, unten steht der Schieber */
+#ag-camfull .ag-fs .ag-cam-b, #ag-camfull .ag-fs-name { box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+#ag-camfull .ag-toast { top: calc(var(--fs-t) + 40px); bottom: auto !important; }
+#ag-camfull .ag-fs.bare :is(#ag-camfull .ag-fs-bar, #ag-camfull .ag-fs-name, .ag-film-ctl, .ag-cam-b, .ag-film-ph) { visibility: hidden; }
 `;

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -63,7 +64,7 @@ async def test_restart_reads_the_folder_and_ignores_everything_else(hass: HomeAs
     await again.async_load()
     assert list(again.index) == ["anlage1"]
     assert [s.name for s in again.listing("anlage1", record)["flur"]] == ["0.jpg", "3000.jpg", "12000.jpg"]
-    assert again.usage()["bytes"] == 3 * len(JPEG) and again.usage()["average"] == len(JPEG)
+    assert again.used("anlage1") == 3 * len(JPEG) and again.usage()["average"] == len(JPEG)
     assert await again.async_read("anlage1", cs.record_key(record), "flur", "3000.jpg") == (JPEG, "image/jpeg")
     # Was nicht im Verzeichnis steht, gibt es nicht, auch wenn die Datei da ist
     assert await again.async_read("anlage1", cs.record_key(record), "flur", "notiz.txt") is None
@@ -87,19 +88,61 @@ async def test_nothing_else_is_written(hass: HomeAssistant, entry, record, camer
 async def test_the_limit_drops_the_oldest_alarm_never_the_running_one(hass: HomeAssistant, monkeypatch) -> None:
     await setup_cameras(hass, cameras=[])
     store = await store_of(hass)
-    monkeypatch.setattr(cs, "CAMERA_TOTAL_MAX", 3 * len(JPEG))
+    store.limits["anlage1"] = 3 * len(JPEG)
     old, middle, new = record_id(3), record_id(2), record_id(1)
     store.running.add(("anlage1", cs.record_key(old)))
-    for entry, record in (("anlage1", old), ("anlage2", middle), ("anlage1", new)):
+    other = record_id(4)
+    for entry, record in (("anlage2", other), ("anlage1", old), ("anlage1", middle), ("anlage1", new)):
         assert await store.async_add(entry, record, HALL, 0, JPEG)
     latest = record_id()
     assert await store.async_add("anlage1", latest, HALL, 0, JPEG)
-    assert store.count("anlage2", middle) == 0  # der älteste, der nicht läuft, egal in welcher Anlage
+    assert store.count("anlage1", middle) == 0  # der älteste, der nicht läuft
     assert store.count("anlage1", old) == store.count("anlage1", new) == 1
+    assert store.count("anlage2", other) == 1  # jede Anlage hat ihre eigene Obergrenze (2.49.0)
     # Nur noch laufende: dann kommt kein Bild mehr dazu, statt dass eines verschwindet
     store.running |= {("anlage1", cs.record_key(r)) for r in (new, latest)}
     assert not await store.async_add("anlage1", latest, HALL, 1000, JPEG)
     assert store.count("anlage1", latest) == 1
+
+
+async def test_a_smaller_limit_counts_at_once(hass: HomeAssistant) -> None:
+    """Der Nutzer stellt weniger Speicherplatz ein (2.49.0): beim Laden gehen die ältesten Alarme, nicht erst beim nächsten Alarm."""
+    await setup_cameras(hass, cameras=[])
+    store = await store_of(hass)
+    records = [record_id(n) for n in (3, 2, 1)]
+    for record in records:
+        assert await store.async_add("anlage1", record, HALL, 0, JPEG)
+    store.limits["anlage1"] = 2 * len(JPEG)
+    store.async_prune("anlage1", set(records), 365, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert [store.count("anlage1", r) for r in records] == [0, 1, 1] and store.used("anlage1") == 2 * len(JPEG)
+
+
+async def test_on_a_full_disk_the_oldest_alarms_give_way(hass: HomeAssistant, monkeypatch, caplog) -> None:
+    """
+    Fehlt freier Platz (2.49.0), zählt der Alarm von jetzt mehr als der älteste. Reicht auch alles Alte nicht, füllt etwas anderes den Datenträger: dann bleiben
+    die alten Bilder, statt dass beide verloren gehen.
+    """
+    await setup_cameras(hass, cameras=[])
+    store = await store_of(hass)
+    old, middle, running, now = record_id(3), record_id(2), record_id(4), record_id()
+    store.running.add(("anlage1", cs.record_key(running)))
+    for record in (running, old, middle):
+        assert await store.async_add("anlage1", record, HALL, 0, JPEG)
+    size = len(JPEG)
+    spare = 0  # so viel fehlt, ohne etwas zu löschen
+
+    def usage(_path) -> SimpleNamespace:
+        on_disk = len(list(store.dir.rglob("*.jpg"))) * size
+        return SimpleNamespace(free=cs.CAMERA_FREE_MIN + 3 * size - on_disk - spare)
+
+    monkeypatch.setattr(cs.shutil, "disk_usage", usage)
+    spare = size
+    assert await store.async_add("anlage1", now, HALL, 0, JPEG)
+    assert [store.count("anlage1", r) for r in (running, old, middle, now)] == [1, 0, 1, 1]
+    spare = 50 * size
+    assert not await store.async_add("anlage1", now, HALL, 1000, JPEG)
+    assert [store.count("anlage1", r) for r in (running, middle, now)] == [1, 1, 1] and "too little free space" in caplog.text
 
 
 async def test_a_full_disk_keeps_its_reserve(hass: HomeAssistant, monkeypatch, caplog) -> None:
@@ -121,10 +164,11 @@ async def test_a_write_error_is_no_image(hass: HomeAssistant, monkeypatch) -> No
 async def test_memory_has_its_own_limit(hass: HomeAssistant, monkeypatch) -> None:
     await setup_cameras(hass, cameras=[])
     store = await store_of(hass)
-    monkeypatch.setattr(cs, "CAMERA_MEMORY_MAX", 2 * len(JPEG))
+    monkeypatch.setattr(cs, "CAMERA_MEMORY_MAX", len(JPEG))
+    monkeypatch.setattr(cs, "ring_total", lambda: len(JPEG))  # was PastVision davor schon hat, findet immer Platz
     record = record_id()
     assert [await store.async_add("anlage1", record, HALL, ms, JPEG, memory=True) for ms in (0, 1, 2)] == [True, True, False]
-    assert store.usage()["bytes"] == 0  # der Speicher zählt nicht als belegter Platz
+    assert store.used("anlage1") == 0  # der Speicher zählt nicht als belegter Platz
     assert (await store.async_read("anlage1", cs.record_key(record), "flur", "1.jpg")) == (JPEG, "image/jpeg")
 
 
@@ -140,7 +184,7 @@ async def test_an_image_written_after_the_deletion_never_stays(hass: HomeAssista
     await store.async_flush("anlage1", record)
     store.index.clear()
     assert not await store.async_add("anlage1", record, HALL, 1, JPEG)
-    assert not store._write("anlage1", cs.record_key(record), "flur", "2.jpg", JPEG)
+    assert store._write("anlage1", cs.record_key(record), "flur", "2.jpg", JPEG) == -1
     await run_for(0.05)
     assert not list(store.dir.rglob("*.jpg"))
 

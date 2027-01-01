@@ -1059,7 +1059,7 @@ export class WizardUi {
         ${msgRow("alarm", "wzTestMsgAlarm")}${msgRow("maintenance", "wzTestMsgMaint")}
         <div class="ag-setrow ag-wz-readyrow">${rowIcon("shieldCheck", true, "ag-ntone ok")}<div class="ag-settx"><b>${esc(this._t("wzReady"))}</b><small>${txt(this._t("wzReadyHint"))}</small></div><div class="ag-ready">${ready}</div></div></div>`)}
       ${chapter(this._t("wzMore"), `<div class="ag-card ag-setlist ag-wz-more">${more}
-        <div class="ag-setrow ag-wz-moreopen">${rowIcon("cog")}<div class="ag-settx"><small>${txt(this._t("wzMoreOpenHint"))}</small></div><button class="ag-btn" data-wz="settings" ${this.busy ? "disabled" : ""}>${ic("cog", 18)}${esc(this._t("wzMoreOpen"))}</button></div></div>`, this._t("wzMoreHint"))}`;
+        <div class="ag-setrow ag-wz-moreopen">${rowIcon("cog")}<div class="ag-settx"><small>${txt(this._t("wzMoreOpenHint"))}</small></div><div class="ag-btnrow"><button class="ag-btn" data-wz="settings" ${this.busy ? "disabled" : ""}>${ic("cog", 18)}${esc(this._t("wzMoreOpen"))}</button></div></div></div>`, this._t("wzMoreHint"))}`;
   }
 
   // ----- Fenster "Später" und "Offene Änderungen" -----

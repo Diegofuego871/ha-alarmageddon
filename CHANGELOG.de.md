@@ -7,7 +7,33 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.49.0] - 2027-01-01
+
+Kameras, zweiter Teil: das Live-Bild anhalten und zurückspulen, im Vollbild, mit bis zu 5 Minuten Vergangenheit, und aufgeräumte Einstellungen.
+
+### Hinzugefügt
+
+- **Pause im Live-Bild:** "Pause" hält fest, was die Kamera gerade gesehen hat. Spring zurück, spiel es ab, lade ein Bild oder alles zusammen als Film (MP4) herunter.
+- **Vollbild im Querformat:** für das Live-Bild, das Angehaltene und den Film eines Alarms. Hältst du das Handy hochkant, ist das Bild gedreht, auch bei gesperrter Drehung; am Computer ist es das echte Vollbild.
+- **PastVision bis 5 Minuten:** zusätzlich zu 10 Sekunden, 30 Sekunden und 1 Minute gibt es 2, 3 und 5 Minuten. Das braucht mehr Arbeitsspeicher (höchstens 64 MB je Kamera und 256 MB für alle zusammen, auf einem kleinen Rechner höchstens ein Achtel); reicht er nicht, gibt es von weiter zurück weniger Bilder.
+- **Speicherplatz wählbar:** 250 MB, 500 MB, 1, 2, 5 oder 10 GB je Alarmanlage. Die Backups von Home Assistant enthalten die Bilder und wachsen mit.
+- **Anzeigename je Kamera:** der Stift am Titel einer Kamera, gleich wie bei den Sensoren. Er gilt im Panel, im Protokoll und in den Meldungen.
+- **Testbild mit Empfängern:** du siehst, wer im Alarm das Bild bekommt, und wählst, an wen das Testbild geht.
+- **"Wie lang wird der Film?":** eine Erklärung zum Aufklappen zeigt mit deinen Werten, was die Zeit vor dem Alarm und die Zeit ab dem Alarm bedeuten und was bei mehreren Alarmen geschieht.
+
+### Geändert
+
+- **Kapitel "Kameras":** es hat nur noch die Knöpfe "Hinzufügen" und "Einstellungen". Die Liste der Kameras und alle Einstellungen stehen in einem eigenen Fenster mit zwei Reitern.
+- **Grenze je Alarmanlage:** der Speicherplatz für Kamerabilder gilt jetzt je Alarmanlage, bisher galten 500 MB für alle zusammen. Mindestens 500 MB bleiben auf dem Datenträger immer frei.
+
+### Behoben
+
+- **Knöpfe am Handy:** ein einzelner Knopf ist nur noch eine halbe Zeile breit und steht links, zwei Knöpfe teilen sich die Zeile genau in der Mitte, überall im Panel.
+- **Marke "Live":** beim Öffnen stand sie kurz auf dem letzten gespeicherten Bild. Jetzt erscheint sie erst mit dem ersten Bild von jetzt.
+
 ## [2.48.1] - 2027-01-01
+
+Nicht veröffentlicht; enthalten in 2.49.0.
 
 Meldungen, die ein iPhone unterwegs nie erreichten, kommen jetzt an, darunter das Kamerabild.
 
@@ -4883,7 +4909,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.48.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.1
+[2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
