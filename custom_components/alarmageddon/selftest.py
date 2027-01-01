@@ -95,7 +95,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
     "rule_damaged", "monitor_siren", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
-    "camera_failed",
+    "camera_failed", "camera_gone",
 )
 DELIVERY_CODES = ("delivery_failed", "delivery_overdue")  # eigene Meldungsart "delivery" (Empfangsprüfung)
 CAMERA_CODES = ("camera_failed",)  # eigene Meldungsart "camera" (2.48.0): eine Kamera liefert kein Bild
@@ -286,6 +286,22 @@ def _workflow_steps(options: Any, active: set[str]) -> Iterator[tuple[dict[str, 
                         yield inner, {"area": "workflow", "list": name, "trigger": trigger, "step": index, "sub": sub}
 
 
+def _message_targets(options: Any, trigger: Any) -> list[str]:
+    """Eigene Empfänger der Push-Schritte eines Alarmablaufs: an sie gehen dort auch die Kamerabilder ohne eigene Empfänger (notify.camera_targets)."""
+    return [t for step, place in _workflow_steps(options, {trigger}) if place["list"] == "alarm" and step.get("type") == "notify" for t in step.get("targets") or [] if isinstance(t, str)]
+
+
+def _check_cameras(c: _Collector, step: dict[str, Any], place: dict[str, Any], default_targets: list[str], options: Any) -> None:
+    """Aktion "Kamerabilder ans Handy" (2.51.0): Empfänger wie bei einer Meldung, und jede gewählte Kamera gehört (noch) zur Anlage."""
+    c.recipients(step.get("targets"), place, default_targets or (_message_targets(options, place["trigger"]) if place["list"] == "alarm" else []))
+    known = {camera["entity_id"] for camera in cameras_of(options)}
+    if not known:
+        c.add("camera_gone", "", place, reason="none")
+        return
+    for camera in [x for x in step.get("cameras") or [] if isinstance(x, str) and x not in known]:
+        c.add("camera_gone", camera, place, entity_id=camera, role="camera", reason="gone")
+
+
 def _check_step(c: _Collector, step: dict[str, Any], place: dict[str, Any], default_targets: list[str]) -> None:
     kind = step.get("type")
     if kind == "action":
@@ -347,6 +363,8 @@ def check_entry(hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], no
     alarm_targets = list(cfg.get("alarm_targets") or [])
     for step, place in _workflow_steps(options, active):
         _check_step(c, step, place, alarm_targets)
+        if step.get("type") == "camera":
+            _check_cameras(c, step, place, alarm_targets, options)
     # Eigene Meldung "Alarm endet" und die festen Meldungen des Reiters Aktionen: nur eigene Empfänger (ohne gilt die Gruppe oben)
     end = options.get(CONF_WORKFLOW_END)
     for trigger, value in (end.items() if isinstance(end, dict) else ()):

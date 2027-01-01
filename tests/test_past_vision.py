@@ -504,7 +504,7 @@ def times(hass: HomeAssistant, entry, camera: str = "flur") -> list[int]:
 
 async def test_an_alarm_begins_with_the_seconds_before_it(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past_seconds": 30, "push": False})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30})
     past(entry)
     await run_for(0.3)
     assert fakes[HALL].calls > 3 and hass.data[DATA_CAMERA_IMAGES].index == {}  # ohne Alarm liegt nichts in der Ablage
@@ -525,7 +525,7 @@ async def test_an_alarm_begins_with_the_seconds_before_it(hass: HomeAssistant) -
 
 async def test_only_the_chosen_seconds_and_cameras(hass: HomeAssistant) -> None:
     await add_cameras(hass)
-    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE, past=False)], settings={"past_seconds": 30, "push": False})
+    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE, past=False)], settings={"past_seconds": 30})
     entry.runtime_data.cameras.settings["past_seconds"] = 0.1
     past(entry)
     await run_for(0.4)
@@ -540,7 +540,7 @@ async def test_only_the_chosen_seconds_and_cameras(hass: HomeAssistant) -> None:
 async def test_without_the_time_before_images_begin_with_the_alarm(hass: HomeAssistant) -> None:
     """PastVision mit "Vor dem Alarm: nichts" (2.50.0): die Kamera sendet nicht laufend, der Alarm ist trotzdem gespeichert."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past_seconds": 0, "push": False})
+    entry = await setup_cameras(hass, settings={"past_seconds": 0})
     past(entry)
     await run_for(0.1)
     assert entry.runtime_data.cameras.vision.wheels == {} and fakes[HALL].calls == 0
@@ -586,14 +586,14 @@ async def test_only_while_armed(hass: HomeAssistant) -> None:
 async def test_the_first_image_of_the_message_is_ready(hass: HomeAssistant) -> None:
     """Die Verbindung steht schon: das Bild geht hinaus, auch wenn die Kamera genau jetzt nicht antwortet."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"past_seconds": 30})
+    entry = await setup_cameras(hass, settings={"past_seconds": 30}, push={})
     past(entry)
     await run_for(0.1)
     fakes[HALL].mode = fakes[ENTRANCE].mode = "hang"
     await run_for(0.05)
     engine = entry.runtime_data.cameras
     taken: list = []
-    engine._notifier = SimpleNamespace(send_camera=lambda camera, data, when, images: taken.append((camera, when)) or ["handy"])
+    engine._notifier = SimpleNamespace(camera_targets=lambda *_args: ["handy"], send_camera=lambda camera, data, when, *_args, **_more: taken.append((camera, when)) or ["handy"])
     await call(hass, "alarm_arm_away")
     hass.states.async_set(FRONT_DOOR, "on")
     await settle(hass)

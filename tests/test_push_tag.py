@@ -46,7 +46,7 @@ def _tags(calls: list) -> list[str]:
 async def test_the_image_of_a_camera_with_a_long_name_reaches_an_iphone(hass: HomeAssistant, phone) -> None:
     camera = "camera.aussenkamera_einfahrt_hohe_aufloesung"
     await add_cameras(hass, "Aussenkamera Einfahrt hohe Aufloesung")
-    await setup_cameras(hass, cameras=[assign(camera)], settings={"push_count": 1})
+    await setup_cameras(hass, cameras=[assign(camera)], push={"images": 1})
     await call(hass, "alarm_arm_away")
     hass.states.async_set(WINDOW, "on")
     await settle(hass)

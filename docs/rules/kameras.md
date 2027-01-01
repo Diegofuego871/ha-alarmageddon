@@ -14,7 +14,15 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 - **Sichtbar, aber ohne Ton (seit 2.48.1, Meldung des Nutzers 2027-01-01 "nicht angekommen"):** das Bild trägt die Stufe "time-sensitive". Mit "passive" legte iOS es
   nur in die Mitteilungszentrale, ohne Banner. Das Testbild geht an die Empfänger, die im Alarm das Bild bekommen (`notify.camera_recipients`).
 - **Testbild mit Wahl (seit 2.49.0, Wunsch des Nutzers 2027-01-01, "nicht klar, wo die hingeht"):** das Fenster zeigt alle Geräte, vorgewählt und markiert ("Im Alarm") ist, wer im
-  Alarm das Bild bekommt; die Wahl gilt nur für diesen Test und wird nie gespeichert. Die Rückmeldung nennt die Empfänger mit Namen. Auch bei "Bild aufs Handy" steht, an wen es geht.
+  Alarm das Bild bekommt; die Wahl gilt nur für diesen Test und wird nie gespeichert. Die Rückmeldung nennt die Empfänger mit Namen.
+- **Bilder aufs Handy sind eine Aktion (seit 2.51.0, Vorgabe des Nutzers 2027-01-01: "Das gehört als neue Alarmaktion, die nur sichtbar ist, wenn man eine Kamera hat", "in allen Phasen", bis 2.50.0 eine Einstellung
+  der Kameras):** Schritt `camera` (`cameras`, `images`, `gap`, `keep`, `targets`) in jeder Liste und in Gruppen, nie in der Überwachung. `cameras: []` heisst "Automatisch": im Alarm, in der Eingangsverzögerung und beim
+  stillen Alarm die Kameras des auslösenden Sensors (ein späterer Sensor bringt seine dazu, `_Run.orders`), sonst und im Test alle. `cameras.async_send` legt nur eine Aufgabe an, der Ablauf wartet nie. Dieselbe
+  Aktion (Kamera, Phase, Angaben, Empfänger) sendet nie doppelt zugleich (`_sending`), eine mit anderen Angaben geht immer hinaus. Deaktivieren beendet alles, ausser "nach dem Alarm" und "beim Deaktivieren". Nach einem Neuladen holen die Kameras ein versäumtes Bild nach, nie ein zweites.
+- **Nie kritisch, auch neben dem Alarm;** der Text sagt "Bild zum Alarm" nur im Alarm. Neben dem Alarm trägt das Bild einen eigenen `tag` je Phase: es verdrängt nie das Bild zum Alarm.
+- **Übernahme beim Update (`schemas.camera_push_to_steps`, Start und Backup):** jeder eingeschaltete Modus bekommt den Schritt hinter seinen Meldungen. **"Immer aktiv" nur, wenn dort schon Aktionen stehen:** ein leerer Ablauf
+  heisst "es gilt der des Modus", mit nur den Bildern darin liefe dessen Sirene nicht mehr. `ws_save_cameras` speichert die Einstellungen immer mit, sonst gälte die Anlage beim nächsten Start als eine alte.
+  Neue Kameras tragen die Aktion nie von selbst ein; das Kapitel "Kameras" zeigt dann einen Hinweis mit Link (`cameras.js sends`).
 - **PastVision** (Produktname, in allen Sprachen gleich, `past_vision.py`): ein Rad je Kamera für alle Anlagen, es hält die letzten Sekunden nur im
   Arbeitsspeicher. Auf den Datenträger kommt erst etwas, wenn der Alarm ausgelöst hat; wer in der Eingangsverzögerung deaktiviert, hinterlässt nichts.
   **Speichern gehört dazu (seit 2.50.0, Vorgabe des Nutzers 2027-01-01: "Wenn PastVision aktiv ist, wird das beim Alarm immer gespeichert"):** es gibt keinen eigenen Schalter mehr.
@@ -74,14 +82,16 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 - **"Live" steht nur auf einem Bild von jetzt**, nie auf dem letzten der Überwachung, das beim Öffnen kurz zu sehen ist.
 - **Anzeigename (seit 2.49.0, Wunsch des Nutzers 2027-01-01):** dasselbe Prinzip, dieselbe Ablage und dasselbe Fenster wie bei den Sensoren (`display_names.py`, `#ag-senalias`, Stift am
   Titel). Er gilt überall: Kacheln, Live-Bild, Protokoll, Meldungen, Selbsttest, Backup.
+- **Aktion in der Auswahl (seit 2.51.0):** eigener Abschnitt "Kameraaktionen" (`.ag-kindcams`) unter den allgemeinen Karten, nur mit mindestens einer Kamera in dieser Anlage. Weitere Aktionen mit Kameras gehören dort hinein.
+  Eine gewählte Kamera, die nicht mehr zur Anlage gehört, bleibt mit Pille stehen und lässt sich abwählen; der Selbsttest meldet sie (`camera_gone`). `cameraText` schreibt die Kurzfassung für Karte und Protokoll.
 - Ein Name einer Kamera ist Text, nie HTML; er beginnt nie doppelt mit "Kamera" (`cameras.label`, `notify.camera_label`).
 
 ## Prüfen
 
-- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" in `scripts/mutation_check.py`,
-  Suiten `cameras-e2e.mjs`, `camfilm-e2e.mjs` und `camlive-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
+- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" und "Kamerabilder ans Handy" in `scripts/mutation_check.py`,
+  Suiten `cameras-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs` und `camlive-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
-- Nicht am echten Gerät geprüft (Stand 2.50.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf
+- Nicht am echten Gerät geprüft (Stand 2.51.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf
   dem iPhone, der Fokusrahmen der Textfelder; dazu Herunterladen von Bild und Film in der Companion App, die Dauer der Umwandlung auf einem kleinen Rechner, das gedrehte Vollbild auf dem iPhone,
   dazu wie schon bei 2.48.0: das stille Ersetzen der Meldung und das Live-Bild beim langen Drücken auf dem iPhone, Kameras einzelner Hersteller.

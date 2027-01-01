@@ -10,7 +10,7 @@ const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "o
 
 // Symbol je Art des Befunds (Liste im Fenster und Marken an den Karten der Aktionen)
 const CODE_ICON = { entity_missing: "close", entity_unavailable: "offline", service_missing: "script", recipient_missing: "bell", no_recipients: "bellOff", sound_missing: "tone",
-      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer", camera_failed: "cctvOff" };
+      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer", camera_failed: "cctvOff", camera_gone: "cctvOff" };
 // Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url", "group_empty"]);
 
@@ -320,6 +320,7 @@ export class SelfTestUi {
     if (p.code === "entity_missing" && p.reason) what += ` ${this._t(`stR_${p.reason}`)}`;
     // Lebenszeichen (HealthCheck): was der Dienst geantwortet hat; nur Host und Statuscode, nie die Adresse (sie ist das Geheimnis des Eintrags)
     if (p.code === "ping_failed" && ["http", "timeout", "error"].includes(p.reason)) what += ` ${this._t(`stR_ping_${p.reason}`, { code: p.label || "?" })}`;
+    if (p.code === "camera_gone") what += ` ${this._t(p.reason === "gone" ? "stR_camera_gone" : "stR_camera_none", vars)}`;
     if (p.kind === "runtime") {
       what += ` (${[this._t("stFirst", { time: this._when(p.first) }), p.count > 1 ? this._t("stTimes", { count: p.count }) : ""].filter(Boolean).join(", ")})`;
     }

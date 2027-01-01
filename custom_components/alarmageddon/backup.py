@@ -46,7 +46,7 @@ from .recording import valid_backup_recordings
 from .plans import PlanError, counts as plan_counts, options_sensors, valid_backup_plans, without_image
 from .monitor import check_monitors
 from .routines import check_routines, migrate_options
-from .schemas import SYSTEM_OPTIONS_SCHEMA
+from .schemas import SYSTEM_OPTIONS_SCHEMA, camera_push_to_steps
 from .selftest import async_note, async_resolve
 from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
@@ -177,7 +177,9 @@ def _check_options(data: dict[str, Any], hass: HomeAssistant, content: dict[str,
         if not isinstance(item, dict) or not isinstance(item.get("title"), str):
             raise vol.Invalid("invalid_backup")
         try:
-            options = SYSTEM_OPTIONS_SCHEMA(item.get("options") or {})
+            raw = item.get("options") or {}
+            # Backups von 2.48.0 bis 2.50.0: "Bild aufs Handy" stand in den Einstellungen der Kameras. Vor der Prüfung, sie kennt die Angaben nicht mehr
+            options = SYSTEM_OPTIONS_SCHEMA((camera_push_to_steps(raw) if isinstance(raw, dict) else None) or raw)
             # Sicherungen bis 1.43 enthalten Zeitpläne: sie kommen als Routinen zurück
             if (converted := migrate_options(dict(options), hass.config.language)) is not None:
                 options = converted

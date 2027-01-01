@@ -7,7 +7,24 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.51.0] - 2027-01-01
+
+"Bild aufs Handy" ist jetzt eine Aktion, in jeder Phase einsetzbar.
+
+### Hinzugefügt
+
+- **Aktion "Kamerabilder ans Handy":** steht in der Auswahl unter "Kameraaktionen", sobald die Anlage eine Kamera hat. Sie geht in jeder Phase (beim Scharfschalten, in den Verzögerungen, bei einem stillen Alarm, im Alarm, danach und beim Deaktivieren) und in Aktions-Gruppen. Wählbar sind die Kameras (automatisch oder eine Auswahl), 1, 3, 5 oder 10 Bilder je Kamera, der Abstand (3, 5, 10 oder 30 Sekunden), eigene Empfänger und ob jedes Bild stehen bleibt oder das vorige ersetzt.
+- **Testlauf und Selbsttest kennen die Aktion:** der Testlauf nennt eine Kamera, von der kein Bild kam; der Selbsttest meldet, wenn eine gewählte Kamera nicht mehr zur Anlage gehört.
+
+### Geändert
+
+- **Einstellungen der Kameras:** "Bild aufs Handy" ist dort weg. Beim Update bekommt jeder Modus die Aktion mit deiner bisherigen Anzahl und deinem Abstand, im Alarm kommen also dieselben Bilder wie vorher.
+- **Neue Kameras schicken nichts von selbst:** füge dafür die Aktion hinzu. Solange keine Aktion Bilder schickt, steht im Kapitel "Kameras" ein Hinweis mit einem Link dorthin.
+- **"Immer aktiv" ohne eigene Aktionen in einem Alarm, während die Anlage nicht scharf ist:** hier kommt kein Bild mehr aufs Handy, bis du die Aktion dort hinzufügst. Das Update trägt sie nicht von selbst ein, weil ein eigener Ablauf den des Modus ersetzt.
+
 ## [2.50.0] - 2027-01-01
+
+Nicht veröffentlicht; enthalten in 2.51.0.
 
 Kameras, dritter Teil: PastVision als eigener Knopf, der eingestellte Takt stimmt, Bild in Bild und Zoom.
 
@@ -4936,7 +4953,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.50.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.50.0
+[2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1

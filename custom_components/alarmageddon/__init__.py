@@ -79,6 +79,7 @@ from .delivery import async_get_delivery, async_stop_delivery
 from .recipient_groups import async_get_recipient_groups, async_stop_recipient_groups
 from . import battery_guard
 from .sensor_history import DATA_STATS, STATS_STORE_KEY, async_get_stats
+from .schemas import camera_push_to_steps
 from .settings import async_get_settings, fold_bypass, sensor_type
 from .workflow import WorkflowRunner, async_remove_workflow_store
 
@@ -167,6 +168,12 @@ def _migrate_accent(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if entry.options.get(CONF_ACCENT) in RETIRED_ACCENTS:
         options = dict(entry.options)
         options.pop(CONF_ACCENT)
+        hass.config_entries.async_update_entry(entry, options=options)
+
+
+def _migrate_camera_push(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """"Bild aufs Handy" ist seit 2.51.0 eine Aktion statt einer Einstellung der Kameras (siehe schemas.camera_push_to_steps)."""
+    if (options := camera_push_to_steps(dict(entry.options))) is not None:
         hass.config_entries.async_update_entry(entry, options=options)
 
 
@@ -363,6 +370,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     _migrate_schedules(hass, entry)
     _migrate_main_code(hass, entry)
     _migrate_accent(hass, entry)
+    _migrate_camera_push(hass, entry)
     _drop_own_sensors(hass, entry)
     integration = await async_get_integration(hass, DOMAIN)
     settings = await async_get_settings(hass)

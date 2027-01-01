@@ -113,3 +113,6 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   "Aktivieren" und fragt vor dem Deaktivieren mit **roter Warnung** (`askHtml` mit `red`), beim Aktivieren nicht. In der Liste ist der Schritt ausgegraut (`.ag-stepoff`, Pille "Deaktiviert"), seine Knöpfe bleiben bedienbar. Auf dem Server liest alles, was
   Schritte ausführt oder fragt, was ein Alarm tut, die Listen über `schemas.active_steps`: die Stellen bleiben (ein laufender Alarm merkt sich seinen Schritt nach der Stelle), eine Liste ohne aktive Schritte gilt als leer. Eine neue Stelle, die
   Schritte liest, nimmt immer diese Funktion. Tests `tests/test_step_off.py`, Zeilen "Schritt deaktivieren" in `scripts/mutation_check.py`.
+- **Kamerabilder ans Handy (seit 2.51.0, Vorgabe des Nutzers 2027-01-01, Schritt `camera`):** eine Aktion wie die anderen, in jeder Liste und in Gruppen; in der Auswahl steht sie in einem eigenen Abschnitt "Kameraaktionen" unter
+  den allgemeinen Karten, und nur mit einer Kamera in der Anlage. "HealthCheck melden" bleibt die letzte der allgemeinen Karten. Regeln zum Verhalten: `docs/rules/kameras.md`. Panel und Server nennen dieselben Stufen und Listen
+  (`test_camera_action.py -k offers`).

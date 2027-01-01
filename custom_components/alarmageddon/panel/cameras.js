@@ -32,9 +32,11 @@ const shortService = (x) => x.replace(/^notify\.(mobile_app_)?/, "");
 
 // Auswahl je Einstellung, dieselben Werte wie CAMERA_CHOICES auf dem Server (const.py); alles andere lehnt er ab
 export const CAM_CHOICES = {
-  push_count: [1, 3], push_gap: [3, 5], every: [0.5, 1, 2, 5, 10], past_seconds: [0, 10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
+  every: [0.5, 1, 2, 5, 10], past_seconds: [0, 10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
   check_minutes: [15, 30, 60, 180, 360, 720, 1440], fails: [1, 2, 3, 5, 10],
 };
+// Die Listen der Aktionen in den Daten einer Anlage
+const FLOWS = ["workflows", "workflows_after", "workflows_armed", "workflows_arming", "workflows_disarmed", "workflows_entry", "workflows_report"];
 export const CAM_TINT = "ag-tint ag-tint-cams on";
 
 export class CamerasUi {
@@ -377,7 +379,15 @@ export class CamerasUi {
       <div class="ag-settx"><b>${esc(list.length ? this._n("camCount", list.length) : t("camEmpty"))}</b>${sub ? `<small class="ag-camwarn">${txt(sub)}</small>` : ""}</div>
       <div class="ag-btnrow"><button class="ag-btn" data-cam="add" ${list.length >= MAX_CAMERAS ? "disabled" : ""}>${ic("plus", 18)}${esc(t("camAdd"))}</button>
         ${list.length ? `<button class="ag-btn" data-cam="open">${ic("cog", 18)}${esc(t("camSettings"))}</button>` : ""}</div></div>`;
-    return chapter(t("camTitle"), `<div class="ag-card ag-setlist ag-codes ag-cams">${row}</div>`, t("camHint"));
+    // Bilder ans Handy schickt seit 2.51.0 eine Aktion: eine Kamera allein schickt nichts, das soll man hier sehen
+    const silent = list.length && !this.sends(s) ? `<div class="ag-camnote ag-camsilent">${ic("imgs", 18)}<span>${txt(t("camSilent"))} <button type="button" class="ag-link" data-cam="to-actions">${esc(t("camToActions"))}</button></span></div>` : "";
+    return chapter(t("camTitle"), `<div class="ag-card ag-setlist ag-codes ag-cams">${row}${silent}</div>`, t("camHint"));
+  }
+
+  // Schickt irgendeine (nicht deaktivierte) Aktion der Anlage Kamerabilder? Gespeicherter Stand, nicht der Entwurf
+  sends(s) {
+    const any = (steps) => (Array.isArray(steps) ? steps : []).some((x) => x && !x.off && (x.type === "camera" || (x.type === "group" && any(x.steps))));
+    return FLOWS.some((key) => Object.values(s?.[key] || {}).some(any));
   }
 
   // Zeitstrahl "Vor dem Alarm / Ab dem Alarm" mit den gewählten Werten: seit 2.50.0 immer zu sehen (Wunsch des Nutzers 2027-01-01, "die Grafik sagt schon sehr vieles aus")
@@ -424,7 +434,6 @@ export class CamerasUi {
     const images = c.past_seconds / c.every;
     const room = Math.min(usage.ring || RING, (usage.memory || RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
     const tight = images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
-    const targets = this.host._system(this.set?.entry)?.camera_targets || [];
     const record = part(t("camRecord"), opts(sel("past_seconds", t("camPastBack"), (v) => this._secs(v)), sel("seconds", t("camMax"), (v) => this._secs(v)), seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
       c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), "clock"], [false, t("camPastArmed"), "shield"]]))
       + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(t("camEntryHint"))}</small></div></div>`);
@@ -433,8 +442,6 @@ export class CamerasUi {
       + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : ""));
     const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
     return chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), this._lineHtml(c) + this._filmHtml(c, films, mb(max)) + record + store, CAM_TINT))
-      + chap(t("subNotify"), row("push", "send", t("camPush"), t("camPushHint"), opts(seg("push_count", t("camNumber"), CAM_CHOICES.push_count.map((v) => [v, this._n("camImages", v), v > 1 ? "imgs" : "img"])), c.push_count > 1 && seg("push_gap", t("camGap"), CAM_CHOICES.push_gap.map((v) => [v, sec(v)])))
-        + (targets.length ? note("bell", t("camPushTo", { names: targets.map(shortService).join(", ") })) : note("alert", t("camTestNobody")))))
       + chap(t("wtTab"), row("check", "stethoscope", t("camCheck"), t("camCheckHint"), opts(sel("check_minutes", t("camCheckEvery"), (v) => (v < 60 ? long(v, "minute") : long(v / 60, "hour"))), sel("fails", t("camFails"), (v) => this._n("camFailsN", v))), "ag-camokic"));
   }
 
@@ -762,14 +769,15 @@ export class CamerasUi {
   _renderTest() {
     const d = this.test;
     const t = (k, v) => this._t(k, v);
+    const live = this.sends(this.host._system(d.entry)); // ohne Aktion, die Bilder schickt, sind die Empfänger der Alarmmeldung nur ein Vorschlag
     const services = [...(this.host._data?.notify_services || [])].sort((a, b) => Number(d.real.has(b)) - Number(d.real.has(a)) || shortService(a).localeCompare(shortService(b), this.host._locale));
     const rows = services.map((x) => {
       const on = d.sel.has(x);
       return `<button type="button" class="ag-erow ag-camsen ${on ? "on" : ""}" data-cam="test-pick" data-id="${esc(x)}" role="checkbox" aria-checked="${on}"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span>${ic("bell", 20)}<span class="ag-grow">${esc(shortService(x))}</span>${
-        d.real.has(x) ? `<span class="ag-campill cam">${esc(t("camTestReal"))}</span>` : ""}</button>`;
+        live && d.real.has(x) ? `<span class="ag-campill cam">${esc(t("camTestReal"))}</span>` : ""}</button>`;
     }).join("");
     this.host._setHtml(this._dlg("ag-camtest"), `<div class="ag-dlg-body">${iconTitle("send", CAM_TINT, t("camTest"))}
-      <p class="ag-t2 ag-camtest-h"><b>${esc(t("camTestTo"))}</b> ${esc(t(d.real.size ? "camTestToHint" : "camTestNobody"))}</p>
+      <p class="ag-t2 ag-camtest-h"><b>${esc(t("camTestTo"))}</b> ${esc(t(!d.real.size ? "camTestNobody" : live ? "camTestToHint" : "camTestToNone"))}</p>
       ${rows ? `<div class="ag-elist ag-camsens">${rows}</div>` : `<div class="ag-t2 ag-camnone">${txt(t("ntNoServices"))}</div>`}
       <div class="ag-dlg-btns"><button class="ag-btn" data-cam="test-close">${ic("close", 18)}${esc(t("cancel"))}</button><button class="ag-btn primary" data-cam="test-go" ${d.sel.size && !d.busy ? "" : "disabled"}>${ic("send", 18)}${esc(t("camTestGo"))}</button></div></div>`);
   }
@@ -1037,7 +1045,7 @@ export class CamerasUi {
     }
     const id = el.dataset.id;
     const run = {
-      add: () => this.openAdd(), open: () => this.openList(), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
+      "to-actions": () => this.host.openPlace("actions", this.host._system()?.entry_id), add: () => this.openAdd(), open: () => this.openList(), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
       pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
       "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),

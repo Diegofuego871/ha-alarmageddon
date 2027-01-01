@@ -748,6 +748,9 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-hcpreview.none { color: var(--ag-text2); font-family: inherit; }
 .ag-hccall .ag-copy[hidden] { display: none; }
 .ag-wf-icon.k-wait { background: var(--ag-subtle); color: var(--ag-text2); }
+/* Kamerabilder ans Handy (2.51.0): die Farbe der Kameras */
+.ag-wf-icon.k-camera { background: color-mix(in srgb, #00838f 14%, transparent); color: #00838f; }
+:host([dark]) .ag-wf-icon.k-camera { color: #4fb3bf; }
 .ag-wf-icon.k-end { background: var(--ag-success-soft); color: var(--ag-success); }
 .ag-wf-text { flex: 1; min-width: 0; }
 .ag-wf-text b { font-weight: 700; }
@@ -1059,6 +1062,7 @@ button.ag-tr-row { cursor: pointer; }
 .ag-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .ag-kind { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 12px; border: 1px solid var(--ag-divider); border-radius: 14px; background: var(--ag-card); cursor: pointer; font: inherit; color: inherit; }
 .ag-kind:hover { border-color: var(--ag-primary); }
+.ag-kindcams { margin-top: 18px; }
 .ag-kind .ag-wf-icon { grid-row: span 2; }
 .ag-kind b { font-weight: 500; }
 .ag-kind small { color: var(--ag-text2); font-size: 12px; line-height: 1.3; }
@@ -3888,6 +3892,11 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-camopt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 44px; }
 :host([narrow]) .ag-camopt > .ag-seg, :host([narrow]) .ag-camopt > .ag-seg:has(> button:nth-child(5)) { display: flex; width: auto; min-width: 0; }
 :host([narrow]) .ag-camopt > .ag-seg > button { min-width: 44px; padding: 0 10px; }
+/* Vier kurze Werte ("1 3 5 10") stehen neben ihrer Beschriftung in einer Zeile, nicht als 2 × 2 (2.51.0) */
+:host([narrow]) .ag-camopt > .ag-seg.small:not(.ag-subs):has(> button:nth-child(4)):not(:has(> button:nth-child(5))) { display: flex; }
+.ag-camspan { margin-top: 10px; }
+.ag-camstep > .ag-camopts { margin-top: 0; }
+.ag-camstep > .ag-ef-row { margin-top: 18px; }
 :host([narrow]) .ag-camopt:has(> .ag-seg > button:nth-child(5)) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 :host([narrow]) .ag-camopt > .ag-seg:has(> button:nth-child(5)) > button { flex: 1; padding: 0 4px; }
 :host([narrow]) .ag-camopt > select { max-width: 190px; min-width: 140px; }

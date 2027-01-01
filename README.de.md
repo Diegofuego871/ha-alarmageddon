@@ -30,7 +30,7 @@
 - **🧙 In Minuten eingerichtet.** Ein Assistent fragt, welche Sensoren wachen, was bei einem Alarm passiert und wer es erfährt. "Später" macht morgen genau dort weiter, wo du aufgehört hast.
 - **🗺️ Ein Plan, der aufleuchtet.** Grundriss hochladen, Räume erkennen lassen oder zeichnen, Sensoren antippen und platzieren. Offene Türen und Bewegung leuchten, ein Alarm wird rot. Auf Wunsch wird der Plan ein 3D-Modell, in dem Türen aufgehen und Fenster kippen.
 - **🎬 Jeder Alarm zum Nachschauen.** Jeder Alarm wird aufgezeichnet, mit den Minuten davor, und läuft auf dem Plan ab: wer sich wo bewegt hat, in welcher Reihenfolge.
-- **📷 Kameras mit PastVision.** Bei einem Alarm kommt ein Bild aufs Handy, und das Protokoll zeigt alle Bilder als Film. PastVision behält die letzten Sekunden im Arbeitsspeicher: Du siehst auch, was vor dem Alarm geschah.
+- **📷 Kameras mit PastVision.** Bei einem Alarm kommen Bilder aufs Handy, und das Protokoll zeigt alle Bilder als Film. PastVision behält die letzten Sekunden im Arbeitsspeicher: Du siehst auch, was vor dem Alarm geschah.
 - **🚨 Alarmaktionen als Ablauf.** Push-Meldung, Sirene, Ton, Licht in deiner Farbe oder blinkend, Szenen, Gruppen, die sich wiederholen. Teste jeden Schritt einzeln oder den ganzen Ablauf, mit einem Ergebnis für jeden Schritt.
 - **📱 Push-Meldungen inklusive.** Alarm, scharf, deaktiviert, Batterie schwach, Sensor nicht erreichbar. Auf Wunsch kritisch, mit Knöpfen zum Quittieren oder Deaktivieren.
 - **🛡️ Wacht über sich selbst.** Ein Selbsttest prüft, ob Sirenen, Lautsprecher und Handys noch antworten. HealthCheck-Dienste ausserhalb melden, wenn Home Assistant selbst verstummt.
@@ -98,13 +98,13 @@ Die Wiedergabe nimmt den Plan so, wie er am Tag des Alarms war, mit Zahlen für 
 
 ### Kameras und PastVision
 
-Jede Kamera aus Home Assistant kann zu allen oder zu einzelnen Sensoren gehören. Bei einem Alarm folgt ihr Bild der Push-Meldung, und im Protokoll läuft der Alarm als Film ab. **PastVision** behält laufend die letzten Sekunden im Arbeitsspeicher, wie eine Bodycam: Der Film beginnt, bevor der Alarm beginnt. Ein Alarm wartet nie auf eine Kamera. Im Live-Bild drehst du mit einem Tipp jederzeit die letzten Minuten zurück, siehst sie als Film und lädst sie herunter. Dazu Vollbild mit Zoom und Bild in Bild.
+Jede Kamera aus Home Assistant kann zu allen oder zu einzelnen Sensoren gehören. Im Protokoll läuft ein Alarm als Film ab, und mit einer Aktion gehen Bilder aufs Handy, in jeder Phase. **PastVision** behält laufend die letzten Sekunden im Arbeitsspeicher, wie eine Bodycam: Der Film beginnt, bevor der Alarm beginnt. Ein Alarm wartet nie auf eine Kamera. Im Live-Bild drehst du mit einem Tipp jederzeit die letzten Minuten zurück, siehst sie als Film und lädst sie herunter. Dazu Vollbild mit Zoom und Bild in Bild.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-film-de.png" alt="Kamerabilder eines Alarms im Protokoll: grosses Bild, Abspielen, Schieber in den Farben der Phasen und Vorschaubilder" width="100%" loading="lazy"></p>
 
 ### Was bei einem Alarm passiert
 
-Ein Ablauf von Schritten je Modus: Push-Meldung, Gerät schalten, Ton abspielen, warten, Szene, HealthCheck melden oder eine eigene Aktion. Wie lange die Sirene klingt, bestimmst allein du, und beim Deaktivieren kehren die Geräte in ihren vorigen Zustand zurück.
+Ein Ablauf von Schritten je Modus: Push-Meldung, Gerät schalten, Ton abspielen, warten, Szene, Kamerabilder ans Handy, HealthCheck melden oder eine eigene Aktion. Wie lange die Sirene klingt, bestimmst allein du, und beim Deaktivieren kehren die Geräte in ihren vorigen Zustand zurück.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/actions-de.png" alt="Alarmaktionen als Ablauf: Push-Meldung, Voralarm, Sirene ein, warten, Sirene aus" width="100%" loading="lazy"></p>
 

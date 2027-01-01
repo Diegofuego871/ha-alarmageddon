@@ -38,6 +38,8 @@ const ALL = [
   ...["own", "ha"].map((role) => ({ code: "delivery_failed", name: "Familie", service: `notify.mobile_app_${role}`, since: new Date().toISOString(), role, subject: `notify.mobile_app_${role}`, entry_id: null })),
   // Kameras (2.48.0): eine Kamera liefert kein Bild, oder es gibt sie nicht mehr
   { code: "camera_failed", role: "camera", entity_id: "camera.einfahrt", since: new Date().toISOString(), subject: "camera.einfahrt" },
+  { code: "camera_gone", reason: "none", subject: "", places: [{ area: "workflow", list: "entry", trigger: "home", step: 0 }] },
+  { code: "camera_gone", role: "camera", reason: "gone", entity_id: "camera.garten", subject: "camera.garten", places: [{ area: "workflow", list: "alarm", trigger: "away", step: 1 }] },
   ...["deleted", "disabled", "no_state"].map((reason) => ({ code: "entity_missing", role: "camera", reason, entity_id: "camera.einfahrt", subject: `camera.${reason}` })),
   { code: "delivery_overdue", name: "Familie", role: "ha", subject: "notify.familie", entry_id: null },
 ].map((p, i) => ({ kind: "config", entry_id: "e_haus", first: new Date(Date.now() - 3600e3).toISOString(), last: new Date().toISOString(), count: 2, ...p, key: `k${i}`,

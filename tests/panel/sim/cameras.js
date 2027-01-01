@@ -33,7 +33,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       registry[id] = { entity_id: id, area_id: AREAS[id] };
     }
   }
-  const DEFAULTS = { push: true, push_count: 3, push_gap: 3, every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
+  const DEFAULTS = { every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
   for (const sys of window.__systems) {
     sys.camera_settings = { ...DEFAULTS, ...(sys.camera_settings || {}) };
     sys.cameras = sys.entry_id === "e_haus" && on === "1" ? [
@@ -42,6 +42,8 @@ window.__camSim = ({ params, states, iso, now }) => {
       { entity_id: "camera.einfahrt", all: false, sensors: ["binary_sensor.garagentor"], check: true, past: true },
       { entity_id: "camera.flur", all: true, sensors: [], check: true, past: true },
     ] : [];
+    // Nach dem Update auf 2.51.0: die Aktion steht hinter der Alarmmeldung (schemas.camera_push_to_steps)
+    if (sys.entry_id === "e_haus" && on === "1") sys.workflows.away.splice(1, 0, { type: "camera", cameras: [], images: 3, gap: 3, keep: false });
   }
   const status = (sys) => Object.fromEntries((sys.cameras || []).map((c) => [c.entity_id, { checked: iso(12 * 60e3), ok: true, since: null, fails: 0, problem: false,
     past: sys.camera_settings.past && sys.camera_settings.past_seconds > 0 && c.past !== false, gap: sys.camera_settings.every, off: false, last: iso(4 * 60e3), last_url: url(draw(KIND[c.entity_id] || "flur", now - 240e3, false, false)), ...(window.__camStatus[c.entity_id] || {}) }]));
@@ -77,6 +79,7 @@ window.__camSim = ({ params, states, iso, now }) => {
         { t: at(8), kind: "sensor", sensor: "binary_sensor.bewegung_flur", to: "on" },
         { t: at(30), kind: "state", state: "triggered", sensor: "binary_sensor.haustuer" },
         { t: at(30.4), kind: "notified", type: "triggered" },
+        { t: at(30.5), kind: "step", step: "camera", cameras: [], images: 3, gap: 3, keep: false, targets: [], test: false },
         { t: at(30.6), kind: "step", step: "action", action: "siren.turn_on", targets: ["siren.flur"], test: false },
         { t: at(31.8), kind: "camera", camera: "camera.eingang", name: "Eingang", images: 3 },
         { t: at(32.1), kind: "camera", camera: "camera.flur", name: "Flur", images: 3 },

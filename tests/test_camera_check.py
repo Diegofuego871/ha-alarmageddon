@@ -116,7 +116,7 @@ async def test_checks_switched_off_for_one_or_for_all(hass: HomeAssistant) -> No
 
 async def test_the_timer_asks_only_when_due_and_never_during_an_alarm(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"check_minutes": 60, "push": False, "past": False})
+    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"check_minutes": 60, "past": False})
     engine, now = entry.runtime_data.cameras, dt_util.utcnow()
 
     async def tick(when) -> int:
@@ -223,7 +223,7 @@ async def test_cameras_over_websocket(hass: HomeAssistant, hass_ws_client) -> No
     hass.states.async_remove(HALL)
     assert (await ws(client, **save, cameras=[assign(HALL)]))["success"]
     await hass.async_block_till_done()
-    changed = {**DEFAULT_CAMERA_SETTINGS, "every": 10, "push": False, "max_mb": 2048}
+    changed = {**DEFAULT_CAMERA_SETTINGS, "every": 10, "check": False, "max_mb": 2048}
     assert (await ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, camera_settings=changed))["result"]["reload"]
     await hass.async_block_till_done()
     data = (await ws(client, type=f"{DOMAIN}/data"))["result"]
@@ -308,7 +308,7 @@ def test_valid_cameras_are_cleaned() -> None:
     assert valid_cameras([{**assign(HALL), "sensors": [WINDOW]}, assign(ENTRANCE, [WINDOW, WINDOW])]) == [assign(HALL), assign(ENTRANCE, [WINDOW])]
 
 
-@pytest.mark.parametrize("bad", ["x", {"unbekannt": 1}, {"push": 1}, {"every": 3}, {"every": True}, {"every": "1"}, {"every": 1.5}, {"past": 1}, {"save": 1}, {"past_seconds": 31}, {"seconds": 10**9}])
+@pytest.mark.parametrize("bad", ["x", {"unbekannt": 1}, {"push": True}, {"push_count": 3}, {"every": 3}, {"every": True}, {"every": "1"}, {"every": 1.5}, {"past": 1}, {"save": 1}, {"past_seconds": 31}, {"seconds": 10**9}])
 def test_invalid_camera_settings_are_refused(bad) -> None:
     with pytest.raises(vol.Invalid):
         valid_camera_settings(bad)

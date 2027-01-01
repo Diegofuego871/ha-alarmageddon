@@ -292,6 +292,16 @@ for (const lang of ["en", "de"]) {
     await click('#ag-camlist [data-cam="tab"][data-v="set"]')({ frame });
     await page.waitForTimeout(900);
   } });
+  // Aktion "Kamerabilder ans Handy" (2.51.0): das Fenster mit Kameras, Anzahl, Abstand und Empfängern
+  await shot(lang, "camera-action", { mobile: true, tab: "config", query: "&cams=1", prepare: async ({ page, frame }) => {
+    await click('[data-sub="actions"]')({ frame });
+    await page.waitForTimeout(800);
+    await click('.ag-wf-main > .ag-wf-plus .ag-wf-add')({ frame });
+    await page.waitForTimeout(300);
+    await click('#ag-step [data-kind="camera"]')({ frame });
+    await frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.activeElement?.blur());
+    await page.waitForTimeout(900);
+  } });
   // PastVision im Live-Bild (2.50.0): oben läuft es weiter, darunter der Film der letzten 30 Sekunden
   await shot(lang, "camera-pastvision", { mobile: true, tab: "config", query: "&cams=1", prepare: async ({ page, frame }) => {
     await click('[data-sub="system"]')({ frame });

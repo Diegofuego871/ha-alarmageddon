@@ -13,6 +13,8 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     CAMERA_CHOICES,
     CAMERA_RE,
+    CAMERA_STEP_GAPS,
+    CAMERA_STEP_IMAGES,
     CAMERA_SWITCHES,
     CONF_CAMERA_SETTINGS,
     CONF_CAMERAS,
@@ -100,6 +102,9 @@ from .const import (
     MAX_DELAY,
     UNDO_SERVICES,
     MAX_STEPS,
+    MODE_AWAY,
+    MODE_ENABLED_DEFAULT,
+    MODE_ENABLED_KEY,
     MODES,
     OPT_ALWAYS_OFF,
     OPT_BYPASS,
@@ -131,6 +136,23 @@ NOTIFY_TARGETS = vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+\Z"))], vo
 PLAYER_VOLUMES = {vol.All(str, vol.Match(r"^media_player\.[a-z0-9_]+\Z")): vol.All(vol.Coerce(float), vol.Range(min=0, max=1))}
 
 
+def _camera_list(value: Any) -> list[str]:
+    """Kameras einer Aktion: nur Kameras, jede einmal. Leer heisst "passend zum Sensor", ohne Sensor alle der Anlage."""
+    if not isinstance(value, list) or len(value) > MAX_CAMERAS or not all(isinstance(c, str) and re.match(CAMERA_RE, c) for c in value):
+        raise vol.Invalid("expected a list of cameras")
+    return list(dict.fromkeys(value))
+
+
+def _one_of(choices: tuple[int, ...]) -> Any:
+    """Eine der festen Stufen; nie ein Wahrheitswert (True gälte sonst als 1)."""
+    def check(value: Any) -> int:
+        if type(value) is not int or value not in choices:
+            raise vol.Invalid("not one of the choices")
+        return value
+
+    return check
+
+
 def _valid_rhythm(value: Any) -> int | float:
     """Takt eines Blinkens in halben Sekunden (2.45.0); ganze Werte bleiben ganze Zahlen, wie früher gespeichert."""
     seconds = vol.Coerce(float)(value)
@@ -153,6 +175,17 @@ STEP_SCHEMAS = {
         vol.Optional("click"): vol.In(("log", "overview", "custom")),
         vol.Optional("click_path"): vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*\Z")),
         # Eigene Empfänger nur für diesen Schritt (1.1.0); fehlt die Angabe oder ist sie leer, gelten die Alarm-Empfänger der Konfiguration
+        vol.Optional("targets"): NOTIFY_TARGETS,
+    }),
+    # Kamerabilder ans Handy (2.51.0, Vorgabe des Nutzers 2027-01-01): so viele Bilder je Kamera im Abstand `gap`; jedes ersetzt auf dem Handy das vorige,
+    # mit `keep` bleiben alle stehen. Der Ablauf wartet nie auf eine Kamera (cameras.async_send)
+    "camera": vol.Schema({
+        vol.Required("type"): "camera",
+        vol.Optional("cameras", default=list): _camera_list,
+        vol.Optional("images", default=3): _one_of(CAMERA_STEP_IMAGES),
+        vol.Optional("gap", default=3): _one_of(CAMERA_STEP_GAPS),
+        vol.Optional("keep", default=False): bool,
+        # Eigene Empfänger; leer: im Alarm wie die Alarmmeldung, sonst die Alarm-Empfänger der Konfiguration (notify.camera_targets)
         vol.Optional("targets"): NOTIFY_TARGETS,
     }),
     # HealthCheck melden (1.77.0): ruft die URL eines eingerichteten Dienstes mit dem Zusatz auf (settings.apply_fail_suffix). Ob es den Dienst gibt, zeigt
@@ -732,6 +765,49 @@ def camera_settings_from_2_49(value: dict[str, Any]) -> dict[str, Any]:
     elif value.get("past") is False:
         out.update(past=True, past_seconds=0)
     return out
+
+
+# Bis 2.50.0 Teil der Einstellungen der Kameras: Schalter, Anzahl und Abstand des Bilds aufs Handy, mit Standard und erlaubten Werten
+OLD_CAMERA_PUSH = {"push": (True, (True, False)), "push_count": (3, (1, 3)), "push_gap": (3, (3, 5))}
+
+
+def camera_push_to_steps(options: dict[str, Any]) -> dict[str, Any] | None:
+    """
+    "Bild aufs Handy" war bis 2.50.0 eine Einstellung der Kameras, seit 2.51.0 ist es eine Aktion (Vorgabe des Nutzers, 2027-01-01). Damit nach dem Update
+    dieselben Bilder kommen wie vorher, bekommt jeder eingeschaltete Modus den Schritt (ein ausgeschalteter, wenn er schon Aktionen hat: er kann wieder an
+    sein), gleich hinter den Meldungen am Anfang. None: nichts zu tun.
+
+    Umgestellt ist eine Anlage, sobald `camera_settings` ohne diese Angaben gespeichert ist; fehlt es ganz und gibt es Kameras, galt der frühere Standard
+    (an). Darum speichert websocket_api.ws_save_cameras die Einstellungen immer mit.
+
+    **"Immer aktiv" bekommt den Schritt nur, wenn dort schon Aktionen laufen:** ein leerer Ablauf heisst "es gilt der des Modus" (controller.alarm_plan). Mit
+    nur den Bildern darin liefe dessen Sirene nicht mehr. Ein beschädigter Wert bleibt stehen: ein Backup damit wird abgelehnt wie bisher.
+    """
+    cameras, settings = options.get(CONF_CAMERAS), options.get(CONF_CAMERA_SETTINGS)
+    if settings is None:
+        if not isinstance(cameras, list) or not cameras:
+            return None
+        settings = {}
+    elif not isinstance(settings, dict) or not set(settings) & set(OLD_CAMERA_PUSH):
+        return None
+    old = {key: settings.get(key, default) for key, (default, _values) in OLD_CAMERA_PUSH.items()}
+    if any(type(old[key]) is not type(default) or old[key] not in values for key, (default, values) in OLD_CAMERA_PUSH.items()):
+        return None
+    out = {**options, CONF_CAMERA_SETTINGS: {key: value for key, value in settings.items() if key not in OLD_CAMERA_PUSH}}
+    flows = options.get(CONF_WORKFLOWS) or {}
+    if not old["push"] or not cameras or not isinstance(flows, dict):
+        return out
+    flows = dict(flows)
+    modes = [m for m in MODES if options.get(MODE_ENABLED_KEY[m], MODE_ENABLED_DEFAULT[m])] or [MODE_AWAY]
+    for trigger in WORKFLOW_TRIGGERS:
+        steps = flows.get(trigger) or []
+        if not isinstance(steps, list) or not (trigger in modes or active_steps(steps)):
+            continue
+        if len(steps) + sum(len(s.get("steps") or []) for s in steps if _is_group(s)) >= MAX_STEPS:
+            continue  # die Liste ist voll: mit einem Schritt mehr liesse sie sich nicht mehr speichern
+        at = next((i for i, s in enumerate(steps) if not isinstance(s, dict) or s.get("type") != "notify"), len(steps))
+        flows[trigger] = [*steps[:at], {"type": "camera", "cameras": [], "images": old["push_count"], "gap": old["push_gap"], "keep": False}, *steps[at:]]
+    return {**out, CONF_WORKFLOWS: flows}
 
 
 def valid_camera_settings(value: Any) -> dict[str, Any]:

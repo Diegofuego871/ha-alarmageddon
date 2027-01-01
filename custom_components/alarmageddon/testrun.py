@@ -200,19 +200,25 @@ class TestRun:
         self._wake.set()
 
     @callback
-    def watch(self, ref: str | None, task: asyncio.Task | None) -> None:
-        """Aufruf eines HealthCheck-Dienstes: er läuft als eigene Aufgabe, sein Ergebnis gehört zum Schritt."""
+    def watch(self, ref: str | None, task: asyncio.Task | None, what: str = "healthcheck") -> None:
+        """Aufruf eines HealthCheck-Dienstes oder Kamerabilder (`what`): sie laufen als eigene Aufgabe, ihr Ergebnis gehört zum Schritt."""
         if ref is None or task is None:
             return
-        self.calling(ref, "healthcheck", True)
+        label = f"{what} {id(task)}"  # eine weitere Runde einer Gruppe kann schon laufen
+        self.calling(ref, label, True)
 
         @callback
         def _done(done: asyncio.Task) -> None:
-            if not done.cancelled() and (done.exception() is not None or (done.result() or {}).get("result") != "ok"):
-                self.failed(ref, "healthcheck")
-            self.calling(ref, "healthcheck", False)
+            result = {} if done.cancelled() or done.exception() is not None else done.result() or {}
+            if not done.cancelled() and result.get("result") != "ok":
+                self.failed(ref, "no_camera" if what == "camera" and result.get("result") == "no_camera" else what, result.get("entity"))
+            self.calling(ref, label, False)
 
         task.add_done_callback(_done)
+
+    def phase_of(self, ref: str) -> str:
+        item = self._items.get(ref)
+        return item.phase if item is not None else "alarm"
 
     @callback
     def idle(self) -> None:
@@ -225,6 +231,9 @@ class TestRun:
         step = item.step or {}
         if step.get("type") == "notify":
             self._recipients(item, self._runner.alarm_recipients(step))
+            return
+        if step.get("type") == "camera":
+            self._recipients(item, self._runner.camera_recipients(step, item.phase, self.trigger))
             return
         targets = step.get("players") if step.get("type") in SOUNDS else step.get("target") if step.get("type") == "action" else None
         for entity in [t for t in targets or [] if isinstance(t, str) and "." in t]:

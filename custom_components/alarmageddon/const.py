@@ -81,15 +81,19 @@ CONF_CAMERA_SETTINGS: Final = "camera_settings"
 CAMERA_RE: Final = r"^camera\.[a-z0-9_]{1,200}\Z"
 MAX_CAMERAS: Final = 20
 CAMERA_CHOICES: Final = {
-    "push_count": (1, 3), "push_gap": (3, 5), "every": (0.5, 1, 2, 5, 10), "past_seconds": (0, 10, 30, 60, 120, 180, 300), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
+    "every": (0.5, 1, 2, 5, 10), "past_seconds": (0, 10, 30, 60, 120, 180, 300), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
     "max_mb": (250, 500, 1024, 2048, 5120, 10240),
     "check_minutes": (15, 30, 60, 180, 360, 720, 1440), "fails": (1, 2, 3, 5, 10),
 }
-CAMERA_SWITCHES: Final = ("push", "from_entry", "check", "past", "past_always")  # "past": PastVision speichert jeden Alarm (bis 2.49.0 mit eigenem Schalter "save")
+CAMERA_SWITCHES: Final = ("from_entry", "check", "past", "past_always")  # "past": PastVision speichert jeden Alarm (bis 2.49.0 mit eigenem Schalter "save")
 DEFAULT_CAMERA_SETTINGS: Final = {
-    "push": True, "push_count": 3, "push_gap": 3, "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True,
+    "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True,
     "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30,
 }
+# Aktion "Kamerabilder ans Handy" (2.51.0, Vorgabe des Nutzers 2027-01-01; bis 2.50.0 eine Einstellung der Kameras): Schritt `camera` in jeder Liste der
+# Aktionen. Auch hier feste Stufen; 10 Bilder alle 30 Sekunden sind das Ende, danach ist der Schritt fertig
+CAMERA_STEP_IMAGES: Final = (1, 3, 5, 10)
+CAMERA_STEP_GAPS: Final = (3, 5, 10, 30)  # Sekunden zwischen zwei Bildern
 DATA_CAMERA_HOLDS: Final = f"{DOMAIN}_camera_holds"  # festgehaltene Ausschnitte des Live-Bilds (camera_hold.py)
 DATA_CAMERA_IMAGES: Final = f"{DOMAIN}_camera_images"  # die Bilder aller Anlagen (camera_store.py)
 DATA_CAMERA_STATUS: Final = f"{DOMAIN}_camera_status"  # Stand der Prüfung je Anlage, übersteht das Neuladen
@@ -177,7 +181,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 628  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 629  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -516,12 +520,12 @@ CONF_WORKFLOW_END: Final = "workflow_end"
 # Aktionen nach dem Quittieren (1.10.0): Schritte, die laufen, sobald der Alarm endet (quittiert oder deaktiviert), je Auslöser wie
 # CONF_WORKFLOWS. Nur Schritte, die danach noch Sinn haben: Gerät, Ton, Warten (keine Alarmmeldung, kein Quittieren).
 CONF_WORKFLOWS_AFTER: Final = "workflows_after"
-AFTER_STEP_TYPES: Final = ("action", "sound", "chime", "healthcheck", "wait")
+AFTER_STEP_TYPES: Final = ("action", "sound", "chime", "camera", "healthcheck", "wait")
 # Aktionen beim Scharfschalten (1.14.0): Schritte, die laufen, sobald die Anlage scharf ist, je Modus. Der Aktivierungston ("chime")
 # ist eine eigene Schrittart neben dem Alarmton ("sound"): ein kurzer Ton mit Dauer, der nie "bis zum Deaktivieren" läuft und nichts
 # zurückstellt. So ist er von der Sirene zu unterscheiden (im Ablauf, im Protokoll und beim Stoppen).
 CONF_WORKFLOWS_ARMED: Final = "workflows_armed"
-ARMED_STEP_TYPES: Final = ("action", "chime", "healthcheck", "wait")
+ARMED_STEP_TYPES: Final = ("action", "chime", "camera", "healthcheck", "wait")
 CHIME_MAX_SECONDS: Final = 300
 # Aktionen während der Verzögerungen (1.18.0), je Modus wie CONF_WORKFLOWS_ARMED:
 # - CONF_WORKFLOWS_ARMING: Schritte, die laufen, solange die Ausgangsverzögerung läuft (ab dem Befehl zum Scharfschalten bis die
@@ -530,14 +534,14 @@ CHIME_MAX_SECONDS: Final = 300
 # Ein Ton mit "delay": true dauert so lange wie die Verzögerung, die gerade läuft (Wert des Modus oder des Sensors); die Dauer
 # steht damit nie fest im Schritt, sie folgt der Einstellung der Anlage. Der Alarm hat immer Vorrang und wartet nie auf sie.
 CONF_WORKFLOWS_ARMING: Final = "workflows_arming"
-ARMING_STEP_TYPES: Final = ("action", "chime", "healthcheck", "wait")
+ARMING_STEP_TYPES: Final = ("action", "chime", "camera", "healthcheck", "wait")
 CONF_WORKFLOWS_ENTRY: Final = "workflows_entry"
-ENTRY_STEP_TYPES: Final = ("action", "chime", "prealarm", "healthcheck", "wait")
+ENTRY_STEP_TYPES: Final = ("action", "chime", "prealarm", "camera", "healthcheck", "wait")
 # Aktionen beim Deaktivieren (1.27.0): Schritte, die immer laufen, wenn die Anlage deaktiviert wird (auch mitten in der
 # Verzögerung oder im Alarm), je Modus, der gerade scharf war. Der Deaktivierungston ("dechime") ist das Gegenstück zum
 # Aktivierungston: kurz, mit Dauer, nie endlos, mit eigenen Klängen (DECHIMES).
 CONF_WORKFLOWS_DISARMED: Final = "workflows_disarmed"
-DISARMED_STEP_TYPES: Final = ("action", "dechime", "healthcheck", "wait")
+DISARMED_STEP_TYPES: Final = ("action", "dechime", "camera", "healthcheck", "wait")
 # Aktions-Gruppe (1.59.0, Wunsch des Nutzers 2026-11-17): eine Gruppe von Schritten, die sich in ihrer Reihenfolge wiederholt: eine Anzahl
 # Durchläufe ("count"), für eine Dauer ("duration") oder bis zum Deaktivieren ("until_disarmed", nur im Ablauf des Alarms: nur dort
 # deaktiviert oder quittiert jemand). In allen Listen der Aktionen, mit den Schritten, die dort erlaubt sind; keine Gruppe in einer

@@ -372,6 +372,7 @@ HANGING_STEPS = {
     "Deaktivierungston": {"type": "dechime", "players": ["media_player.wohnzimmer"], "sound": "off_fall", "duration": 1, "wait": True},
     "Gruppe": {"type": "group", "mode": "count", "count": 2, "steps": [{"type": "wait", "seconds": 0}], "wait": True},  # abgewartet wie die anderen Fälle
     "HealthCheck melden": {"type": "healthcheck", "check_id": "abc", "suffix": "/2"},
+    "Kamerabilder": {"type": "camera", "cameras": [], "images": 10, "gap": 30},
 }
 
 
@@ -430,6 +431,7 @@ def test_every_step_type_has_a_budget() -> None:
         "dechime": {"type": "dechime", "players": ["media_player.wohnzimmer"], "sound": "off_fall", "duration": 5},
         "group": {"type": "group", "mode": "count", "count": 3, "steps": [{"type": "wait", "seconds": 30}], "wait": True},
         "healthcheck": {"type": "healthcheck", "check_id": "abc", "suffix": "/2"},
+        "camera": {"type": "camera", "cameras": [], "images": 10, "gap": 30},
     }
     assert set(examples) == set(STEP_SCHEMAS)
     assert {HANGING_STEPS[name]["type"] for name in HANGING_STEPS} == set(STEP_SCHEMAS)
@@ -437,6 +439,7 @@ def test_every_step_type_has_a_budget() -> None:
         assert 0 < wf.step_budget(step) < 2 * 3600
     assert 0 < wf.step_budget({"type": "notify"}) <= wf.WATCHDOG_GRACE
     assert 0 < wf.step_budget(examples["healthcheck"]) <= wf.WATCHDOG_GRACE  # eigene Aufgabe, nie abgewartet
+    assert 0 < wf.step_budget(examples["camera"]) <= wf.WATCHDOG_GRACE
     assert 30 <= wf.step_budget(examples["wait"]) <= 30 + wf.WATCHDOG_GRACE
     # Seit 1.87.0 mit der Wartezeit auf die Übergabe eines endenden vorigen Alarms (HANDOVER_TIMEOUT, Code-Review K1)
     assert wf.SERVICE_TIMEOUT <= wf.step_budget(examples["action"]) <= wf.SERVICE_TIMEOUT + wf.HANDOVER_TIMEOUT + wf.WATCHDOG_GRACE

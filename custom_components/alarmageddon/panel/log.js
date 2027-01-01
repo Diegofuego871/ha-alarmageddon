@@ -6,7 +6,7 @@
 const V = new URL(import.meta.url).search;
 const { ic, esc, txt, fmtDur, DC, OPENINGS, errText, isConnectionError, localTicks, yesterdayRange } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
-const { SOUND_KEY, serviceLabel } = await import(`./actions.js${V}`);
+const { SOUND_KEY, serviceLabel, cameraText } = await import(`./actions.js${V}`);
 const { isCustom, customName } = await import(`./customsounds.js${V}`);
 // Grafik eines Vorfalls der Überwachung (1.146.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Zeiträume
 // "Vorfall" (die festgehaltenen Werte) und 1, 3, 24 Stunden, 7 Tage (Verlauf des Sensors bis zum Ende des Vorfalls, auf Abruf vom Server)
@@ -838,6 +838,7 @@ export class LogUi {
       const test = e.test ? ` (${this._t("logTest")})` : "";
       if (e.step === "notify") return this._t("logStepNotify") + test;
       if (e.step === "healthcheck") return this._t("logStepHealthcheck") + test;
+      if (e.step === "camera") return `${this._t("logStepCamera")}${test}: ${this._cameraStep(e)}`;
       if (e.step === "acknowledge") return this._t("logStepAck") + test;
       if (e.step === "wait") return this._t("logStepWait", { seconds: fmtDur(e.seconds) }) + test;
       if (e.step === "group") return this._t(e.mode === "until_disarmed" ? "logStepGroupUntil" : e.mode === "duration" ? "logStepGroupDuration" : "logStepGroupCount", { steps: e.steps ?? 0, n: e.count ?? 1, seconds: fmtDur(e.seconds ?? 0) }) + test;
@@ -1004,6 +1005,7 @@ export class LogUi {
       const test = e.test ? ` (${this._t("logTest")})` : "";
       if (TONE_KEY[e.step]) return { title: this._toneName(e) + test, sub: names, icon: "speaker" };
       if (e.step === "action") return { title: (e.blink ? this._t("actBlink") : serviceLabel(e.action) ? this._t(serviceLabel(e.action)) : e.action || "?") + test, sub: names, icon: e.blink ? "flash" : "power" };
+      if (e.step === "camera") return { title: this._t("stepCamera") + test, sub: this._cameraStep(e), icon: "imgs" };
       return { title: this._text(e, record), icon: { notify: "bell", healthcheck: "heartPulse", wait: "timer", group: "repeat", acknowledge: "check" }[e.step] || "power" };
     }
     return { title: this._text(e, record), icon: e.kind === "restart" ? "refresh" : "alert" };
@@ -1018,6 +1020,11 @@ export class LogUi {
       else out[out.indexOf(first)] = { ...first, names: [...(first.names || [this._cameraName(first)]), this._cameraName(e)] };
     }
     return out;
+  }
+
+  // Was die Aktion "Kamerabilder ans Handy" verlangte; im Test hat kein Sensor ausgelöst, dort nimmt sie ohne Auswahl alle Kameras
+  _cameraStep(e) {
+    return cameraText(this.host, e, e.test ? "armed" : STEP_PHASE[e.phase] || "main");
   }
 
   _cameraName(e) {

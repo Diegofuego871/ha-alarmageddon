@@ -17,7 +17,7 @@ from custom_components.alarmageddon.camera_fetch import camera_entity
 from custom_components.alarmageddon import camera_store, cameras as cam
 from custom_components.alarmageddon.const import DATA_CAMERA_IMAGES, DEFAULT_CAMERA_SETTINGS, DOMAIN
 
-from .camera_helpers import ENTRANCE, HALL, JPEG, add_cameras, assign, fast, run_for, setup_cameras
+from .camera_helpers import ENTRANCE, HALL, JPEG, add_cameras, assign, fast, run_for, send_images, setup_cameras
 from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
 
@@ -61,7 +61,7 @@ async def alarm(hass: HomeAssistant, sensor: str = WINDOW) -> None:
 async def test_an_alarm_takes_images_with_the_cameras_of_its_sensors(hass: HomeAssistant, phone) -> None:
     """Fenster offen: nur die Kamera für alle Sensoren; öffnet danach die Haustür, macht auch ihre Kamera mit. Nach dem Deaktivieren keine mehr."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass)
+    entry = await setup_cameras(hass, push={})
     await alarm(hass)
     await run_for()
     record = entry.runtime_data.recorder.current["id"]
@@ -86,7 +86,7 @@ async def test_an_alarm_takes_images_with_the_cameras_of_its_sensors(hass: HomeA
 async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAssistant, phone) -> None:
     """Die Alarmmeldung bleibt, wie sie ist (kritisch, sofort); das Bild ist eine eigene Meldung ohne Ton, aber sichtbar, die sich selbst ersetzt."""
     await add_cameras(hass)
-    entry = await setup_cameras(hass)
+    entry = await setup_cameras(hass, push={})
     await alarm(hass)
     assert "image" not in phone[0].data["data"] and phone[0].data["data"]["push"]["sound"]["critical"] == 1
     await run_for(0.3)
@@ -105,16 +105,16 @@ async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAs
 
 async def test_one_image_when_chosen_and_none_when_off(hass: HomeAssistant, phone) -> None:
     await add_cameras(hass)
-    await setup_cameras(hass, settings={"push_count": 1, "past": False})
+    await setup_cameras(hass, settings={"past": False}, push={"images": 1})
     await alarm(hass)
     await run_for()
     assert len(pictures(phone)) == 1 and files(hass) == []  # ohne Speichern nichts auf dem Datenträger
     await call(hass, "alarm_disarm")
 
 
-async def test_without_push_only_the_log_gets_images(hass: HomeAssistant, phone) -> None:
+async def test_without_the_action_only_the_log_gets_images(hass: HomeAssistant, phone) -> None:
     await add_cameras(hass)
-    await setup_cameras(hass, settings={"push": False})
+    await setup_cameras(hass)
     await alarm(hass)
     await run_for()
     assert not pictures(phone) and files(hass)
@@ -126,7 +126,7 @@ async def test_the_image_goes_to_the_recipients_of_the_push_step(hass: HomeAssis
     other = async_mock_service(hass, "notify", "mobile_app_zweites")
     await add_cameras(hass)
     step = {"type": "notify", "title": "", "message": "", "targets": ["notify.mobile_app_zweites"]}
-    await setup_cameras(hass, settings={"push_count": 1}, workflows={"away": [step]})
+    await setup_cameras(hass, workflows={"away": [step, send_images(images=1)]})
     await alarm(hass)
     await run_for()
     assert len(pictures(other)) == 1 and not phone
@@ -148,7 +148,7 @@ async def test_a_manual_alarm_uses_only_cameras_for_all_sensors(hass: HomeAssist
 async def test_images_of_the_entry_delay_disappear_when_disarmed_in_time(hass: HomeAssistant, phone) -> None:
     """Wer heimkommt und rechtzeitig deaktiviert, hinterlässt nichts: kein Bild auf dem Datenträger, keines im Speicher, keine Meldung."""
     await add_cameras(hass)
-    entry = await setup_cameras(hass, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    entry = await setup_cameras(hass, push={}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
     await alarm(hass, FRONT_DOOR)
     assert state(hass) == AlarmControlPanelState.PENDING
     await run_for()
@@ -165,7 +165,7 @@ async def test_images_of_the_entry_delay_disappear_when_disarmed_in_time(hass: H
 async def test_images_of_the_entry_delay_stay_when_the_alarm_goes_off(hass: HomeAssistant, phone) -> None:
     """Löst der Alarm aus, kommen die Bilder der Eingangsverzögerung auf den Datenträger und das Bild geht hinaus."""
     await add_cameras(hass)
-    entry = await setup_cameras(hass, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    entry = await setup_cameras(hass, push={}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
     await alarm(hass, FRONT_DOOR)
     await run_for()
     record = entry.runtime_data.recorder.current["id"]
@@ -236,7 +236,7 @@ async def test_a_hanging_camera_never_holds_up_the_alarm(hass: HomeAssistant, ph
     fakes = await add_cameras(hass)
     fakes[HALL].mode = "hang"
     step = {"type": "action", "action": "switch.turn_on", "target": ["switch.sirene"]}
-    entry = await setup_cameras(hass, workflows={"away": [step]})
+    entry = await setup_cameras(hass, workflows={"away": [send_images(), step]})  # die Bilder zuerst: der Schritt danach wartet nicht auf sie
     await alarm(hass)
     assert len(switch) == 1 and len(phone) == 1
     await run_for(0.05)
@@ -260,7 +260,7 @@ async def test_a_hanging_camera_never_holds_up_the_alarm(hass: HomeAssistant, ph
 async def test_no_code_of_a_camera_runs_in_the_listener(hass: HomeAssistant, phone, monkeypatch) -> None:
     """Der Zuhörer des Automaten legt nur Aufgaben an: nichts davon läuft, bevor der Automat mit allen anderen Zuhörern fertig ist."""
     inside, ran = [False], []
-    change, guard = cam.CameraEngine._on_change, cam.CameraEngine._guard
+    change, guard, send = cam.CameraEngine._on_change, cam.CameraEngine._guard, cam.CameraEngine._send
 
     def listener(self) -> None:
         inside[0] = True
@@ -271,10 +271,15 @@ async def test_no_code_of_a_camera_runs_in_the_listener(hass: HomeAssistant, pho
         ran.append(inside[0])
         await guard(self, job, what)
 
+    async def sending(self, *args) -> dict:
+        ran.append(inside[0])
+        return await send(self, *args)
+
     monkeypatch.setattr(cam.CameraEngine, "_on_change", listener)
     monkeypatch.setattr(cam.CameraEngine, "_guard", watched)
+    monkeypatch.setattr(cam.CameraEngine, "_send", sending)
     await add_cameras(hass)
-    await setup_cameras(hass)
+    await setup_cameras(hass, push={})
     await alarm(hass)
     await run_for(0.05)
     assert ran and not any(ran)
@@ -285,7 +290,7 @@ async def test_a_late_image_after_the_end_is_thrown_away(hass: HomeAssistant, ph
     """Das Bild kommt erst nach dem Deaktivieren: weder ins Protokoll noch aufs Handy. Keine Aufgabe wartet noch darauf."""
     fakes = await add_cameras(hass)
     fakes[HALL].mode = "hang"
-    entry = await setup_cameras(hass)
+    entry = await setup_cameras(hass, push={})
     await alarm(hass)
     await run_for(0.05)
     assert entry.runtime_data.cameras._tasks
@@ -302,7 +307,7 @@ async def test_a_late_image_after_the_end_is_thrown_away(hass: HomeAssistant, ph
 async def test_a_camera_without_an_image_only_misses_its_own(hass: HomeAssistant, phone, mode: str) -> None:
     fakes = await add_cameras(hass)
     fakes[HALL].mode = mode
-    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE)])
+    entry = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE)], push={})
     await alarm(hass)
     await run_for()
     assert set(shots(hass, entry, entry.runtime_data.recorder.current["id"])) == {"eingang"}
@@ -314,7 +319,7 @@ async def test_a_failing_start_of_the_cameras_leaves_the_alarm_alone(hass: HomeA
     """Scheitert der Start der Kameras, läuft die Anlage ohne sie; der Selbsttest nennt das Teil."""
     monkeypatch.setattr(cam.CameraEngine, "async_load", lambda _self: (_ for _ in ()).throw(OSError("kaputt")))
     await add_cameras(hass)
-    entry = await setup_alarm(hass, cameras=[assign(HALL)], exit_delay_away=0, entry_sensors=[])
+    entry = await setup_alarm(hass, cameras=[assign(HALL)], camera_settings={}, workflows={"away": [send_images()]}, exit_delay_away=0, entry_sensors=[])
     assert entry.runtime_data.cameras is None
     await alarm(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED and len(phone) == 1
@@ -323,7 +328,7 @@ async def test_a_failing_start_of_the_cameras_leaves_the_alarm_alone(hass: HomeA
 
 async def test_a_failing_listener_never_stops_the_alarm(hass: HomeAssistant, phone, monkeypatch) -> None:
     await add_cameras(hass)
-    await setup_cameras(hass)
+    await setup_cameras(hass, push={})
     monkeypatch.setattr(cam.CameraEngine, "_begin", lambda _self: 1 / 0)
     await alarm(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED and len(phone) == 1
@@ -334,7 +339,7 @@ async def test_a_failing_listener_never_stops_the_alarm(hass: HomeAssistant, pho
 
 async def test_a_reload_during_the_alarm_goes_on_without_a_second_message(hass: HomeAssistant, phone) -> None:
     await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"push_count": 1})
+    entry = await setup_cameras(hass, push={"images": 1})
     await alarm(hass)
     await run_for()
     record = entry.runtime_data.recorder.current["id"]
@@ -351,7 +356,7 @@ async def test_a_reload_during_the_alarm_goes_on_without_a_second_message(hass: 
 async def test_the_time_limit_counts_from_the_alarm(hass: HomeAssistant) -> None:
     """Nach der eingestellten Dauer hört die Kamera auf; auch eine Kamera, deren Sensor später anspricht, bekommt nicht mehr Zeit."""
     fakes = await add_cameras(hass)
-    entry = await setup_cameras(hass, settings={"seconds": 30, "push": False})
+    entry = await setup_cameras(hass, settings={"seconds": 30})
     await alarm(hass)
     await run_for(0.06)
     # Nicht mit eingefrorener Zeit: die Pausen der Kameras laufen auf der Uhr der Ereignisschleife
@@ -461,7 +466,7 @@ async def test_without_cameras_nothing_runs(hass: HomeAssistant) -> None:
 async def test_sensors_are_matched_by_the_choice(hass: HomeAssistant, phone) -> None:
     """Ein Sensor kann mehrere Kameras haben, eine Kamera mehrere Sensoren."""
     fakes = await add_cameras(hass)
-    await setup_cameras(hass, cameras=[assign(ENTRANCE, [FRONT_DOOR, MOTION]), assign(HALL, [MOTION])])
+    await setup_cameras(hass, cameras=[assign(ENTRANCE, [FRONT_DOOR, MOTION]), assign(HALL, [MOTION])], push={})
     await alarm(hass, MOTION)
     await run_for(0.3)
     assert fakes[ENTRANCE].calls and fakes[HALL].calls

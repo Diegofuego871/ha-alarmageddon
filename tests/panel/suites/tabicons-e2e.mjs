@@ -9,11 +9,11 @@ const J = JSON.stringify;
 const EXEMPT = [
   ["sv-range", "Zeitraum: reine Zeitwerte"], ["view-glow", "Sekunden"], ["plstep", "Schrittweite 1/5/20"], ["rpspeed", "Tempo"],
   ["sv-tabs", "Kacheln mit Wert"], ["planfloor", "Symbol je Stockwerk wählt der Nutzer"], ["plfloor", "Symbol je Stockwerk wählt der Nutzer"], ["rpfloor", "Symbol je Stockwerk wählt der Nutzer"],
-  ["cam-push_gap", "Sekunden"], ["cam-every", "Sekunden"], ["cam-past_seconds", "Sekunden"], ["filmspeed", "Tempo"],
+  ["cam-camImages", "Anzahl"], ["cam-camGap", "Sekunden"], ["cam-every", "Sekunden"], ["cam-past_seconds", "Sekunden"], ["filmspeed", "Tempo"],
 ];
 // Leisten, die diese Suite mindestens gesehen haben muss (sonst prüft sie zu wenig)
 const MUST = ["tabs", "mode-", "layout", "view-layout", "view-group", "view-dir", "view-home", "log-pane", "sub", "wf-trigger", "sys-scope", "accprev", "trigger", "action", "op-root",
-  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk", "cam-tabs", "cam-push_count", "cam-past_always", "cam-all", "film-"];
+  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk", "cam-tabs", "cam-which", "cam-camImages", "cam-past_always", "cam-all", "film-"];
 
 const SCAN = `const EXEMPT=${J(EXEMPT.map(([k]) => k))}; const out=[];
   for (const bar of r.querySelectorAll('.ag-seg')) {
@@ -222,12 +222,18 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-cams')");
     await s.tap('.ag-cams [data-cam="open"]');
     await s.tap('#ag-camlist [data-cam="tab"][data-v="set"]');
-    await s.waitFor("return !!r.querySelector('#ag-camlist [data-seg=\"cam-push_count\"]')");
+    await s.waitFor("return !!r.querySelector('#ag-camlist [data-seg=\"cam-past_always\"]')");
     await scan(s, "Fenster Kameras, Einstellungen");
     await s.ev("r.querySelector('#ag-camlist').close(); return 1");
     await s.ev("r.host.cameras.openEdit('camera.eingang'); return 1");
     await s.waitFor("return !!r.querySelector('#ag-camedit [data-seg=\"cam-all\"]')");
     await scan(s, "Fenster einer Kamera");
+    await s.ev("r.querySelector('#ag-camedit').close(); return 1");
+    await s.tap('[data-sub="actions"]');
+    await s.waitFor("return !!r.querySelector('.ag-wf-step .k-camera')");
+    await s.tap(".ag-wf-step:has(.k-camera) [data-wf='edit']");
+    await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"cam-which\"]')");
+    await scan(s, "Aktion Kamerabilder ans Handy");
     check(`${tag}: keine Fehler im Browser (Kameras)`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 

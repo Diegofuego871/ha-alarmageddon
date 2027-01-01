@@ -7,7 +7,24 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.51.0] - 2027-01-01
+
+"Image to the phone" is now an action that works in every phase.
+
+### Added
+
+- **Action "Camera images to the phone":** listed under "Camera actions" as soon as the alarm system has a camera. It works in every phase (when arming, in the delays, on a silent alarm, in the alarm, afterwards and when disarming) and in action groups. You choose the cameras (automatic or a selection), 1, 3, 5 or 10 images per camera, the interval (3, 5, 10 or 30 seconds), own recipients, and whether every image stays or replaces the one before.
+- **Test run and self-test know the action:** the test run names a camera that delivered no image; the self-test reports when a chosen camera no longer belongs to the alarm system.
+
+### Changed
+
+- **Settings of the cameras:** "Image to the phone" is gone from there. The update gives every mode the action with your number and interval, so an alarm sends the same images as before.
+- **New cameras send nothing by themselves:** add the action for that. As long as no action sends images, the chapter "Cameras" shows a hint with a link to it.
+- **"Always active" without own actions, in an alarm while the system is not armed:** no image goes to the phone here any more until you add the action there. The update does not add it by itself, because an own flow replaces the one of the mode.
+
 ## [2.50.0] - 2027-01-01
+
+Not released; included in 2.51.0.
 
 Cameras, part three: PastVision as its own button, the chosen interval is kept, picture in picture and zoom.
 
@@ -4936,7 +4953,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.50.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.50.0
+[2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1

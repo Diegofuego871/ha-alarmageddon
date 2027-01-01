@@ -58,11 +58,19 @@ def assign(entity_id: str, sensors: list[str] | None = None, check: bool = True,
     return {"entity_id": entity_id, "all": sensors is None, "sensors": sensors or [], "check": check, "past": past}
 
 
-async def setup_cameras(hass: HomeAssistant, cameras: list[dict[str, Any]] | None = None, settings: dict[str, Any] | None = None, **overrides: Any):
+def send_images(**values: Any) -> dict[str, Any]:
+    """Schritt "Kamerabilder ans Handy", ohne Angaben wie im Panel vorgegeben."""
+    return {"type": "camera", "cameras": [], "images": 3, "gap": 3, "keep": False, **values}
+
+
+async def setup_cameras(hass: HomeAssistant, cameras: list[dict[str, Any]] | None = None, settings: dict[str, Any] | None = None, push: dict[str, Any] | None = None, **overrides: Any):
     """
     Anlage mit Kameras, schneller als echt: ein Bild alle 20 ms, 20 ms zwischen zwei Bildern der Meldung. PastVision beginnt erst mit dem Alarm, wenn
-    ein Test nicht `past_seconds` wählt (sonst dreht das Rad in jedem Test; mit `freezer` ohne Ende).
+    ein Test nicht `past_seconds` wählt (sonst dreht das Rad in jedem Test; mit `freezer` ohne Ende). `push`: der Ablauf "Abwesend" besteht aus dem Schritt
+    "Kamerabilder ans Handy" mit diesen Werten.
     """
+    if push is not None:
+        overrides = {"workflows": {"away": [send_images(**push)]}, **overrides}
     entry = await setup_alarm(hass, cameras=cameras if cameras is not None else [assign(ENTRANCE, [FRONT_DOOR]), assign(HALL)], camera_settings={"past_seconds": 0, **(settings or {})},
                               **{"exit_delay_away": 0, "entry_delay_away": 0, "entry_sensors": [], **overrides})
     fast(entry)
@@ -70,7 +78,10 @@ async def setup_cameras(hass: HomeAssistant, cameras: list[dict[str, Any]] | Non
 
 
 def fast(entry) -> None:
-    entry.runtime_data.cameras.settings.update(every=0.02, push_gap=0.02)
+    engine = entry.runtime_data.cameras
+    engine.settings["every"] = 0.02
+    deliver = engine._deliver
+    engine._deliver = lambda order, *args: deliver({**order, "gap": 0.02}, *args)  # im Alltag mindestens 3 Sekunden
 
 
 async def run_for(seconds: float = 0.15) -> None:

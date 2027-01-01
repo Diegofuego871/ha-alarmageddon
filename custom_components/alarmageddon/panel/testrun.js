@@ -11,7 +11,7 @@ export const POLL_MS = 700;
 const LOOK = { arming: ["timer", "#f59e0b"], armed: ["shield", "#ff8a80"], report: ["bellOff", "#607d8b"], entry: ["timer", "#ef6c00"], alarm: ["alert", "#e5484d"], end: ["check", "#66bb6a"], disarmed: ["shieldOff", "#2e9d4a"] };
 const NOTICE = { armed: "armed", report: "sensor_report", entry: "pending", end: "end", disarmed: "disarmed" };
 const RIGHT = ["alarm", "end", "disarmed"]; // rechte Spalte am Computer
-const REASONS = ["unavailable", "error", "timeout", "recipient", "no_recipient", "healthcheck", "no_service", "wait", "acknowledge", "time", "off"];
+const REASONS = ["unavailable", "error", "timeout", "recipient", "no_recipient", "healthcheck", "camera", "no_camera", "no_service", "wait", "acknowledge", "time", "off"];
 const OVER = ["ok", "bad", "skip"];
 
 export class TestRunUi {
@@ -263,7 +263,7 @@ export class TestRunUi {
     if (!r || !["bad", "skip"].includes(r.state)) return "";
     const known = REASONS.includes(r.reason);
     const text = known ? this._t(`trR_${r.reason}`) : this._t(r.state === "bad" ? "trR_error" : "trSkip");
-    const who = r.entity ? `${r.entity.startsWith("notify.") ? r.entity.slice(7) : this.host._name(r.entity)}: ` : "";
+    const who = r.entity ? `${r.entity.startsWith("notify.") ? r.entity.slice(7) : r.entity.startsWith("camera.") ? this.host.cameras.label(r.entity) : this.host._name(r.entity)}: ` : "";
     return `<small class="${r.state === "bad" ? "ag-tr-bad" : ""}">${txt(who + text)}</small>`;
   }
 

@@ -1404,6 +1404,12 @@
       for (const key of ["workflows", "workflows_armed", "workflows_after", "workflows_arming", "workflows_entry", "workflows_disarmed", "workflows_report"]) {
         if (Object.values(msg[key] || {}).some((list) => (list || []).some(badWaitUndo))) throw err("invalid_format", "wait_undo only on an action, true or false");
       }
+      // Kamerabilder ans Handy (2.51.0): Felder und Stufen wie der Server (STEP_SCHEMAS["camera"])
+      const badCamera = (x) => x.type === "camera" && (![1, 3, 5, 10].includes(x.images) || ![3, 5, 10, 30].includes(x.gap) || typeof x.keep !== "boolean" || !Array.isArray(x.cameras) || x.cameras.some((c) => !/^camera\.[a-z0-9_]+$/.test(c))
+        || ("targets" in x && !x.targets.length) || Object.keys(x).some((k) => !["type", "cameras", "images", "gap", "keep", "targets", "off"].includes(k)));
+      for (const key of ["workflows", "workflows_armed", "workflows_after", "workflows_arming", "workflows_entry", "workflows_disarmed", "workflows_report"]) {
+        if (Object.values(msg[key] || {}).some((list) => (list || []).some((x) => badCamera(x) || (x.steps || []).some(badCamera)))) throw err("invalid_format", "camera step");
+      }
       // Blinken ohne Dauer (2.43.0): wie der Server nur im Alarm und direkt in den Listen der Verzögerungen (schemas._blink_ends)
       const forever = (x) => x.blink?.seconds === 0;
       for (const key of ["workflows_armed", "workflows_after", "workflows_disarmed", "workflows_report", "workflows_arming", "workflows_entry"]) {

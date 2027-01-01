@@ -153,6 +153,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "camera_title": "📷 {count} cameras deliver no image",
         "camera_name": "Camera {name}",
         "camera_shot": "Image of the alarm, {time}",
+        "camera_now": "Camera image, {time}",
         "camera_test": "Test image, {time}",
         "selftest_title_one": "⚠️ Self-test: 1 problem",
         "selftest_title": "⚠️ Self-test: {count} problems",
@@ -177,6 +178,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "delivery_done_body": "The check is over, you can delete this message.",
         "st_sound_missing": "{system}: a custom sound is missing",
         "st_healthcheck_missing": "{system}: an action cannot report to its HealthCheck service",
+        "st_camera_gone": "{system}: an action does not find its camera",
         "st_no_url": "{system}: no Home Assistant address for the sounds",
         "st_rule_damaged": "{system}: {name} is damaged and does not run",
         "st_monitor_siren": "{system}: rule {name} has a step that switches a siren; it is skipped",
@@ -313,6 +315,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "camera_title": "📷 {count} Kameras liefern kein Bild",
         "camera_name": "Kamera {name}",
         "camera_shot": "Bild zum Alarm, {time}",
+        "camera_now": "Kamerabild, {time}",
         "camera_test": "Testbild, {time}",
         "selftest_title_one": "⚠️ Selbsttest: 1 Problem",
         "selftest_title": "⚠️ Selbsttest: {count} Probleme",
@@ -337,6 +340,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "delivery_done_body": "Die Prüfung ist vorbei, du kannst diese Meldung löschen.",
         "st_sound_missing": "{system}: ein eigener Ton fehlt",
         "st_healthcheck_missing": "{system}: eine Aktion kann ihrem HealthCheck-Dienst nichts melden",
+        "st_camera_gone": "{system}: eine Aktion findet ihre Kamera nicht",
         "st_no_url": "{system}: keine Adresse von Home Assistant für die Töne",
         "st_rule_damaged": "{system}: {name} ist beschädigt und läuft nicht",
         "st_monitor_siren": "{system}: Regel {name} hat einen Schritt, der eine Sirene schaltet; er wird übersprungen",
@@ -1037,32 +1041,52 @@ class Notifier:
         """Empfänger einer Alarm- oder Abschlussmeldung: die eigenen des Schritts, sonst die der Art "Alarm"."""
         return [t for t in own.get("targets") or [] if isinstance(t, str)] or self._targets("triggered")
 
+    def camera_targets(self, own: list[str], phase: str = "alarm", trigger: str | None = None) -> list[str]:
+        """
+        Wohin die Aktion "Kamerabilder ans Handy" ihre Bilder schickt: eigene Empfänger, im Alarm sonst dieselben wie die Alarmmeldung, daneben die der Art "Alarm".
+        `trigger` nur im Test: der getestete Modus, sonst zählt der laufende Alarm.
+        """
+        if own:
+            return list(dict.fromkeys(own))
+        steps: list[dict[str, Any]] = []
+        if phase == "alarm":
+            flow = _with_groups(active_steps((self.entry.options.get("workflows") or {}).get(trigger))) if trigger else []
+            steps = [s for s in flow if s.get("type") == "notify"] if trigger else self._alarm_steps()
+        return list(dict.fromkeys(t for s in steps for t in self.alarm_recipients(s))) or list(dict.fromkeys(self._targets("triggered")))
+
     def camera_recipients(self) -> list[str]:
         """
-        Wer im Alarm das Bild bekommt, über alle Modi der Anlage zusammen: für das Testbild (2.48.1) und die Anzeige im Panel. Je Modus wie im Alarm: die Empfänger seiner Push-Schritte,
-        ohne Push-Schritt die der Art "Alarm". "Immer aktiv" zählt nur mit eigenem Ablauf, sonst gilt der des Modus.
+        Wer im Alarm Bilder bekommt, über alle Modi der Anlage zusammen: für das Testbild (2.48.1) und die Anzeige im Panel. Je Modus wie im Alarm: die Empfänger seiner Aktionen
+        "Kamerabilder ans Handy" (2.51.0), ohne eigene die seiner Push-Schritte, sonst die der Art "Alarm". Schickt kein Ablauf Bilder, sind es die der Alarmmeldung als
+        Vorschlag. "Immer aktiv" zählt nur mit eigenem Ablauf, sonst gilt der des Modus.
         """
         flows = self.entry.options.get("workflows") or {}
+        triggers = (*self._ctl.modes, *([WORKFLOW_ALWAYS] if self._ctl.always_enabled and active_steps(flows.get(WORKFLOW_ALWAYS)) else []))
+        steps = {trigger: _with_groups(active_steps(flows.get(trigger))) for trigger in triggers}
+        sending = [trigger for trigger in triggers if any(s.get("type") == "camera" for s in steps[trigger])]
         out: list[str] = []
-        for trigger in (*self._ctl.modes, *([WORKFLOW_ALWAYS] if self._ctl.always_enabled and active_steps(flows.get(WORKFLOW_ALWAYS)) else [])):
-            steps = [s for s in _with_groups(active_steps(flows.get(trigger))) if s.get("type") == "notify"]
-            out += [t for s in steps for t in self.alarm_recipients(s)] or self._targets("triggered")
+        for trigger in sending or triggers:
+            message = [t for s in steps[trigger] if s.get("type") == "notify" for t in self.alarm_recipients(s)] or self._targets("triggered")
+            own = [[t for t in s.get("targets") or [] if isinstance(t, str)] for s in steps[trigger] if s.get("type") == "camera"]
+            out += [t for targets in own or [[]] for t in targets or message]
         return list(dict.fromkeys(out))
 
-    def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, test: list[str] | None = None) -> list[str]:
+    def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, targets: list[str], *, phase: str = "alarm", single: bool = False) -> list[str]:
         """
-        Bild einer Kamera zum laufenden Alarm (2.48.0), an dieselben Empfänger wie die Alarmmeldung. Eine eigene Meldung, **nie kritisch und ohne Ton**, aber
+        Bild einer Kamera (2.48.0; seit 2.51.0 als Aktion in jeder Phase, `phase` wie in cameras.async_send, dazu "test"). Eine eigene Meldung, **nie kritisch und ohne Ton**, aber
         sichtbar ("time-sensitive", seit 2.48.1; mit "passive" legte iOS sie nur in die Mitteilungszentrale, ohne Banner und ohne den Bildschirm zu wecken): die
         kritische Alarmmeldung ist schon draussen und bleibt, wie sie ist (iOS ersetzt eine kritische Meldung nicht). Derselbe tag je Kamera: das nächste Bild
-        ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll. Nicht über `_send`: sie gehört weder ins Protokoll als Meldung noch in die Glocke.
-        Die signierte Adresse steht nur in der Meldung. `test`: ein Testbild an genau diese Empfänger. Gibt die erreichten Empfänger zurück.
+        ersetzt das vorige; mit `single` bleibt jedes stehen. Ein Tipp öffnet das Protokoll, ohne Alarm die Übersicht. Nicht über `_send`: sie gehört weder ins
+        Protokoll als Meldung noch in die Glocke. Die signierte Adresse steht nur in der Meldung. Gibt die erreichten Empfänger zurück.
         """
-        targets = test if test is not None else list(dict.fromkeys(t for s in self._alarm_steps() for t in self.alarm_recipients(s))) or self._targets("triggered")
         url = images.push_url(data) if targets else None
         if url is None:
             return []
-        payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t("camera_shot" if test is None else "camera_test", time=dt_util.as_local(when).strftime("%H:%M:%S")),
-                                tag=f"{self._tag()}_{camera}", critical=False, url="/alarmageddon?view=log")
+        text = "camera_test" if phase == "test" else "camera_shot" if phase == "alarm" else "camera_now"
+        # Neben dem Alarm ein eigener tag: das Bild zum Alarm verschwindet nicht unter dem Bild "deaktiviert"
+        tag = f"{self._tag()}_{camera}{'' if phase in ('alarm', 'test') else f'_{phase}'}{f'_{when.timestamp():.3f}' if single else ''}"
+        payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t(text, time=dt_util.as_local(when).strftime("%H:%M:%S")),
+                                tag=tag, critical=False, url="/alarmageddon" if phase in ("arming", "armed", "disarmed") else "/alarmageddon?view=log")
         # `image`: beide Apps hängen es an; `entity_id`: iOS zeigt beim Gedrückthalten das Live-Bild. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
         payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "time-sensitive"},
                                 "channel": "alarmageddon_camera", "importance": "low", "alert_once": True})

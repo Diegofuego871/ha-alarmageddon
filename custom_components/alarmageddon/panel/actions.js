@@ -81,13 +81,13 @@ const SCENE_DOMAINS = ["scene", "script"];
 const endless = (step) => (step?.type === "sound" && step.duration === 0) || (step?.type === "action" && step.blink?.seconds === 0);
 const waits = (step) => (step?.type === "group" ? Boolean(step.wait) && step.mode !== "until_disarmed" : false) || ["action", "sound", "chime", "dechime", "prealarm"].includes(step?.type) && !endless(step) && !step.delay && ("wait" in step ? Boolean(step.wait) : step.type === "prealarm" || (step.type !== "chime" && step.type !== "dechime" && !step.detach));
 // Schritte, die nach dem Quittieren möglich sind (keine Alarmmeldung, kein Quittieren)
-const AFTER_KINDS = ["device", "sound", "chime", "healthcheck", "wait", "scene", "custom"];
+const AFTER_KINDS = ["device", "sound", "chime", "camera", "healthcheck", "wait", "scene", "custom"];
 // Schritte beim Scharfschalten (1.14.0): der Aktivierungston statt der Sirene, dazu Gerät, Warten, Szene und eigene Aktion
-const ARMED_KINDS = ["chime", "device", "healthcheck", "wait", "scene", "custom"];
+const ARMED_KINDS = ["chime", "device", "camera", "healthcheck", "wait", "scene", "custom"];
 // Aktionen beim Deaktivieren (1.27.0): Gerät, Deaktivierungston, Warten, Szene und eigene Aktion; je Modus, der scharf war
-const DISARMED_KINDS = ["dechime", "device", "healthcheck", "wait", "scene", "custom"];
+const DISARMED_KINDS = ["dechime", "device", "camera", "healthcheck", "wait", "scene", "custom"];
 // Aktionen bei einem stillen Alarm (1.62.0): dieselben wie beim Scharfschalten (nie eine Sirene); je Auslöser, auch "Immer aktiv"
-const REPORT_KINDS = ["chime", "device", "healthcheck", "wait", "scene", "custom"];
+const REPORT_KINDS = ["chime", "device", "camera", "healthcheck", "wait", "scene", "custom"];
 // So viele Schritte hat eine Liste höchstens (wie der Server: MAX_STEPS)
 const MAX_STEPS = 40;
 // Aktions-Gruppe (1.59.0): Grenzen wie der Server (GROUP_MAX_STEPS, GROUP_MAX_ROUNDS) und was es in einer Gruppe nie gibt (GROUP_EXCLUDED)
@@ -168,9 +168,22 @@ const effectiveVolume = (f) => {
 const isShortTone = (kind) => kind === "chime" || kind === "dechime" || kind === "prealarm";
 // Aktionen während der Verzögerungen (1.19.0): "arming" (Scharfschalten beginnt, die Ausgangsverzögerung läuft) und "entry"
 // (Eingangsverzögerung läuft, Zeit zum Deaktivieren). Je Modus, nicht für "Immer aktiv" (dort gibt es keine Verzögerung).
-const ARMING_KINDS = ["chime", "device", "healthcheck", "wait", "scene", "custom"];
-const ENTRY_KINDS = ["chime", "prealarm", "device", "healthcheck", "wait", "scene", "custom"];
+const ARMING_KINDS = ["chime", "device", "camera", "healthcheck", "wait", "scene", "custom"];
+const ENTRY_KINDS = ["chime", "prealarm", "device", "camera", "healthcheck", "wait", "scene", "custom"];
 const DELAY_ZONES = ["arming", "entry"];
+// Kamerabilder ans Handy (2.51.0, Vorgabe des Nutzers 2027-01-01: "eine neue Alarmaktion, die nur sichtbar ist, wenn man eine Kamera hat … in allen Phasen …
+// die Kameras auswählen, wie viele Bilder etc."): Stufen wie der Server (CAMERA_STEP_IMAGES, CAMERA_STEP_GAPS)
+export const CAM_IMAGES = [1, 3, 5, 10];
+export const CAM_GAPS = [3, 5, 10, 30];
+// Ohne Auswahl: in diesen Listen die Kameras des auslösenden Sensors, in den übrigen (kein Sensor hat etwas ausgelöst) alle der Anlage (cameras.SENSOR_PHASES)
+const CAM_SENSOR_ZONES = ["main", "entry", "report"];
+// Kurzfassung "Kameras des Sensors · 3 Bilder alle 3 s", für die Karte und für den Eintrag im Protokoll
+export function cameraText(host, step, zone) {
+  const cams = Array.isArray(step.cameras) ? step.cameras : [];
+  const images = host.cameras._n("camImages", step.images);
+  const names = cams.length ? cams.map((id) => host.cameras.name(id)).join(", ") : host._t(CAM_SENSOR_ZONES.includes(baseZone(zone)) ? "fldCamSensor" : "fldCamAll");
+  return [names, step.images > 1 ? host._t("camSumEvery", { images, time: fmtDur(step.gap) }) : images, ...(step.keep ? [host._t("camSumKeep")] : [])].join(" · ");
+}
 const ZONE_KEY = { main: "wf", after: "after", armed: "armed", arming: "arming", entry: "entry", disarmed: "disarmed", report: "report" };
 const ZONE_CLASS = { main: ".ag-wf-main", after: ".ag-wf-after", armed: ".ag-wf-armed", arming: ".ag-wf-arming", entry: ".ag-wf-entry", disarmed: ".ag-wf-disarmed", report: ".ag-wf-report" };
 
@@ -179,6 +192,8 @@ export const KINDS = [
   // HealthCheck melden (1.77.0): nur anzubieten, wenn ein Dienst eingerichtet ist (openPicker); ein vorhandener Schritt bleibt immer gültig
   { kind: "healthcheck", icon: "heartPulse", label: "stepHealthcheck", hint: "stepHealthcheckHint" },
   { kind: "device", icon: "power", label: "stepDevice", hint: "stepDeviceHint" },
+  // Kamerabilder ans Handy (2.51.0): in jeder Liste, angeboten nur mit einer Kamera in der Anlage, unter der Überschrift "Kameraaktionen" (openPicker)
+  { kind: "camera", icon: "imgs", label: "stepCamera", hint: "stepCameraHint" },
   { kind: "sound", icon: "speaker", label: "stepSound", hint: "stepSoundHint" },
   { kind: "prealarm", icon: "tone", label: "stepPrealarm", hint: "stepPrealarmHint" },
   { kind: "chime", icon: "note", label: "stepChime", hint: "stepChimeHint" },
@@ -247,7 +262,7 @@ export const badClickPath = (p) => {
 // Eine Entitäts-ID bricht nach "_" und "." um, nicht mitten im Wort
 const breakable = (id) => esc(id).replace(/[_.]/g, "$&<wbr>");
 
-const blank = () => ({ off: false, blinkEvery: 1, blinkUntil: true, blinkSeconds: 30, delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
+const blank = () => ({ camPick: false, cams: [], camImages: 3, camGap: 3, camKeep: false, off: false, blinkEvery: 1, blinkUntil: true, blinkSeconds: 30, delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
   return { ...fromStepBase(step), wait: waits(step), off: step?.off === true };
@@ -257,6 +272,7 @@ function fromStepBase(step) {
   const f = blank();
   if (step.type === "notify") return { ...f, kind: "notify", ntTitle: step.title || "", ntMessage: step.message || "", ntCritical: step.critical ?? null, ntVolume: step.volume ?? null, ntButtons: { ...(step.buttons || {}) }, ntClick: step.click ?? null, ntClickPath: step.click_path || "", ntTargets: step.targets?.length ? [...step.targets] : null };
   if (step.type === "healthcheck") return { ...f, kind: "healthcheck", hcId: String(step.check_id || ""), hcSuffix: String(step.suffix || ""), hcTouched: true, hcRepeat: step.repeat === true, hcPause: step.pause === true };
+  if (step.type === "camera") return { ...f, kind: "camera", camPick: Boolean(step.cameras?.length), cams: [...(step.cameras || [])], camImages: step.images ?? 3, camGap: step.gap ?? 3, camKeep: step.keep === true, ntTargets: step.targets?.length ? [...step.targets] : null };
   if (step.type === "wait") return { ...f, kind: "wait", seconds: step.seconds };
   if (step.type === "acknowledge") return { ...f, kind: "acknowledge" };
   if (step.type === "group") return { ...f, kind: "group", gName: step.name || "", gMode: ["count", "duration", "until_disarmed"].includes(step.mode) ? step.mode : "count", gCount: step.count ?? 2, gSeconds: step.seconds ?? 60, gSteps: Array.isArray(step.steps) ? step.steps : [] };
@@ -376,6 +392,7 @@ function toStepBase(f) {
     return out;
   }
   if (f.kind === "healthcheck") return { type: "healthcheck", check_id: String(f.hcId || ""), suffix: String(f.hcSuffix || "").trim() };
+  if (f.kind === "camera") return { type: "camera", cameras: f.camPick ? [...f.cams] : [], images: Number(f.camImages), gap: Number(f.camGap), keep: Boolean(f.camKeep), ...(f.ntTargets?.length ? { targets: [...f.ntTargets] } : {}) };
   if (f.kind === "acknowledge") return { type: "acknowledge" };
   if (f.kind === "group") {
     const name = String(f.gName || "").trim().slice(0, 40);
@@ -1017,6 +1034,7 @@ export class ActionsUi {
     if (f.kind === "notify") return f.ntTitle || f.ntMessage ? [f.ntTitle, f.ntMessage].filter(Boolean).join(" – ") : this._t("stepNotifyHint");
     if (f.kind === "acknowledge") return this._t("stepAckHint");
     if (f.kind === "healthcheck") return `${this._hcItem(f.hcId)?.name || this._t("fldHcGone")} · ${f.hcSuffix}`;
+    if (f.kind === "camera") return cameraText(this.host, toStep(f), zone);
     if (f.kind === "wait") return this._t("stepWaitSummary", { seconds: fmtDur(f.seconds) });
     if (isTone(f.kind)) return `${isCustom(f.sound) ? customName(this.host, f.sound) || this._t("customMissing") : this._t(SOUND_KEY[f.sound] || "sndSiren")} · ${names}${f.setVolume ? ` · ${this._volumeText(f)}` : ""}${f.delay ? "" : ` · ${f.until ? this._t("fldPlayUntilShort") : fmtDur(f.playSeconds)}`}`;
     if (f.kind === "scene") return names;
@@ -1495,9 +1513,13 @@ export class ActionsUi {
     // Ohne eingerichteten Dienst bleibt "HealthCheck melden" sichtbar, aber ausgegraut mit kurzem Hinweis (Wunsch des Nutzers, 1.83.0): so sieht man, dass es das gibt
     const noHc = !this._hcItems().length;
     const dlg = this._dlg();
-    this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("stepPick"))}<div class="ag-kinds">${kinds.map((k) => (k.kind === "healthcheck" && noHc
+    const card = (k) => (k.kind === "healthcheck" && noHc
       ? `<button class="ag-kind ag-kind-off" data-kind="healthcheck" disabled aria-disabled="true"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small><em class="ag-kind-note">${esc(this._t("stepHealthcheckOff"))}</em></button>`
-      : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small></button>`)).join("")}</div>
+      : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small></button>`);
+    // Eigene Gruppe unter dem Rest, ganz weg ohne Kamera (Vorgabe des Nutzers, 2.51.0); ein vorhandener Schritt bleibt auch ohne Kamera auf seiner Karte
+    const cams = this.system?.cameras?.length ? kinds.filter((k) => k.kind === "camera") : [];
+    const camHtml = cams.length ? `<section class="ag-chap ag-chap-s ag-kindcams"><h4 class="ag-sec-t">${esc(this._t("stepPickCams"))}</h4><div class="ag-kinds">${cams.map(card).join("")}</div></section>` : "";
+    this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("stepPick"))}<div class="ag-kinds">${kinds.filter((k) => k.kind !== "camera").map(card).join("")}</div>${camHtml}
       <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button></div></div>`);
     dlg.showModal();
   }
@@ -1788,13 +1810,15 @@ export class ActionsUi {
     const short = (x) => x.replace(/^notify\.(mobile_app_)?/, "");
     const data = this.host._data || {};
     const services = data.notify_services || [];
-    const globalTargets = data.notify?.alarm_targets || [];
+    // Kamerabilder ohne eigene Empfänger gehen im Alarm dahin, wohin seine Meldung geht (notify.camera_targets)
+    const follow = f.kind === "camera" && baseZone(this.edit?.zone) === "main";
+    const globalTargets = (follow && this._alarmTargets()) || data.notify?.alarm_targets || [];
     const own = Array.isArray(f.ntTargets);
     const pill = (x, removable) => `<span class="ag-rpill ${services.includes(x) ? "" : "gone"}">${ic("bell", 14)}<span>${esc(short(x))}</span>${removable ? `<button type="button" class="ag-rx" data-wf="nt-tgt-del" data-target="${esc(x)}" aria-label="${esc(this._t("ntRemove", { name: short(x) }))}">${ic("close", 14)}</button>` : ""}</span>`;
     let body;
     if (!own) {
       body = globalTargets.length
-        ? `<small>${txt(this._t("fldNtTargetsDefault"))}</small><div class="ag-rpills">${globalTargets.map((x) => pill(x, false)).join("")}</div>`
+        ? `<small>${txt(this._t(follow ? "fldCamTargetsAlarm" : "fldNtTargetsDefault"))}</small><div class="ag-rpills">${globalTargets.map((x) => pill(x, false)).join("")}</div>`
         : `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("ntNoneChosen"))}</small>`;
     } else {
       const free = services.filter((x) => !f.ntTargets.includes(x));
@@ -1802,7 +1826,13 @@ export class ActionsUi {
           <option value="">${esc(this._t(free.length ? "ntAdd" : "ntAllChosen"))}</option>${free.map((x) => `<option value="${esc(x)}">${esc(short(x))}</option>`).join("")}</select></div>
         ${f.ntTargets.length ? `<div class="ag-rpills">${f.ntTargets.map((x) => pill(x, true)).join("")}</div>` : `<small>${txt(this._t("fldNtTargetsEmpty"))}</small>`}`;
     }
-    return this._sec("fldNtTargets", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldNtTargetsOwn"))}</b><small>${txt(this._t("fldNtTargetsOwnHint"))}</small></div>${this._toggle('data-wf="nt-tgt-own"', own, "fldNtTargetsOwn")}</div>${body}`);
+    return this._sec("fldNtTargets", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldNtTargetsOwn"))}</b><small>${txt(this._t(follow ? "fldCamTargetsHint" : "fldNtTargetsOwnHint"))}</small></div>${this._toggle('data-wf="nt-tgt-own"', own, "fldNtTargetsOwn")}</div>${body}`);
+  }
+
+  // Wohin die Alarmmeldungen dieses Ablaufs gehen, auch die in Gruppen; ohne aktive Meldung null
+  _alarmTargets() {
+    const steps = this.steps("main").filter((x) => !x?.off).flatMap((x) => (x.type === "group" ? (x.steps || []).filter((y) => !y?.off) : [x])).filter((x) => x.type === "notify");
+    return steps.length ? [...new Set(steps.flatMap((x) => (x.targets?.length ? x.targets : this.host._data?.notify?.alarm_targets || [])))] : null;
   }
 
   _ntDelivery(f) {
@@ -1961,6 +1991,33 @@ export class ActionsUi {
       ${hold}`;
   }
 
+  // ----- Aktion "Kamerabilder ans Handy" (2.51.0) -----
+  // Welche Kameras, wie viele Bilder in welchem Abstand, ob jedes stehen bleibt, und an wen. Eine gewählte Kamera, die es in der Anlage nicht mehr gibt,
+  // bleibt in der Liste, bis man sie abwählt.
+
+  _cameraFields(f) {
+    const cams = this.host.cameras;
+    const zone = baseZone(this.edit?.zone);
+    const sensor = CAM_SENSOR_ZONES.includes(zone);
+    const known = cams.list(this.system?.entry_id).map((c) => c.entity_id);
+    const which = this.host._segHtml("cam-which", [["auto", this._t("fldCamAuto"), sensor ? "sensor" : "checkAll"], ["pick", this._t("fldCamPick"), "cctv"]], f.camPick ? "pick" : "auto", 'data-wf="cam-which" data-value', "ag-camall");
+    const rows = [...known, ...f.cams.filter((id) => !known.includes(id))].map((id) => {
+      const on = f.cams.includes(id);
+      return `<button type="button" class="ag-erow ag-camsen ${on ? "on" : ""}" data-wf="cam-pick" data-id="${esc(id)}" role="checkbox" aria-checked="${on}"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span>${ic("cctv", 20)}<span class="ag-grow">${esc(cams.name(id))}</span>${
+        known.includes(id) ? "" : `<span class="ag-campill warn">${esc(this._t("fldCamGone"))}</span>`}</button>`;
+    }).join("");
+    const choice = f.camPick ? `<div class="ag-elist ag-camsens">${rows}</div>` : `<div class="ag-ef-h ag-camspan">${esc(this._t(!sensor ? "fldCamAllHint" : zone === "main" ? "fldCamSensorMore" : "fldCamSensorHint"))}</div>`;
+    const seg = (key, label, items) => `<div class="ag-camopt"><span>${esc(this._t(label))}</span>${this.host._segHtml(`cam-${key}`, items.map(([v, text]) => [String(v), text]), String(f[key]), `data-wf="cam-set" data-key="${key}" data-value`, "small")}</div>`;
+    const more = f.camImages > 1;
+    const images = `<div class="ag-camopts">${seg("camImages", "camNumber", CAM_IMAGES.map((v) => [v, String(v)]))}${more ? seg("camGap", "camGap", CAM_GAPS.map((v) => [v, fmtDur(v)])) : ""}</div>
+      ${more ? `<div class="ag-ef-h ag-camspan">${esc(this._t("fldCamSpan", { time: fmtDur((f.camImages - 1) * f.camGap) }))}</div>` : ""}
+      <div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldCamKeep"))}</b><small>${txt(this._t("fldCamKeepHint"))}</small></div>${this._toggle('data-wf="cam-keep"', f.camKeep, "fldCamKeep")}</div>`;
+    return `<div class="ag-t2 ag-grp-intro">${esc(this._t("fldCamIntro"))}</div>
+      ${this._sec("camTitle", `${which}${choice}`)}
+      ${this._sec("fldCamImages", `<div class="ag-camstep">${images}</div>`)}
+      ${this._ntRecipients(f)}`;
+  }
+
   _waitFields(f) {
     const quick = [10, 30, 60, 300].map((s) => `<button class="ag-chip ${Number(f.seconds) === s ? "on" : ""}" data-wf="secs" data-value="${s}">${esc(fmtDur(s))}</button>`).join("");
     return this._field("fldDuration", `<span class="ag-num"><input type="number" min="0" max="3600" data-wf="f" data-key="seconds" value="${esc(f.seconds)}" aria-label="${esc(this._t("fldSeconds"))}"><span class="ag-t2">s</span></span><div class="ag-zline" style="margin-top:10px">${quick}</div>`);
@@ -2059,6 +2116,7 @@ export class ActionsUi {
     else if (isTone(f.kind)) fields = this._soundFields(f);
     else if (f.kind === "wait") fields = this._waitFields(f);
     else if (f.kind === "healthcheck") fields = this._healthcheckFields(f);
+    else if (f.kind === "camera") fields = this._cameraFields(f);
     else if (f.kind === "acknowledge") fields = `<div class="ag-t2">${esc(this._t("fldAckHint"))}</div>`;
     else if (f.kind === "group") fields = this._groupFields(f);
     else if (f.kind === "scene") fields = this._sceneFields(f);
@@ -2066,7 +2124,7 @@ export class ActionsUi {
     this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-step-ed"><div class="ag-sys-top"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><h3>${esc(this._t(k.label))}</h3></div>
       ${f.off ? `<div class="ag-offnote" role="note">${ic("cancel", 18)}<span>${esc(this._t("stepOffNote"))}</span></div>` : ""}${fields}<div class="ag-dlg-err" aria-live="polite">${esc(this.edit.error || "")}</div>
       <div class="ag-dlg-btns ag-step-foot">${["end", "notice"].includes(f.kind) ? "" : `<button class="ag-btn ag-offbtn" data-wf="step-off">${ic(f.off ? "power" : "cancel", 18)}${esc(this._t(f.off ? "stepOn" : "stepOff"))}</button>`}<button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
-    if (f.kind === "group" || undoAfter(f)) this.host._placePills?.(); // Kapsel der Reiterleisten "Wie lange wiederholen?" und "Ablauf"
+    if (["group", "camera"].includes(f.kind) || undoAfter(f)) this.host._placePills?.(); // Kapsel der Reiterleisten "Wie lange wiederholen?" und "Ablauf"
   }
 
   apply() {
@@ -2078,6 +2136,7 @@ export class ActionsUi {
       const bad = this._hcProblem(f);
       if (bad) return this._editError(bad);
     }
+    if (f.kind === "camera" && f.camPick && !f.cams.length) return this._editError("fldCamNone");
     if (f.kind === "notify" && f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
     if (f.kind === "custom") {
       if (!f.domain || !f.service) return this._editError("stepNoService");
@@ -2993,6 +3052,18 @@ export class ActionsUi {
       this.renderEditor();
     } else if (act === "hc-repeat" || act === "hc-pause") {
       form[act === "hc-repeat" ? "hcRepeat" : "hcPause"] = !form[act === "hc-repeat" ? "hcRepeat" : "hcPause"];
+      this.renderEditor();
+    } else if (act === "cam-which") {
+      form.camPick = el.dataset.value === "pick";
+      this.renderEditor();
+    } else if (act === "cam-pick") {
+      form.cams = form.cams.includes(el.dataset.id) ? form.cams.filter((x) => x !== el.dataset.id) : [...form.cams, el.dataset.id];
+      this.renderEditor();
+    } else if (act === "cam-set") {
+      form[el.dataset.key] = Number(el.dataset.value);
+      this.renderEditor();
+    } else if (act === "cam-keep") {
+      form.camKeep = !form.camKeep;
       this.renderEditor();
     } else if (act === "hc-copy") {
       copyValue(el, this.host._root.ownerDocument);

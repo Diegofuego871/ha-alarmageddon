@@ -1873,7 +1873,9 @@ async def ws_save_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     # Ohne eigene Wahl (neu hinzugefügt): eine Kamera mit Batterie weckt jede Prüfung und PastVision leert sie, darum ist dort beides aus
     batteries = battery_of(hass, {c["entity_id"] for c in msg["cameras"]})
     cameras = [{"check": c["entity_id"] not in batteries, "past": c["entity_id"] not in batteries, **c} for c in msg["cameras"]]
-    changed = hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CAMERAS: cameras})
+    # Die Einstellungen immer mit: ohne sie gälte die Anlage beim nächsten Start als eine von 2.50.0 oder älter (schemas.camera_push_to_steps)
+    options = {**entry.options, CONF_CAMERAS: cameras, CONF_CAMERA_SETTINGS: entry.options.get(CONF_CAMERA_SETTINGS) or {}}
+    changed = hass.config_entries.async_update_entry(entry, options=options)
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
 
 

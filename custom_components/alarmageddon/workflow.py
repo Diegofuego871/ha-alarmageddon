@@ -57,6 +57,7 @@ from .const import (
     UNDO_SERVICES,
     WORKFLOW_STORE_KEY,
 )
+from .cameras import order_of
 from .controller import ARMED_STATE, AlarmController, _as_time
 from .schemas import active_steps, split_mixed
 from . import selftest
@@ -115,8 +116,8 @@ def step_budget(step: dict[str, Any]) -> float:
         # dessen eigene Grenze. Nur ein Schritt, der nie von selbst endet, wird nie abgewartet.
         inner = sum(step_budget(item) for item in group_steps(step) if step_waits(item) or not never_ends(item)) + 2 * GROUP_MIN_ROUND
         return group_rounds(step) * inner + WATCHDOG_GRACE
-    if kind in ("notify", "healthcheck"):
-        return WATCHDOG_GRACE  # Meldungen gehen ohne Abwarten hinaus (auch die an einen HealthCheck-Dienst: eigene Aufgabe)
+    if kind in ("notify", "healthcheck", "camera"):
+        return WATCHDOG_GRACE  # Meldungen gehen ohne Abwarten hinaus (auch die an einen HealthCheck-Dienst und Kamerabilder: eigene Aufgabe)
     if kind == "acknowledge":
         return WATCHDOG_GRACE  # sofort, ohne Gerätezugriff
     if kind == "wait":
@@ -418,6 +419,10 @@ class WorkflowRunner:
 
     def alarm_recipients(self, step: dict[str, Any]) -> list[str]:
         return self._notifier.alarm_recipients(step)
+
+    def camera_recipients(self, step: dict[str, Any], phase: str, trigger: str) -> list[str]:
+        """Wohin die Aktion "Kamerabilder ans Handy" in einem Testlauf ihre Bilder schickt."""
+        return self._notifier.camera_targets([t for t in step.get("targets") or [] if isinstance(t, str)], phase, trigger)
 
     def send_test_notice(self, kind: str | None, trigger: str) -> list[str]:
         """Die gespeicherte feste Meldung einer Phase als Testmeldung senden; gibt ihre Empfänger zurück."""
@@ -965,7 +970,7 @@ class WorkflowRunner:
     def _on_event(self, kind: str, data: dict[str, Any]) -> None:
         if kind == "sensor_report":
             self._abort_test()
-            self.hass.async_create_task(self._start_report(data.get("scope")))
+            self.hass.async_create_task(self._start_report(data.get("scope"), data.get("sensor")))
         elif kind == "sensor_again":
             self.hass.async_create_task(self._realarm())
 
@@ -1015,23 +1020,23 @@ class WorkflowRunner:
         """Schritte "Stiller Alarm" für den Auslöser: den Modus, in dem die Anlage scharf ist, oder "always" (immer aktiver Sensor)."""
         return active_steps((self.entry.options.get(CONF_WORKFLOWS_REPORT) or {}).get(scope or ""))
 
-    async def _start_report(self, scope: str | None) -> None:
+    async def _start_report(self, scope: str | None, sensor: str | None = None) -> None:
         """Aktionen eines stillen Alarms starten. Sie sind Zusatz: scheitert ihr Start, steht es im Log, Automat und Alarm laufen weiter."""
         try:
             await self._yield_test()
-            await self.async_run_report(scope)
+            await self.async_run_report(scope, sensor)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - Sicherheitsregel: die Aktionen eines stillen Alarms dürfen Anlage und Alarm nie berühren
             _LOGGER.exception("%s: starting the actions of the silent alarm failed; the alarm system goes on", self.entry.title)
 
-    async def async_run_report(self, scope: str | None) -> bool:
+    async def async_run_report(self, scope: str | None, sensor: str | None = None) -> bool:
         """
         Aktionen "Stiller Alarm" starten: ein Sensor auf "Stiller Alarm" hat angesprochen (der Automat meldet es je Sensor höchstens einmal
         in REPORT_THROTTLE Sekunden). Nie ein Alarm. Der Lauf verhält sich wie die Aktionen beim Scharfschalten: unter Aufsicht, endet von
         selbst, stellt nichts zurück. Vorrang haben ein Alarm, ein Test und eine laufende Verzögerung (ihre Töne zählen die Zeit zum Alarm
         oder zum Scharfschalten herunter): dann startet er nicht. Jeden anderen Lauf neben dem Alarm ersetzt er (Aktivierungston, Aktionen
-        nach dem Quittieren, ein früherer stiller Alarm). Ein Alarm bricht ihn ab, Deaktivieren ebenso.
+        nach dem Quittieren, ein früherer stiller Alarm). Ein Alarm bricht ihn ab, Deaktivieren ebenso. `sensor` wählt die Kameras (Aktion "Kamerabilder ans Handy").
         """
         steps = self.steps_report(scope)
         if not steps or not self._report_possible(scope):
@@ -1042,7 +1047,7 @@ class WorkflowRunner:
             await self._stop_side_run()
         if self._run is not None or not self._report_possible(scope):
             return False  # währenddessen begann ein Alarm oder eine Verzögerung, oder die Anlage wurde deaktiviert
-        run: dict[str, Any] = {"trigger": str(scope), "index": 0, "test": False, "after": True, "phase": "report", "snapshot": {}, "sonos": [], "steps": steps}
+        run: dict[str, Any] = {"trigger": str(scope), "index": 0, "test": False, "after": True, "phase": "report", "sensor": sensor, "snapshot": {}, "sonos": [], "steps": steps}
         self._run = run
         try:
             self._begin(run)
@@ -1509,10 +1514,10 @@ class WorkflowRunner:
             unsub()
 
     def _sound_only(self, run: dict[str, Any]) -> bool:
-        """Besteht der Test nur aus Tönen (und Meldung, Warten)? Bei Geräteaktionen bleibt er bis zum Ende des Zeitfensters: der Nutzer soll die Wirkung sehen."""
+        """Besteht der Test nur aus Tönen (und Meldung, Kamerabildern, Warten)? Bei Geräteaktionen bleibt er bis zum Ende des Zeitfensters: der Nutzer soll die Wirkung sehen."""
         try:
             steps = run.get("steps") or self.steps(run["trigger"])
-            return all(step.get("type") in ("sound", "chime", "dechime", "prealarm", "notify", "wait") for step in flat_steps(steps))
+            return all(step.get("type") in ("sound", "chime", "dechime", "prealarm", "notify", "camera", "wait") for step in flat_steps(steps))
         except Exception:  # noqa: BLE001 - ohne lesbare Schritte bleibt es beim Zeitfenster
             return False
 
@@ -1638,6 +1643,30 @@ class WorkflowRunner:
         except Exception:  # noqa: BLE001 - Sicherheitsregel: ein fehlerhafter Schritt stoppt die anderen nicht
             _LOGGER.exception("%s: a health check step of the alarm actions failed", self.entry.title)
 
+    def _camera(self, step: dict[str, Any], test: bool) -> None:
+        """
+        Aktion "Kamerabilder ans Handy" (2.51.0): die Kameras arbeiten als eigene Aufgabe (cameras.async_send), der Ablauf wartet nie auf sie. Gibt es sie gerade
+        nicht (Start von Home Assistant mitten im Alarm), holen sie die Aktion aus der Aufzeichnung nach.
+        """
+        try:
+            cameras = getattr(getattr(self.entry, "runtime_data", None), "cameras", None)
+            run, sent = self._run or {}, None
+            phase = str(run.get("phase") or ("after" if run.get("after") else "alarm"))
+            if cameras is not None and test:
+                ref, plan = _TESTED.get(), self.testrun
+                if plan is not None and ref is not None:
+                    phase = plan.phase_of(ref)
+                sent = cameras.async_send(step, phase, trigger=str(run.get("trigger") or ""), once=plan is not None and ref is not None and plan.mode == "step")
+                # Der Test endet erst, wenn die Bilder da sind, und bricht sie mit seinem Ende ab. Ein echter Lauf wartet nie auf sie
+                self._side_tasks.add(sent)
+                sent.add_done_callback(self._side_tasks.discard)
+            elif cameras is not None:
+                sent = cameras.async_send(step, phase, self._ctl.triggered_by if phase == "pending" else run.get("sensor"))
+            if test and self.testrun is not None:
+                self.testrun.watch(_TESTED.get(), sent, "camera")
+        except Exception:  # noqa: BLE001 - Sicherheitsregel: ein fehlerhafter Schritt stoppt die anderen nicht
+            _LOGGER.exception("%s: a camera step of the alarm actions failed", self.entry.title)
+
     # Wiederholen und Pausieren bei "HealthCheck melden" (1.80.0): nur im Ablauf eines echten Alarms (nie im Test, nie in den Läufen neben dem Alarm). Der Eintrag
     # steht im gespeicherten Stand des Laufs (run["hc"]), damit er einen Neustart mitten im Alarm übersteht; er endet mit dem Alarm (async_stop). Nichts hier hält
     # einen Schritt oder den Alarm auf: alles läuft im HealthCheck als Zeitgeber und Hintergrundaufgabe, jeder Fehler steht nur im Log.
@@ -1676,6 +1705,8 @@ class WorkflowRunner:
             entry["sound"] = step.get("sound")
         elif step.get("type") == "wait":
             entry["seconds"] = step.get("seconds")
+        elif step.get("type") == "camera":
+            entry.update(order_of(step))  # alles, was die Kameras nach einem Neuladen brauchen (cameras._begin)
         elif step.get("type") == "group":
             entry["mode"] = step.get("mode")
             entry["count"] = group_rounds(step) if step.get("mode") == "count" else None
@@ -1749,6 +1780,8 @@ class WorkflowRunner:
             self._notifier.send_alarm(test=test, step=step)
         elif kind == "healthcheck":
             self._healthcheck(step, test)
+        elif kind == "camera":
+            self._camera(step, test)
         elif kind == "action" and "blink" in step:
             await self._blink(step, test, resumable, place)
         elif kind == "action":
