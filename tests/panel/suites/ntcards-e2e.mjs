@@ -35,11 +35,11 @@ for (const lang of ["de", "en"]) {
       return { titles: chaps.map((c) => c.querySelector('.ag-chap-t').textContent), recip: !!chaps[0].querySelector('[data-nt="target-add"]') && !chaps[0].querySelector('.ag-ntk'),
         alarm: kinds(chaps[1]), maint: kinds(chaps[2]), old: !!r.querySelector('.ag-nt .ag-mt'), wide: r.host._content.scrollWidth - r.host._content.clientWidth }`);
     // Wartungsmeldungen tragen denselben Rahmen wie die Störungsmeldungen (Wunsch des Nutzers 2026-11-23)
-    check(`${tag}: Wartungsmeldungen stehen im gleichen Rahmen wie die Störungsmeldungen (gleiche Linie, gleiche Rundung)`, await s.ev(`const chaps=[...r.querySelectorAll('.ag-nt .ag-chap:not(.ag-grpchap)')]; const f=(c) => { const g=c.querySelector('.ag-pmgroup'); if (!g) return null; const st=getComputedStyle(g); return [st.borderTopWidth, st.borderTopLeftRadius, g.querySelectorAll('.ag-ntk').length]; }; const a=f(chaps[1]), m=f(chaps[2]); return !!a && !!m && a[1] === m[1] && m[0] === a[0] && parseFloat(m[0]) >= 1 && m[2] === 5`));
+    check(`${tag}: Wartungsmeldungen stehen im gleichen Rahmen wie die Störungsmeldungen (gleiche Linie, gleiche Rundung)`, await s.ev(`const chaps=[...r.querySelectorAll('.ag-nt .ag-chap:not(.ag-grpchap)')]; const f=(c) => { const g=c.querySelector('.ag-pmgroup'); if (!g) return null; const st=getComputedStyle(g); return [st.borderTopWidth, st.borderTopLeftRadius, g.querySelectorAll('.ag-ntk').length]; }; const a=f(chaps[1]), m=f(chaps[2]); return !!a && !!m && a[1] === m[1] && m[0] === a[0] && parseFloat(m[0]) >= 1 && m[2] === 6`));
     // 1.87.0: dazu "Weiterer Sensor während eines Alarms" und "Codes nach Fehleingaben gesperrt"
-    check(`${tag}: drei Kapitel ${t.chapters.join(", ")}; Störung: Ausfall, Scharfschalten, weiterer Sensor im Alarm, Codes gesperrt; Wartung: Batterie, nicht erreichbar, Selbsttest, HealthCheck, Empfangsprüfung; keine alten Zeilen`,
+    check(`${tag}: drei Kapitel ${t.chapters.join(", ")}; Störung: Ausfall, Scharfschalten, weiterer Sensor im Alarm, Codes gesperrt; Wartung: Batterie, nicht erreichbar, Selbsttest, HealthCheck, Empfangsprüfung, Kamera; keine alten Zeilen`,
       JSON.stringify(page.titles) === JSON.stringify(t.chapters) && page.recip && JSON.stringify(page.alarm) === '["sensor_offline","arm_failed","alarm_again","code_locked"]'
-      && JSON.stringify(page.maint) === '["battery_low","sensor_unavailable","selftest","healthcheck","delivery"]' && !page.old && page.wide <= 1, JSON.stringify(page));
+      && JSON.stringify(page.maint) === '["battery_low","sensor_unavailable","selftest","healthcheck","delivery","camera"]' && !page.old && page.wide <= 1, JSON.stringify(page));
 
     // 1.87.0: die neuen Störungsmeldungen sind Karten wie die anderen (Titel, Play, Stift, an); "Weiterer Sensor" ist standardmässig kritisch
     const fresh = await s.ev(`return ['alarm_again', 'code_locked'].map((k) => { const c=r.querySelector('.ag-ntk[data-ntk="' + k + '"]:not([data-mode])'); if (!c) return null; const p=c.querySelector('[data-nt="test"]');
@@ -165,6 +165,12 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: pro Modus: Fenster nennt "${t.scope} …"; ein eigener Wert erscheint auf der Karte mit Zurücksetzen und Markierung`, mwin.scope.includes(t.scope) && mwin.origin && mcard, JSON.stringify(mwin));
     await s.tap('.ag-foot [data-nt="cancel"]');
     check(`${tag}: "Abbrechen" unten verwirft alles`, await s.waitFor("return r.host.notify.dirtyCount() === 0 && !r.querySelector('.ag-nt .ag-unsaved') && !r.querySelector('[data-nt=\"permode\"]').classList.contains('on')"));
+    // Warnung auf der Karte ("Kein Empfänger · unter 20 % · …"): Fliesstext mit gewöhnlichen Wortabständen (bis 2.47.1 je Textstück 8 px)
+    await s.sim("window.__notify = { ...window.__notify, maintenance_targets: [] }; return 1");
+    await s.ev("r.host._fetch(); return 1");
+    await s.waitFor("return !!r.querySelector('.ag-ntk .ag-wf-text > small.ag-warntext')");
+    const warn = await s.ev(`return [...r.querySelectorAll('.ag-ntk .ag-wf-text > small.ag-warntext')].map((el) => getComputedStyle(el).display)`);
+    check(`${tag}: die Warnzeile der Karten ist Fliesstext`, warn.length > 0 && warn.every((d) => d === "block"), JSON.stringify(warn));
     check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }

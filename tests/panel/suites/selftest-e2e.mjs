@@ -36,13 +36,16 @@ const ALL = [
   { code: "group_member_missing", service: "notify.mobile_app_weg", role: "own", subject: "notify.mobile_app_weg", entry_id: null },
   ...["no_members", "all_missing"].map((reason) => ({ code: "group_empty", name: "Familie", service: "notify.familie", role: "own", reason, subject: `grp_${reason}`, entry_id: null })),
   ...["own", "ha"].map((role) => ({ code: "delivery_failed", name: "Familie", service: `notify.mobile_app_${role}`, since: new Date().toISOString(), role, subject: `notify.mobile_app_${role}`, entry_id: null })),
+  // Kameras (2.48.0): eine Kamera liefert kein Bild, oder es gibt sie nicht mehr
+  { code: "camera_failed", role: "camera", entity_id: "camera.einfahrt", since: new Date().toISOString(), subject: "camera.einfahrt" },
+  ...["deleted", "disabled", "no_state"].map((reason) => ({ code: "entity_missing", role: "camera", reason, entity_id: "camera.einfahrt", subject: `camera.${reason}` })),
   { code: "delivery_overdue", name: "Familie", role: "ha", subject: "notify.familie", entry_id: null },
 ].map((p, i) => ({ kind: "config", entry_id: "e_haus", first: new Date(Date.now() - 3600e3).toISOString(), last: new Date().toISOString(), count: 2, ...p, key: `k${i}`,
   places: [
     { area: "workflow", list: ["alarm", "after", "armed", "arming", "entry", "disarmed", "report"][i % 7], trigger: ["home", "away", "night", "always"][i % 4], step: 2, ...(i % 2 ? { sub: 1 } : {}) },
     { area: "end", trigger: "away" }, { area: "event", trigger: "home", kind: "armed" }, { area: "monitor", id: "m1", name: "Kühlschrank", flow: i % 2 ? "out" : "ok", step: 1, test: i % 3 === 0 },
     { area: "routine", id: "r1", name: "Abends" }, { area: "sensors", monitor: i % 2 === 0 }, { area: "notify", group: i % 2 ? "alarm" : "maintenance" }, { area: "notify", type: "battery_low", mode: "home" },
-    { area: "run", list: "alarm", trigger: "away", test: true }, { area: "healthcheck", id: "a1b2c3d4e5f6" }, { area: "recipient_group", id: "g1", name: "Familie" },
+    { area: "run", list: "alarm", trigger: "away", test: true }, { area: "healthcheck", id: "a1b2c3d4e5f6" }, { area: "recipient_group", id: "g1", name: "Familie" }, { area: "cameras" },
   ] }));
 // Jeder Befund des Servers steht in ALL: die Liste ist von Hand gepflegt, ein neuer Code ohne Eintrag hiesse ungeprüfte Texte (CLAUDE.md: "prüft alle")
 {

@@ -74,6 +74,53 @@ CONF_LOCKS: Final = "locks"
 # Dashboard-Karte "Plan" (1.151.0, Wunsch und Entscheid des Nutzers 2026-12-05): zeigt den Plan dieser Anlage auf dem Dashboard auch Benutzern ohne
 # Administratorrechte (Wand-Tablet). Standard aus; nur `True` schaltet ein. Ohne den Schalter sehen den Plan und seine Bilder nur Administratoren.
 CONF_PLAN_CARD: Final = "plan_card"
+# Kameras (2.48.0, Issue 6, Entscheide des Nutzers 2027-01-01, Mockup kameras-v1): welche Kamera zu welchen Sensoren gehört (`all` = zu jedem) und die
+# Einstellungen der Anlage. Die Werte sind feste Stufen (das Panel bietet genau diese an), nie eine freie Zahl. Siehe cameras.py.
+CONF_CAMERAS: Final = "cameras"
+CONF_CAMERA_SETTINGS: Final = "camera_settings"
+CAMERA_RE: Final = r"^camera\.[a-z0-9_]{1,200}\Z"
+MAX_CAMERAS: Final = 20
+CAMERA_CHOICES: Final = {
+    "push_count": (1, 3), "push_gap": (3, 5), "every": (0.5, 1, 2, 5, 10), "past_seconds": (10, 30, 60), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
+    "check_minutes": (15, 30, 60, 180, 360, 720, 1440), "fails": (1, 2, 3, 5, 10),
+}
+CAMERA_SWITCHES: Final = ("push", "save", "from_entry", "check", "past", "past_always")
+DEFAULT_CAMERA_SETTINGS: Final = {
+    "push": True, "push_count": 3, "push_gap": 3, "save": True, "every": 1, "seconds": 120, "keep_days": 30, "from_entry": True,
+    "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30,
+}
+DATA_CAMERA_IMAGES: Final = f"{DOMAIN}_camera_images"  # die Bilder aller Anlagen (camera_store.py)
+DATA_CAMERA_STATUS: Final = f"{DOMAIN}_camera_status"  # Stand der Prüfung je Anlage, übersteht das Neuladen
+CAMERAS_STORE_KEY: Final = f"{DOMAIN}.cameras"  # + ".<entry_id>": derselbe Stand, übersteht den Neustart
+CAMERA_IMAGES_DIR: Final = "alarmageddon_cameras"  # Ordner in der Konfiguration, nie unter /local
+CAMERA_IMAGE_URL: Final = "/api/alarmageddon/camera_image"
+CAMERA_LAST_URL: Final = "/api/alarmageddon/camera_last"
+CAMERA_PUSH_URL: Final = "/api/alarmageddon/camera_push"
+CAMERA_LIVE_URL: Final = "/api/alarmageddon/camera_live"
+CAMERA_TIMEOUT: Final = 10  # Sekunden, die ein Bild höchstens braucht
+CAMERA_IMAGE_MAX: Final = 8 * 1024 * 1024  # grösser nimmt die Integration kein Bild an (die Companion App nimmt höchstens 10 MB)
+CAMERA_TOTAL_MAX: Final = 500 * 1024 * 1024  # alle Bilder aller Anlagen; darüber fallen die ältesten Alarme weg
+CAMERA_FREE_MIN: Final = 500 * 1024 * 1024  # so viel Platz bleibt auf dem Datenträger immer frei
+CAMERA_MEMORY_MAX: Final = 128 * 1024 * 1024  # Bilder der Eingangsverzögerung (nur im Speicher, bis der Alarm auslöst)
+CAMERA_LAST_MAX: Final = 2 * 1024 * 1024  # letztes Bild je Kamera für die Anzeige "kein Bild", nur im Speicher
+CAMERA_PUSH_VALID: Final = 3600  # Sekunden, die das Bild einer Meldung abrufbar bleibt
+CAMERA_PUSH_MAX: Final = 60  # so viele Bilder von Meldungen höchstens zugleich
+CAMERA_URL_VALID: Final = 3600  # Sekunden, die die Adressen der Bilder im Protokoll gelten
+# PastVision (past_vision.py): die letzten Sekunden jeder Kamera, nur im Arbeitsspeicher
+DATA_PAST_VISION: Final = f"{DOMAIN}_past_vision"
+CAMERA_RING_MAX: Final = 32 * 1024 * 1024  # Bilder je Kamera; darüber fallen die ältesten weg (gemessen: 1080p rund 90 KB je Bild)
+CAMERA_RING_TOTAL: Final = 128 * 1024 * 1024  # dasselbe für alle Kameras zusammen
+CAMERA_LINGER: Final = 5  # Sekunden, die ein Rad ohne Anmeldung noch dreht (Neuladen einer Anlage)
+CAMERA_RETRY_MAX: Final = 60  # Sekunden: höchstens so lange Pause, solange eine Kamera kein Bild liefert
+CAMERA_OFF_RETRY: Final = 5  # Sekunden: so oft sieht das Rad nach, ob eine ausgeschaltete Kamera wieder an ist (fragt nur Home Assistant)
+CAMERA_FILM_START: Final = 15  # Sekunden bis zum ersten Bild eines Videostroms
+CAMERA_FILM_WIDTH: Final = 1920  # breiter legt der Film kein Bild ab
+CAMERA_FILM_RETRY: Final = 600  # Sekunden ohne Film, wenn er mehrmals kein Bild brachte
+CAMERA_VIEW_EVERY: Final = 1.0  # Takt des offenen Live-Bilds
+CAMERA_LIVE_AGE: Final = 3  # Sekunden: älter zeigt das Panel kein Bild als neu an
+CAMERA_VIEW_KEEP: Final = 12  # Sekunden nach der letzten Anfrage, die das Rad für das Live-Bild noch dreht
+CAMERA_CHECK_TICK: Final = 60  # Sekunden: so oft sieht die Überwachung nach, welche Kamera fällig ist
+CAMERA_CHECK_START: Final = 300  # Sekunden nach dem Start von Home Assistant: die Kameras verbinden sich erst
 LOCK_RE: Final = r"^lock\.[a-z0-9_]{1,200}\Z"
 MAX_LOCKS: Final = 50
 # Zustände eines Schlosses, die als "nicht verriegelt" gelten (für Verlauf und "seit" wie ein offener Sensor); "locked" ist der ruhige Zustand
@@ -123,7 +170,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 624  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 625  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -300,12 +347,15 @@ NOTIFY_TYPES: Final = {
     "healthcheck": "maintenance",
     # Empfangsprüfung (1.102.0, Wunsch des Nutzers 2026-11-29): eigene Wartungsmeldung für Geräte, die nicht bestätigt haben (selftest.py `_report`)
     "delivery": "maintenance",
+    # Kameras (2.48.0): eine Kamera liefert nach der eingestellten Zahl Prüfungen kein Bild (cameras.py findet es, selftest.py `_report` meldet es)
+    "camera": "maintenance",
 }
 # Standard je Art: (an, kritisch). Im Zweifel melden: Alarm und Ausfall eines Sensors im scharfen Zustand sind kritisch.
 NOTIFY_TYPE_DEFAULTS: Final = {
     "triggered": (True, True), "pending": (False, False), "armed": (False, False), "disarmed": (False, False),
     "arm_failed": (True, False), "sensor_offline": (True, True), "sensor_report": (True, True), "alarm_again": (True, True), "code_locked": (True, False),
     "battery_low": (True, False), "sensor_unavailable": (True, False), "selftest": (True, False), "healthcheck": (True, False), "delivery": (True, False),
+    "camera": (True, False),
 }
 # Meldungsarten, die nur im scharfen Zustand vorkommen und je Modus eigene Werte haben können (0.29.0): Stiller Alarm, Eingangsverzögerung,
 # Scharf geschaltet, Sensorausfall im scharfen Zustand. notify["modes"][modus][art] = {enabled, critical, volume}, nur abweichende Werte.

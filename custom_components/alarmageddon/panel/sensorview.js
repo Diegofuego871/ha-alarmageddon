@@ -1058,8 +1058,11 @@ export class SensorView {
         ...(entry.length ? [`<span class="ag-sv-tag" data-entry>${ic("timer", 12)}${esc(this._t("optEntryShort") + entryIn)}</span>`] : [])].join("");
       return `<div class="ag-sv-drow"><span class="ag-t2">${esc(m.title)}</span><span class="ag-sv-chips">${chips}</span></div>`;
     }).join("");
+    // Kameras dieses Sensors (2.48.0): dieselbe Zuordnung wie im Fenster der Kamera, von der anderen Seite
+    const cameras = this.host.cameras.sensorHtml(this.id);
     return { fix: "", list: `<div class="ag-sv-device"><div class="ag-label">${esc(this._t("svDevDevice"))}</div><div class="ag-card ag-sv-dcard">${facts || `<div class="ag-sv-msg ag-t2">${esc(this._t("svDeviceNone"))}</div>`}</div>
       <div class="ag-label">${esc(this._t("svDevWatched"))}</div><div class="ag-card ag-sv-dcard">${systems || `<div class="ag-sv-msg ag-t2">${esc(this._t("svDevNowhere"))}</div>`}</div>
+      ${cameras ? `<div class="ag-label">${esc(this._t("camTitle"))}</div><div class="ag-card ag-sv-dcard ag-sv-mnt ag-sv-cams">${cameras}</div>` : ""}
       <div class="ag-label">${esc(this._t("svChapConfig"))}</div>
       <button type="button" class="ag-sv-cfgbtn" data-sv="config"><span class="ag-oav on" aria-hidden="true">${ic("tune", 20)}</span><span class="ag-sv-cfgtx"><b>${esc(this._t("svDevConfig"))}</b><small class="ag-t2">${esc(this._t("svConfigHint"))}</small></span>${ic("chevRight", 20)}</button>
       <div class="ag-label">${esc(this._t("svChapMaint"))}</div><div class="ag-card ag-sv-dcard ag-sv-mnt">${this._maintenanceHtml()}</div></div>` };

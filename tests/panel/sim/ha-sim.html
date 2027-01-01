@@ -22,6 +22,7 @@
 </head>
 <body>
 <home-assistant><div class="hahead">Alarmageddon</div><iframe id="panel-frame"></iframe></home-assistant>
+<script src="/cameras.js"></script>
 <script>
   // Erfundene Daten (CLAUDE.md). Sprache über ?lang=de|en, Design über ?theme=dark, leer über ?empty=1.
   const params = new URLSearchParams(location.search);
@@ -197,6 +198,8 @@
   set("binary_sensor.garagentor", "on", { device_class: "garage_door" }, now - 12 * 60e3);
   for (const [k, v] of Object.entries(BATT)) set(`sensor.${k}_batterie`, String(v), { device_class: "battery", unit_of_measurement: "%" });
   for (const [k, v] of Object.entries(SIGNAL)) set(`sensor.${k}_signal`, String(v), v < 0 ? { device_class: "signal_strength", unit_of_measurement: "dBm" } : { unit_of_measurement: "lqi" });
+  // Kameras (2.48.0, ?cams=1 vier eingerichtete, ?cams=new sechs in Home Assistant, keine eingerichtet): tests/panel/sim/cameras.js
+  const CAMS = window.__camSim({ params, states, iso, now });
   // Geräte für die Aktionen (erfundene Namen)
   set("siren.flur", "off", { friendly_name: "Sirene Flur" });
   set("switch.steckdose_flur", "off", { friendly_name: "Steckdose Flur" });
@@ -217,7 +220,7 @@
   const T = (enabled, critical) => ({ enabled, critical, volume: 0.8 });
   window.__notify = { exclude: { battery_low: [], sensor_unavailable: [] }, alarm_targets: ["notify.mobile_app_leo"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
     types: { triggered: T(true, true), pending: T(false, false), armed: T(false, false), disarmed: T(false, false), arm_failed: T(true, false), sensor_offline: T(true, true),
-      sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false), delivery: T(true, false) },
+      sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false), delivery: T(true, false), camera: T(true, false) },
     // HealthCheck-Dienst antwortet nicht (seit 1.69.0 eine Wartungsmeldung wie der Selbsttest) wie der Server (const.py DEFAULT_NOTIFY)
     healthcheck_fails: 2, healthcheck_up: true };
   // ?mtargets=1: Empfänger der Wartungsmeldungen vorbelegt (Testknöpfe des Assistenten, 1.71.0)
@@ -640,11 +643,13 @@
         systems: window.__systems.filter((s) => !(window.__reload && window.__reload.id === s.entry_id && Date.now() < window.__reload.until)).map(({ code, pcodes, instance, event_notify_own, ...s }) => ({ ...s,
           // Wie der Server (Review LOG-31): Zonen nur der eingeschalteten Modi, die übrigen in zones_off
           zones: Object.fromEntries(s.modes.map((m) => [m, s.zones?.[m] || []])), zones_off: Object.fromEntries(["home", "away", "night"].filter((m) => !s.modes.includes(m)).map((m) => [m, s.zones?.[m] || []])),
+          camera_status: CAMS.status(s),
           instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
         users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
+        camera_usage: CAMS.usage(),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         // Glaubwürdiger Batteriestand (1.188.0) wie der Server (battery_guard.py); Tests setzen window.__batteryLevels
         battery_levels: window.__batteryLevels || {},
@@ -687,7 +692,7 @@
       if (window.__logDelay) await new Promise((res) => setTimeout(res, window.__logDelay));
       if (window.__oldLog && "done" in msg) throw err("invalid_format", "extra keys not allowed @ data['done']");
       // Wie der Server (0.40.0): mit dem Stand der letzten Antwort kommt nur "unverändert", solange kein Ereignis dazukam
-      const rev = window.__systems.map((s) => `${s.entry_id}:${s.events.length}`).join("|") + `|${(window.__deleted || []).length}:${(window.__moreRecordings || []).length}:${(window.__runningMore || []).length}`;
+      const rev = window.__systems.map((s) => `${s.entry_id}:${s.events.length}`).join("|") + `|${(window.__deleted || []).length}:${(window.__moreRecordings || []).length}:${(window.__runningMore || []).length}:${window.__camDeleted?.size || 0}`;
       if (msg.rev && msg.rev === rev) return { unchanged: true, rev };
       // Erfundene Alarme: einer quittiert (Fenster, Bewegung, Fenster wieder zu), optional ein laufender (?alarm=open)
       const ago = (min) => (off) => iso(min * 60e3 - off * 1000);
@@ -730,8 +735,10 @@
       const open = params.get("alarm") === "open";
       // Tests können weitere Alarme vorgeben (window.__moreRecordings) und Alarme löschen (delete_recording, window.__deleted)
       const gone = window.__deleted || [];
-      const list = [...(open ? [running, closed] : [closed]), ...(params.get("replay") ? [replayed] : []), ...(window.__moreRecordings || [])].filter((r) => !gone.includes(r.id));
+      const filmed = CAMS.record();
+      const list = [...(open ? [running] : []), ...(filmed ? [filmed] : []), closed, ...(params.get("replay") ? [replayed] : []), ...(window.__moreRecordings || [])].filter((r) => !gone.includes(r.id));
       for (const r of list) r.replay = r.replay || { plan: false, pre: false };
+      for (const r of list) r.images = CAMS.count(r.id);
       // "Gelesen" (1.82.0): vom Test gesetzt (alarm_seen); mit ?alarmunseen ist der neueste Alarm zunächst ungelesen
       const seenMap = window.__seenMap || {};
       list.forEach((r, i) => { r.seen = r.id in seenMap ? seenMap[r.id] : !(params.get("alarmunseen") && i === 0 && !(window.__alarmSeen || []).length); });
@@ -1324,6 +1331,8 @@
       window.__reload = { id: sys.entry_id, until: Date.now() + (window.__reloadMs ?? 900) };
       sys.instance = `i${Date.now()}`;
     };
+    const camera = await CAMS.command(msg, sys, reloadNow);
+    if (camera !== undefined) return camera;
     if (["alarmageddon/save_zones", "alarmageddon/save_system"].includes(msg.type)) reloadNow();
     if (msg.type === "alarmageddon/save_zones") {
       const active = new Set(Object.values(msg.zones).flat()); // auch die Zone eines abgeschalteten Modus (Review LOG-31)
@@ -1524,6 +1533,7 @@
         if (sys.mode_settings[scope]) Object.assign(sys.mode_settings[scope], vals);
       }
       if (typeof msg.per_mode_settings === "boolean") sys.per_mode_settings = msg.per_mode_settings;
+      if (msg.camera_settings) sys.camera_settings = { ...sys.camera_settings, ...msg.camera_settings };
       if (typeof msg.always_enabled === "boolean") sys.always_enabled = msg.always_enabled;
       if (typeof msg.monitor_enabled === "boolean") sys.monitor_enabled = msg.monitor_enabled;
       if (msg.accent !== undefined && !SIM_ACCENTS.includes(msg.accent)) throw err("invalid_format", "value must be one of the accents"); // wie vol.In(ACCENTS)
@@ -1671,7 +1681,7 @@
     return hass;
   }
   function makeHass0() {
-    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, config: { country: "CH" }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
+    return { states: { ...states }, services: SERVICES, entities: { ...entities, ...CAMS.registry }, areas: Object.fromEntries(Object.entries(window.__areas).map(([id, name]) => [id, { area_id: id, name }])), devices: {}, language: lang, locale: { language: lang }, config: { country: "CH" }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
       // Eigenes Panel (2.0.0): Seitenleiste von Home Assistant (?sidebar=always_hidden), Kioskmodus, Mitteilungen über die Verbindung (?notes=1)
       dockedSidebar: params.get("sidebar") || "docked", kioskMode: params.get("kiosk") === "1", connection: SIM_CONN };
   }
@@ -1699,6 +1709,7 @@
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   window.hass_fetchWithAuth = async (path, init) => {
     if (path.startsWith("/api/alarmageddon/plan_images")) return window.__planFetch(path, init);
+    if (path.startsWith("/api/alarmageddon/camera_live/")) return CAMS.fetch(path);
     // Eigene Töne nur mit Anmeldung (2.16.0): das Panel holt sie mit fetchWithAuth; Tests lesen window.__soundFetches
     if (path.startsWith("/alarmageddon_custom/") && !init?.method) {
       window.__soundFetches.push(path);

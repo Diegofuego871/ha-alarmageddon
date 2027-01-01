@@ -360,6 +360,7 @@ export class LogUi {
     // Der Beobachter der Grafiken hält sonst Flächen fest, die beim Wechsel des Reiters aus dem Dokument fallen (der nächste render meldet neu an)
     this._wtRo?.disconnect();
     this._wtLive = false;
+    this.host.film?.stop();
     this.seq += 1;
   }
 
@@ -825,6 +826,7 @@ export class LogUi {
     const sensor = e.sensor ? this.host._name(e.sensor) : "";
     if (e.kind === "sensor") return this._t(e.to === "on" ? "logSensorOn" : e.to === "off" ? "logSensorOff" : "logSensorGone", { sensor });
     if (e.kind === "restart") return this._t("logRestart");
+    if (e.kind === "camera") return `${this._t("logCamera")}: ${this._cameraText(e)}`;
     if (e.kind === "notified") return this._t("logNotified", { type: this._t(`ntT_${e.type}`) });
     if (e.kind === "step_failed") {
       // Eingriff des Wächters (Server: workflow.py): Start, Vorbereitung, Ablauf oder ein Schritt hat zu lange gedauert
@@ -852,6 +854,7 @@ export class LogUi {
     if (e.kind === "state") return STATE_COLOR[e.state] || "none";
     if (e.kind === "sensor_offline" || e.kind === "sensor_open_armed") return "warn";
     if (e.kind === "step_failed") return "warn";
+    if (e.kind === "camera") return "cam";
     if (e.kind === "step" || e.kind === "notified") return "info";
     return STATE_COLOR[e.kind] || "none";
   }
@@ -994,6 +997,7 @@ export class LogUi {
       const icon = this._icon(e.sensor);
       return spans.has(e) ? { title: this.host._name(e.sensor), sub: spans.get(e), icon } : { title: this._text(e, record), icon };
     }
+    if (e.kind === "camera") return { title: this._t("logCamera"), sub: this._cameraText(e), icon: "img" };
     if (e.kind === "notified") return { title: this._t("logSent"), sub: this._t(`ntT_${e.type}`), icon: "bell" };
     if (e.kind === "step") {
       const names = (e.targets || []).map((id) => this.host._name(id)).join(", ") || "–";
@@ -1003,6 +1007,22 @@ export class LogUi {
       return { title: this._text(e, record), icon: { notify: "bell", healthcheck: "heartPulse", wait: "timer", group: "repeat", acknowledge: "check" }[e.step] || "power" };
     }
     return { title: this._text(e, record), icon: e.kind === "restart" ? "refresh" : "alert" };
+  }
+
+  // Bilder mehrerer Kameras, die zusammen hinausgingen, sind ein Eintrag: "Eingang und Flur, je 3 Bilder" (2.48.0)
+  _joinCameras(entries) {
+    const out = [];
+    for (const e of entries) {
+      const first = e.kind === "camera" && out.find((o) => o.kind === "camera" && o.images === e.images && Math.abs(new Date(e.t).getTime() - new Date(o.t).getTime()) < 15000);
+      if (!first) out.push(e);
+      else out[out.indexOf(first)] = { ...first, names: [...(first.names || [first.name]), e.name] };
+    }
+    return out;
+  }
+
+  _cameraText(e) {
+    const names = new Intl.ListFormat(this.host._locale, { type: "conjunction" }).format((e.names || [e.name || e.camera]).map(String));
+    return this._t(e.names ? "logCameraEach" : "logCameraOne", { names, images: this.host.cameras._n("camImages", e.images) });
   }
 
   // Der Ablauf in Spalten, eine je Phase (am Handy untereinander)
@@ -1026,7 +1046,7 @@ export class LogUi {
         ? [p.phase === "entry" ? this._t("logPhaseEntry") : cause, this._t(p.end ? "logPhaseTook" : "logPhaseSince", { time })].filter(Boolean).join(" · ")
         : this._t(this._wasAlarm(record) ? "logEndAlarm" : "logEndEarly");
       const title = running || i < phases.length - 1 ? this._t(`zone_${p.phase}`) : this._endText(record);
-      const list = p.entries.filter((e) => !used.has(e)).map((e) => item(e, p.phase)).join("");
+      const list = this._joinCameras(p.entries.filter((e) => !used.has(e))).map((e) => item(e, p.phase)).join("");
       return `<section class="ag-seq-ph ag-wf-${p.phase}" data-phase="${p.phase}"><div class="ag-seq-h">${ic(PHASE_ICON[p.phase], 20)}<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><time>${esc(this._clock(p.start))}</time></div>
         ${list ? `<ol class="ag-seq">${list}</ol>` : ""}</section>`;
     }).join("");
@@ -1059,8 +1079,8 @@ export class LogUi {
         <span class="ag-wf-icon k-notify ${alarm ? "" : "ag-inc-early"}">${ic(alarm ? "alert" : "timer", 20)}</span>
         <span class="ag-inc-text"><b>${dot}${esc(title)}</b>
           <span class="ag-t2 ag-small">${txt(system + this._day(record.start))} · ${txt(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
-        ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
-      ${expanded ? `<div class="ag-inc-body">${this._chart(record, phases)}${this._sequence(record, phases)}<div class="ag-inc-foot">${this._replayBtn(record)}${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
+        <span class="ag-inc-tags">${record.images ? `<span class="ag-tag cam" title="${esc(this.host.cameras._n("camImagesN", record.images))}">${ic("imgs", 14)}${esc(record.images)}</span>` : ""}${tag}</span><span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
+      ${expanded ? `<div class="ag-inc-body">${this._chart(record, phases)}${this.host.film.slot(record)}${this._sequence(record, phases)}<div class="ag-inc-foot">${this._replayBtn(record)}${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
   }
 
   // Auf dem Plan abspielen (1.121.0, replay.js): nur, wenn der Alarm ein Abbild des Plans trägt oder es heute einen Plan gibt. Seit 2.46.0 unten links bei
@@ -1239,6 +1259,7 @@ export class LogUi {
     const html = this._body();
     const wrote = this.host._lastHtml.get(view) !== html;
     this.host._setHtml(view, html);
+    this.host.film.mount(view, this.incidents(), (r) => this._phases(r)); // Kamerabilder (2.48.0): der bleibende Film jedes aufgeklappten Alarms
     const panes = this.host._view?.querySelector(".ag-log-panes");
     if (panes) {
       this.host._setHtml(panes, this._panesHtml());

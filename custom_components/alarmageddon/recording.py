@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
@@ -113,6 +114,12 @@ class AlarmRecorder:
         self._pre_task: asyncio.Task | None = None  # liest den Vorlauf des laufenden Alarms aus dem Verlauf
         self._public: list[dict[str, Any]] = []
         self._public_rev = -1
+        # Kamerabilder (2.48.0, cameras.py): die Bilder gehören zum Alarm, liegen aber in ihrer eigenen Ablage. `image_count`: wie viele es gibt (nie in der
+        # Aufzeichnung selbst: nach dem Wiederherstellen eines Backups gibt es keine); `on_removed`: der Alarm ist gelöscht, seine Bilder gehen mit.
+        # `loaded`: das Protokoll ist wirklich gelesen; sonst hielte das Aufräumen alle Bilder für verwaist
+        self.image_count: Callable[[str], int] = lambda _record_id: 0
+        self.on_removed: Callable[[str], Any] = lambda _record_id: None
+        self.loaded = False
 
     @property
     def current(self) -> dict[str, Any] | None:
@@ -139,6 +146,7 @@ class AlarmRecorder:
             for record in self.recordings:
                 record.setdefault("seen", True)
             self._prune()
+        self.loaded = True
 
     def _prune(self) -> None:
         """Alarme, die vor mehr als einem Jahr begannen, verwerfen; ein laufender bleibt immer (neueste zuerst, Zeiten ISO in UTC)."""
@@ -151,13 +159,25 @@ class AlarmRecorder:
         ist. Je Stand nur einmal gebaut: die Antwort läuft bei offenem Panel laufend.
         """
         if self._public_rev != self.rev:
-            self._public = [_public_record(r) for r in self.recordings]
+            self._public = [self._public_of(r) for r in self.recordings]
             self._public_rev = self.rev
         return self._public
 
     def public_running(self) -> dict[str, Any] | None:
         """Nur der laufende Alarm, genau so wie in `public` (None: keiner läuft)."""
-        return _public_record(self.current) if self.current is not None else None
+        return self._public_of(self.current) if self.current is not None else None
+
+    def _public_of(self, record: dict[str, Any]) -> dict[str, Any]:
+        try:
+            images = self.image_count(str(record.get("id")))
+        except Exception:  # noqa: BLE001 - die Bilder sind Zusatz
+            images = 0
+        return {**_public_record(record), "images": images}
+
+    @callback
+    def images_changed(self) -> None:
+        """Die Zahl der Kamerabilder eines Alarms ist eine andere (Alarm zu Ende, Bilder gelöscht): das Panel bekommt die Aufzeichnungen neu."""
+        self._done_changed()
 
     @callback
     def _done_changed(self) -> None:
@@ -203,6 +223,10 @@ class AlarmRecorder:
             del self.recordings[index]
             self._done_changed()
             self._save()
+            try:
+                self.on_removed(record_id)
+            except Exception:  # noqa: BLE001 - der Alarm ist gelöscht; liegen gebliebene Bilder räumt das tägliche Aufräumen weg
+                _LOGGER.exception("The camera images of a deleted alarm could not be removed")
             return "ok"
         return "not_found"
 
@@ -393,7 +417,7 @@ class AlarmRecorder:
     @callback
     def _on_record(self, kind: str, data: dict[str, Any]) -> None:
         """Aktionsschritte und gesendete Meldungen des laufenden Alarms."""
-        if self.current is not None and kind in ("step", "step_failed", "notified"):
+        if self.current is not None and kind in ("step", "step_failed", "notified", "camera"):
             self._add({"kind": kind, **data})
 
     @callback
@@ -402,7 +426,7 @@ class AlarmRecorder:
         if record is None:
             return
         entries = record["entries"]
-        if len(entries) >= 2 * RECORDINGS_ENTRIES_KEEP and entry.get("kind") in ("step", "step_failed", "notified"):
+        if len(entries) >= 2 * RECORDINGS_ENTRIES_KEEP and entry.get("kind") in ("step", "step_failed", "notified", "camera"):
             # Harte Grenze (1.59.0): Schritte und Meldungen kommen sonst immer auf die Zeitachse. Eine Gruppe, die bis zum Deaktivieren
             # jede Runde eine Meldung sendet, liesse die Aufzeichnung ohne Ende wachsen (und jedes Mal auf die Platte schreiben).
             # Zustandswechsel und das Ende des Alarms kommen weiterhin immer.

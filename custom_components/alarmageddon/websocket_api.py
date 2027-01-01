@@ -14,6 +14,7 @@ Texte liefert der Server keine: Fehler kommen als Schlüssel
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 import re
 import secrets
@@ -24,6 +25,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
@@ -41,6 +43,11 @@ from . import backup, backup_upload, custom_sounds, display_names, last_change, 
 from .code import hash_code, match_code
 from .systems import async_create_system, new_system_name, own_sensors, without_own
 from .const import (
+    CAMERA_LAST_URL,
+    CAMERA_URL_VALID,
+    CONF_CAMERA_SETTINGS,
+    CONF_CAMERAS,
+    DATA_CAMERA_IMAGES,
     BACKUP_UPLOAD_CHUNK_MAX,
     CONF_REALARM_COUNT,
     CONF_REALARM_ENABLED,
@@ -158,12 +165,13 @@ from .const import (
     WIZARD_STEPS,
 )
 from . import battery_guard
+from .cameras import CameraError, cameras_of, settings_of as camera_settings_of
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
 from .testrun import phases_fit, valid_phases
-from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_MODE_VALUES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
+from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_MODE_VALUES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_camera_settings, valid_cameras, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
@@ -210,6 +218,10 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_acknowledge)
     websocket_api.async_register_command(hass, ws_delete_recording)
     websocket_api.async_register_command(hass, ws_recording_replay)
+    websocket_api.async_register_command(hass, ws_recording_images)
+    websocket_api.async_register_command(hass, ws_delete_recording_images)
+    websocket_api.async_register_command(hass, ws_save_cameras)
+    websocket_api.async_register_command(hass, ws_test_camera)
     websocket_api.async_register_command(hass, ws_alarm_seen)
     websocket_api.async_register_command(hass, ws_incident_seen)
     websocket_api.async_register_command(hass, ws_delete_incident)
@@ -471,6 +483,18 @@ def _battery_levels(hass: HomeAssistant, sensors: dict[str, Any]) -> dict[str, i
     return out
 
 
+def _camera_status(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """Stand der Kameras einer Anlage; das letzte Bild als signierte Adresse (für "Kein Bild": es steht abgedunkelt dahinter). Nie ein Fehler."""
+    try:
+        status = entry.runtime_data.cameras.public() if entry.runtime_data.cameras is not None else {}
+        for camera, item in status.items():
+            item["last_url"] = async_sign_path(hass, f"{CAMERA_LAST_URL}/{camera}", timedelta(seconds=CAMERA_URL_VALID)) if item["last"] else None
+        return status
+    except Exception:  # noqa: BLE001 - die Kameras sind Zusatz, das Panel lädt auch ohne sie
+        _LOGGER.exception("%s: the state of the cameras could not be read", entry.title)
+        return {}
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/data",
     # Pläne, die das Panel schon hat (1.141.0): Revision je Anlage und Kennung des Laufs; dieselben Stockwerke gehen dann nicht noch einmal mit
@@ -533,6 +557,10 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "accent": entry.options.get(CONF_ACCENT, "ha"),
                 # Plan auf dem Dashboard für alle Benutzer (1.151.0): nur `True` gibt ihn frei
                 "plan_card": entry.options.get(CONF_PLAN_CARD) is True,
+                # Kameras (2.48.0): Zuordnung, Einstellungen (immer alle Werte) und der Stand der Prüfung
+                "cameras": cameras_of(entry.options),
+                "camera_settings": camera_settings_of(entry.options),
+                "camera_status": _camera_status(hass, entry),
                 "monitors": entry.options.get(CONF_MONITORS) or [],
                 # Regeln, die gerade ausserhalb ihrer Grenzen sind: id -> seit wann und welcher Sensor
                 # Vorfälle der Überwachung (1.130.0): der neueste ungelesene, für den orangen Kreis im Kopf
@@ -612,6 +640,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "prealarms": [{"id": key, "seconds": seconds, "url": f"{SOUNDS_URL_PATH}/{key}.wav"} for key, seconds in PREALARMS.items()],
         # Eigene Töne des Nutzers (1.39.0): für alle Anlagen und alle Arten von Tönen wählbar
         "custom_sounds": _custom_listing(hass),
+        # Kamerabilder (2.48.0): belegter Platz aller Anlagen, Obergrenze und mittlere Grösse eines Bilds
+        "camera_usage": images.usage() if (images := hass.data.get(DATA_CAMERA_IMAGES)) is not None else None,
         # Plan der Übersicht (1.112.0): Stockwerke, Symbole, Räume und Grenzen; ohne Plan leer
         "plans": _plans_payload(hass, msg.get("plan_revs"), msg.get("plan_tag")),
         "custom_sound_limits": {"max": MAX_CUSTOM_SOUNDS, "seconds": MAX_CUSTOM_SECONDS, "bytes": MAX_UPLOAD_BYTES, "total": MAX_CUSTOM_TOTAL_BYTES, "ffmpeg": custom_sounds.converter_available(hass)},
@@ -1114,6 +1144,8 @@ async def ws_save_presets(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         vol.Optional("code_arm_required"): bool,
         vol.Optional("code_ack_required"): bool,
         vol.Optional("code_mode_required"): bool,
+        # Kameras (2.48.0): die Einstellungen; die Kameras selbst speichert save_cameras sofort
+        vol.Optional("camera_settings"): valid_camera_settings,
     }
 )
 @websocket_api.require_admin
@@ -1160,6 +1192,8 @@ async def ws_save_system(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         options[CONF_ACCENT] = msg["accent"]
     if "plan_card" in msg:
         options[CONF_PLAN_CARD] = msg["plan_card"]
+    if "camera_settings" in msg:
+        options[CONF_CAMERA_SETTINGS] = msg["camera_settings"]
     for key, conf in (("code_arm_required", CONF_CODE_ARM_REQUIRED), ("code_ack_required", CONF_CODE_ACK_REQUIRED)):
         if key in msg:
             # Ohne Code gibt es nichts zu verlangen (wie der Optionsdialog: "code_missing")
@@ -1763,6 +1797,90 @@ async def ws_recording_replay(hass: HomeAssistant, connection, msg: dict[str, An
         connection.send_error(msg["id"], "not_found", "No such alarm")
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/recording_images", vol.Required("entry_id"): str, vol.Required("recording"): vol.All(str, vol.Length(min=1, max=64))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_recording_images(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Kamerabilder eines Alarms (2.48.0), nur auf Abruf: je Kamera die Zeitpunkte (Millisekunden seit Beginn) und eine signierte Adresse je Bild. Gefragt wird mit
+    der Kennung eines Alarms, den das Protokoll kennt; einen Pfad nimmt der Befehl nie an.
+    """
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    recorder, images = entry.runtime_data.recorder, hass.data.get(DATA_CAMERA_IMAGES)
+    if recorder is None or images is None or not any(r.get("id") == msg["recording"] for r in recorder.recordings):
+        connection.send_error(msg["id"], "not_found", "No such alarm")
+        return
+    listing = images.listing(entry.entry_id, msg["recording"])
+    connection.send_result(msg["id"], {"cameras": [
+        {"camera": f"camera.{camera}", "name": display_name(hass, f"camera.{camera}"),
+         "images": [{"ms": shot.ms, "url": images.signed(entry.entry_id, msg["recording"], camera, shot)} for shot in shots]}
+        for camera, shots in sorted(listing.items(), key=lambda kv: kv[1][0].ms)
+    ]})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/delete_recording_images", vol.Required("entry_id"): str, vol.Required("recording"): vol.All(str, vol.Length(min=1, max=64))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_recording_images(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Die Kamerabilder eines Alarms löschen (nach Rückfrage im Panel); der Alarm bleibt im Protokoll. Nie die eines laufenden."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    recorder, images = entry.runtime_data.recorder, hass.data.get(DATA_CAMERA_IMAGES)
+    record = next((r for r in recorder.recordings if r.get("id") == msg["recording"]), None) if recorder else None
+    if record is not None and record.get("end") is None:
+        connection.send_error(msg["id"], "alarm_running", "The images of a running alarm cannot be deleted")
+    elif record is None or images is None or not images.async_drop_recording(entry.entry_id, msg["recording"]):
+        connection.send_error(msg["id"], "not_found", "No such images")
+    else:
+        connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_cameras", vol.Required("entry_id"): str, vol.Required("cameras"): valid_cameras})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Kameras einer Anlage und zu welchen Sensoren sie gehören (sofort gespeichert; lädt die Anlage neu wie alle Optionen)."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    # Nur Kameras, die es gibt; eine gespeicherte, die gerade fehlt, darf bleiben (sonst liesse sich keine andere mehr ändern)
+    known = {c["entity_id"] for c in cameras_of(entry.options)}
+    if any(hass.states.get(c["entity_id"]) is None and c["entity_id"] not in known for c in msg["cameras"]):
+        connection.send_error(msg["id"], "unknown_camera", "No such camera")
+        return
+    # Ohne eigene Wahl (neu hinzugefügt): eine Kamera mit Batterie weckt jede Prüfung und PastVision leert sie, darum ist dort beides aus
+    batteries = battery_of(hass, {c["entity_id"] for c in msg["cameras"]})
+    cameras = [{"check": c["entity_id"] not in batteries, "past": c["entity_id"] not in batteries, **c} for c in msg["cameras"]]
+    changed = hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CAMERAS: cameras})
+    connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_camera", vol.Required("entry_id"): str, vol.Required("camera"): vol.All(str, vol.Length(max=210))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Testbild einer Kamera der Anlage an die Empfänger der Alarmmeldung."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    cameras = entry.runtime_data.cameras
+    if cameras is None or not any(c["entity_id"] == msg["camera"] for c in cameras.cameras):
+        connection.send_error(msg["id"], "not_found", "No such camera")
+        return
+    try:
+        sent = await cameras.async_test(msg["camera"])
+    except CameraError as err:
+        connection.send_error(msg["id"], f"camera_{err.code}", "The camera delivers no image")
+        return
+    if not sent:
+        connection.send_error(msg["id"], "no_recipients", "No recipients")
+        return
+    connection.send_result(msg["id"], {"ok": True, "count": len(sent)})
 
 
 @websocket_api.websocket_command(

@@ -12,7 +12,7 @@ All the details about Alarmageddon. The quick start (idea, installation, tour) i
 
 ## Contents
 
-- [The interface](#the-interface): setup assistant, overview, sensor view, floor plan, sensors and zones, alarm actions, notifications, self-test, HealthCheck, monitoring, alarm, log, dashboard cards
+- [The interface](#the-interface): setup assistant, overview, sensor view, floor plan, sensors and zones, alarm actions, notifications, self-test, HealthCheck, monitoring, alarm, log, cameras, dashboard cards
 - [Safety mechanisms](#safety-mechanisms) and their limits
 - [Why without automations](#why-without-automations): what a dedicated integration does differently from a set of automations
 - [Apple HomeKit](#apple-homekit)
@@ -259,6 +259,40 @@ An alarm as it happens, with invented data (phone on the left, computer on the r
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/log-en.png" alt="Log with the timeline of an alarm" width="100%"></p>
 
+### Cameras
+
+Since 2.48.0 Alarmageddon shows what is going on during an alarm: an image on the phone, the images of the alarm as a film in the log, and a live image in the overview. Every camera works that Home Assistant knows as a `camera` entity. The cameras are an extra: **An alarm and its message never wait for a camera**, even if it fails.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/cameras-en.png" alt="The cameras in the overview, one of them without an image" width="100%"></p>
+
+**Setting up:** Configuration › Alarm system, chapter "Cameras", "Add". Each camera belongs to all sensors of the alarm system or to a selection; if one of them triggers in an alarm, its image comes. A sensor can have several cameras, and you can also see and change them in the sensor view, tab "Device". An alarm triggered by hand only uses cameras that belong to all sensors. The window of a camera (pencil) has the live image, "Send test image" and the two switches for monitoring and PastVision.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/cameras-config-en.png" alt="The chapter Cameras under Configuration › Alarm system with image to the phone, saving images and PastVision" width="100%"></p>
+
+**Image to the phone:** The alarm message goes out at once, as always. The image follows as its own, silent message to the same recipients, one image or three at an interval of 3 or 5 seconds; each replaces the one before. A tap opens the alarm in the log with all its images. If a "Wait" step comes before the push message in the flow, the image can arrive before it. Away from home the phone only loads the image if Home Assistant can be reached from outside.
+
+**PastVision:** Alarmageddon keeps taking images from every camera and discards them again, like a body camera. Only an alarm stores them, and then the 10, 30 or 60 seconds **before** it are included. The camera is also already connected, so the first image is there at once. The images before an alarm are only in memory, never on disk. PastVision runs "Always" or "When armed" and can be switched off per camera.
+
+- **What it costs:** The cameras send all the time for this. For cameras with a video stream that is about 5 percent of one processor core per Full HD camera (measured at 15 images per second), plus the traffic in the Wi-Fi. In memory a Full HD image needs about 90 KB, so 30 seconds at one image per second are about 3 MB per camera; it is never more than 32 MB per camera and 128 MB for all of them together. The panel calculates with the size of your own images once some are saved, so the number there can be higher.
+- **Battery:** If Home Assistant knows a battery for a camera, monitoring and PastVision are off when you add it. Leave both off: the camera would never rest otherwise.
+- **Cameras that only deliver still images** are asked at the chosen interval; if a camera is slower, there are fewer images.
+
+**Images of an alarm:** one every 0.5, 1, 2, 5 or 10 seconds (default 1 s), up to the chosen duration (default 2 minutes) or until the alarm ends. With "From the entry delay on" they start with it. If the system is disarmed in time, nothing of them remains: until the alarm goes off, the images are only in memory.
+
+**In the log** the alarm carries the number of its images and below them the section "Camera images": play at single, double or fourfold speed, step image by image, drag the slider or tap a thumbnail. The slider has the colours of the phases, the part of PastVision is teal. "Download image" saves the shown image on your device, "Delete images" removes all images of the alarm, the alarm itself stays.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-film-en.png" alt="The camera images of an alarm in the log, with the seconds before the alarm" width="100%"></p>
+
+**Overview:** With at least one camera the tab "Cameras" appears next to list, cards and plan. The tiles refresh every few seconds, a tap opens the live image (about one image per second, without sound). Only what is visible right now is asked for.
+
+**Monitoring the cameras:** Every 15 minutes to 24 hours Alarmageddon checks whether each camera delivers an image, and reports one that fails several times in a row (default: every hour, after 3 failures). The message is called "Camera without image" and is under Configuration › Notifications with the maintenance messages. A camera switched off in Home Assistant counts as privacy, never as a failure.
+
+**Where the images are:** in the folder `config/alarmageddon_cameras`, never under `/local`. Only administrators can see them; the address in the message is valid for this one image only and for one hour only. They stay for 7 to 365 days (default 30), at most 500 MB altogether, after that the oldest alarms drop out. The backup in the panel contains the settings of the cameras, never images. **The backups of Home Assistant contain the folder** and grow by up to 500 MB.
+
+**Live image takes long?** PastVision speeds up the images of Alarmageddon, not the live window of Home Assistant itself. For that, Home Assistant has its own switch in the settings of the entity for some cameras, which preloads the video stream.
+
+When you point the cameras, mind what applies where you live: public ground, neighbours and guests have rights to their own image.
+
 ### Dashboard cards
 
 The control tile and the status tile of the side panel are also available as cards for any dashboard: "Add card" › "Alarmageddon". Anyone who may see the dashboard can use the card, not only administrators. A code is asked for wherever one is programmed; whether "Acknowledge" needs it, the administrator decides in Configuration › Alarm system. Like the status tile of the panel, the status card shows the self-test and, once HealthCheck services are set up, the services next to it (all OK, failure reported, failed); it reads the numbers from the status entity (attributes `healthcheck`, `healthcheck_ok`, `healthcheck_report`, `healthcheck_fail`, never an address).
@@ -480,7 +514,7 @@ The mode in which the alarm system is armed cannot be switched off; the dialog s
 
 ### Removing Alarmageddon
 
-1. Delete every alarm system: Settings › Devices & services › Alarmageddon, menu (⋮) at the alarm system › "Delete", or in the panel under Configuration › Alarm system, Danger Zone. Each alarm system takes its log, alarm recordings, floor plan and state with it. With the last one the side panel disappears and the shared histories go too (self-test, log of the HealthCheck services, maintenance state, sensor statistics, reception history, state of the reception check).
+1. Delete every alarm system: Settings › Devices & services › Alarmageddon, menu (⋮) at the alarm system › "Delete", or in the panel under Configuration › Alarm system, Danger Zone. Each alarm system takes its log, alarm recordings with their camera images, floor plan and state with it. With the last one the side panel disappears and the shared histories go too (self-test, log of the HealthCheck services, maintenance state, sensor statistics, reception history, state of the reception check).
 2. Remove the cards `custom:alarmageddon-card`, `custom:alarmageddon-status-card` and `custom:alarmageddon-plan-card` from your dashboards; without the integration they show an error.
 3. HACS › Alarmageddon › menu (⋮) › "Remove", then restart Home Assistant.
 
@@ -536,6 +570,7 @@ Details for those who want to know exactly.
 | Test of the alarm actions | Step by step: at most 10 s per step. As in an alarm: at most 60 s per phase |
 | Low battery, sensor unreachable | Below 20 % at 3 checks in a row (every 15 minutes), after 60 minutes (all adjustable) |
 | HealthCheck | Up to 5 services, interval 1 minute to 24 hours, at most 10 s per call, on a change of the self-test at most once a minute per service; log: single calls 24 hours, hourly values 30 days, daily values and events one year (at most 1000 events per service) |
+| Cameras | Up to 20 per alarm system; one image every 0.5 to 10 s, at most 10 minutes per camera and alarm; PastVision 10, 30 or 60 s back; all images together at most 500 MB, 7 to 365 days; at least 500 MB stay free on the disk |
 | Kept per alarm system | Events and alarms for one year (at most 5000 events and 200 alarms with 300 entries each, with actions and notifications at most 600); backups are shared by all alarm systems: 10 of your own plus the automatic ones (5 by default) |
 
 ### Options per sensor

@@ -141,6 +141,7 @@ bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md d
 - `docs/rules/meldungen.md` (Meldungen): bei Arbeit an Empfängergruppen, Meldungsarten und ihren Ausnahmen (`notify.py`, `recipient_groups.py`, `panel/notify.js`, `panel/groups.js`).
 - `docs/rules/empfangspruefung.md` (Empfangsprüfung): bei Arbeit an der Empfangsprüfung.
 - `docs/rules/ueberwachung.md` (Überwachung): bei Arbeit an der Überwachung, ihren Vorfällen oder der Sensoransicht der Überwachung.
+- `docs/rules/kameras.md` (Kameras und PastVision): bei Arbeit an Kameras, ihren Bildern im Alarm, PastVision oder dem Film im Protokoll.
 - `docs/rules/toene.md` (Eigene Töne): bei Arbeit an eigenen Tönen, ihrem Hochladen und Abspielen.
 - `docs/rules/sensoren.md` (Sensoren): bei Arbeit an Empfang, Sensoransicht, Schlössern, Anzeigenamen oder Batterie.
 - `docs/rules/codes.md` (Codes): bei Arbeit an Codes und am Optionsdialog.

@@ -1,0 +1,571 @@
+"""
+Kameras (2.48.0, Issue 6, Entscheide des Nutzers 2027-01-01, Mockup `kameras-v1`): bei einem Alarm zeigen, was los ist.
+
+Eine Kamera gehört zu allen Sensoren der Anlage oder zu einer Auswahl. Spricht einer davon im Alarm an, macht Alarmageddon mit ihr Bilder: für die
+Meldung aufs Handy und für das Protokoll. Dazu prüft es in Abständen, ob jede Kamera noch ein Bild liefert. Die Bilder selbst kommen alle vom Rad der Kamera
+(PastVision, past_vision.py); mit PastVision dreht es auch ohne Alarm, und der Alarm beginnt dann mit den Sekunden davor.
+
+Sicherheitsregeln: Die Kameras sind Zusatz. **Ein Alarm wartet nie auf eine Kamera**: der Zuhörer des Automaten legt nur Aufgaben an, jede holt ihre Bilder
+im Hintergrund, mit Zeitgrenze. Home Assistant verschluckt beim Holen eines Bilds den Abbruch (`camera._async_get_image`), und eine Kamera kann ganz
+hängen: darum wartet hier niemand auf ein hängendes Bild (camera_fetch.py gibt es auf), jede Aufgabe fragt nach jedem Warten, ob ihr Lauf noch gilt
+(`_Run.stopped`), und Deaktivieren und Entladen warten auf keine. Die Meldung mit dem Bild ist eine eigene, nie kritische; die Alarmmeldung bleibt, wie sie ist.
+
+Ein Lauf lebt nur im Speicher; nach dem Neuladen (jedes Speichern im Panel) oder einem Neustart mitten im Alarm ergibt er sich neu aus der
+Aufzeichnung: welche Sensoren angesprochen haben, seit wann der Alarm läuft, zu welcher Kamera schon ein Bild hinausging.
+
+Eine ausgeschaltete Kamera (Privatsphäre) ist kein Fehler. Der Zustand in Home Assistant sagt das nicht ("idle"), nur die Entität selbst (`is_on`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from functools import partial
+import logging
+import re
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.components.alarm_control_panel import AlarmControlPanelState
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CAMERA_CHECK_START,
+    CAMERA_CHECK_TICK,
+    CAMERA_CHOICES,
+    CAMERA_FILM_START,
+    CAMERA_LIVE_AGE,
+    CAMERA_RE,
+    CAMERA_SWITCHES,
+    CAMERA_TIMEOUT,
+    CAMERAS_STORE_KEY,
+    CONF_CAMERA_SETTINGS,
+    CONF_CAMERAS,
+    DATA_CAMERA_STATUS,
+    DATA_SELFTEST,
+    DEFAULT_CAMERA_SETTINGS,
+    DOMAIN,
+    MAX_CAMERAS,
+)
+from .camera_fetch import CameraError, async_still, is_off
+from .camera_store import CameraImages, record_key
+from .devices import display_name
+from .past_vision import Frame, get_past_vision
+from .schemas import camera_choice
+
+if TYPE_CHECKING:
+    from .controller import AlarmController
+    from .notify import Notifier
+    from .recording import AlarmRecorder
+
+_LOGGER = logging.getLogger(__name__)
+
+_CAMERA_ID = re.compile(CAMERA_RE)
+_RUNNING = (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED)
+# Nach einem Neustart mitten im Alarm geht das Bild nur noch hinaus, wenn der Alarm jünger ist: danach sagt es nichts mehr über den Auslöser
+PUSH_LATE = timedelta(minutes=10)
+
+
+# ----- Einstellungen (aus den Optionen der Anlage, jeder Wert einzeln: ein beschädigter hält nie die Anlage auf) -----
+
+
+def cameras_of(options: Any) -> list[dict[str, Any]]:
+    """Die Kameras einer Anlage: {"entity_id", "all", "sensors", "check"}; ein beschädigter Eintrag fällt weg."""
+    raw = options.get(CONF_CAMERAS) if hasattr(options, "get") else None
+    out: dict[str, dict[str, Any]] = {}
+    for item in raw if isinstance(raw, list) else []:
+        entity_id = item.get("entity_id") if isinstance(item, dict) else None
+        if not isinstance(entity_id, str) or not _CAMERA_ID.match(entity_id) or entity_id in out or len(out) >= MAX_CAMERAS:
+            continue
+        sensors = item.get("sensors")
+        out[entity_id] = {"entity_id": entity_id, "all": item.get("all") is not False, "check": item.get("check") is not False,
+                          "past": item.get("past") is not False, "sensors": [s for s in sensors if isinstance(s, str)] if isinstance(sensors, list) else []}
+    return list(out.values())
+
+
+def settings_of(options: Any) -> dict[str, Any]:
+    """Die Einstellungen der Kameras einer Anlage, immer alle Werte; ein fehlender oder ungültiger nimmt den Standard."""
+    raw = options.get(CONF_CAMERA_SETTINGS) if hasattr(options, "get") else None
+    raw = raw if isinstance(raw, dict) else {}
+    out = dict(DEFAULT_CAMERA_SETTINGS)
+    out.update({key: raw[key] for key in CAMERA_SWITCHES if isinstance(raw.get(key), bool)})
+    out.update({key: value for key in CAMERA_CHOICES if (value := camera_choice(key, raw.get(key))) is not None})
+    return out
+
+
+@dataclass
+class _Camera:
+    """Eine Kamera in einem Lauf."""
+
+    entity_id: str
+    since: datetime  # ab wann ihre Zeit zählt: der Alarm, oder der spätere Sensor, zu dem sie gehört
+    joined: datetime  # seit wann sie mitmacht; mit PastVision beginnen ihre Bilder kurz davor
+    pushed: bool = False
+
+
+@dataclass
+class _Run:
+    """Ein Alarm aus Sicht der Kameras: von der Eingangsverzögerung (oder dem Auslösen) bis zu seinem Ende."""
+
+    record: dict[str, Any] | None  # die Aufzeichnung (None: es gibt keine, dann geht nur das Bild aufs Handy)
+    start: datetime
+    triggered: datetime | None = None
+    flushed: asyncio.Event = field(default_factory=asyncio.Event)  # die Bilder der Eingangsverzögerung sind auf dem Datenträger
+    over: asyncio.Event = field(default_factory=asyncio.Event)
+    cameras: dict[str, _Camera] = field(default_factory=dict)
+
+    @property
+    def stopped(self) -> bool:
+        return self.over.is_set()
+
+    async def pause(self, seconds: float) -> None:
+        """Warten, aber nie über das Ende des Alarms hinaus."""
+        try:
+            await asyncio.wait_for(self.over.wait(), max(0.0, seconds))
+        except TimeoutError:
+            pass
+
+
+def _store(hass: HomeAssistant, entry_id: str) -> Store:
+    return Store(hass, 1, f"{CAMERAS_STORE_KEY}.{entry_id}")
+
+
+async def async_remove_cameras(hass: HomeAssistant, entry_id: str) -> None:
+    """Stand und Bilder einer Anlage löschen (Anlage gelöscht oder Protokoll zurückgesetzt)."""
+    from .const import DATA_CAMERA_IMAGES  # noqa: PLC0415
+
+    hass.data.get(DATA_CAMERA_STATUS, {}).pop(entry_id, None)
+    await _store(hass, entry_id).async_remove()
+    # War seit dem Start keine Anlage geladen (deaktiviert), gibt es die Instanz nicht: die Bilder gehen trotzdem, das tägliche Aufräumen liefe ohne Anlage nie
+    await (hass.data.get(DATA_CAMERA_IMAGES) or CameraImages(hass)).async_remove_entry(entry_id)
+
+
+def _clean_status(raw: Any) -> dict[str, dict[str, Any]]:
+    """Der abgelegte Stand der Prüfung, jeder Wert einzeln."""
+    out: dict[str, dict[str, Any]] = {}
+    for entity_id, item in (raw.items() if isinstance(raw, dict) else ()):
+        if not isinstance(entity_id, str) or not _CAMERA_ID.match(entity_id) or not isinstance(item, dict):
+            continue
+        fails = item.get("fails")
+        times = {k: item[k] if isinstance(item.get(k), str) and dt_util.parse_datetime(item[k]) is not None else None for k in ("checked", "ok", "since")}
+        out[entity_id] = {**times, "fails": fails if type(fails) is int and 0 <= fails < 10**6 else 0, "off": item.get("off") is True}
+    return out
+
+
+class CameraEngine:
+    """Die Kameras einer Anlage: Bilder im Alarm, Bild aufs Handy, Prüfung in Abständen."""
+
+    def __init__(self, hass: HomeAssistant, entry: Any, controller: AlarmController, recorder: AlarmRecorder | None, notifier: Notifier | None, images: CameraImages) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.images = images
+        self.cameras = cameras_of(entry.options)
+        self.settings = settings_of(entry.options)
+        self.vision = get_past_vision(hass, images)
+        self._ctl = controller
+        self._recorder = recorder
+        self._notifier = notifier
+        self._store = _store(hass, entry.entry_id)
+        self.status: dict[str, dict[str, Any]] = {}
+        self._run: _Run | None = None
+        self._last_state: str | None = None
+        self._tasks: set[asyncio.Task] = set()
+        self._checking: asyncio.Task | None = None
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._unsub_sensors: CALLBACK_TYPE | None = None
+        self._started = dt_util.utcnow()
+
+    # ----- Lebenszyklus -----
+
+    async def async_load(self) -> None:
+        """Stand der Prüfung: aus dem Speicher (Neuladen), sonst aus der Ablage (Neustart). Nur für Kameras, die es noch gibt."""
+        known = self.hass.data.setdefault(DATA_CAMERA_STATUS, {})
+        status = known.get(self.entry.entry_id)
+        if status is None:
+            status = _clean_status(await self._store.async_load()) if self.cameras else {}
+        used = {c["entity_id"] for c in self.cameras if c["check"]}
+        self.images.forget_last({c["entity_id"] for e in self.hass.config_entries.async_entries(DOMAIN) for c in cameras_of(e.options)})
+        self.status = known[self.entry.entry_id] = {k: v for k, v in status.items() if k in used}
+
+    @callback
+    def async_start(self) -> None:
+        """Nach der Aufzeichnung (sie legt den Alarm an) und vor den Alarmaktionen. Nur anmelden und Aufgaben anlegen, nie warten."""
+        entry_id = self.entry.entry_id
+        if self._recorder is not None:
+            self._recorder.image_count = lambda record_id: self.images.count(entry_id, record_id)
+            self._recorder.on_removed = lambda record_id: self.images.async_drop_recording(entry_id, record_id)
+            self.images.on_change[entry_id] = self._recorder.images_changed
+            self.prune()
+        running = self._ctl.state in _RUNNING and self._recorder is not None and self._recorder.current
+        self.images.async_drop_memory(entry_id, record_key(running.get("id")) if running else None)
+        if not self.cameras:
+            return
+        self._last_state = str(self._ctl.state)
+        self._unsubs.append(self._ctl.add_listener(self._on_change))
+        self.vision.listeners[entry_id] = self._good
+        self._past()
+        if self.settings["check"] and any(c["check"] for c in self.cameras):
+            self._unsubs.append(async_track_time_interval(self.hass, self._tick, timedelta(seconds=CAMERA_CHECK_TICK)))
+        self._check_begin()
+
+    async def async_stop(self) -> None:
+        """
+        Entladen: auf keine Kamera warten. Was noch läuft, sieht, dass sein Lauf zu Ende ist, und verwirft sein Ergebnis. Die Bilder einer laufenden
+        Eingangsverzögerung bleiben im Speicher: nach dem Neuladen geht es mit ihnen weiter (`_begin`), sonst räumt der nächste Start sie weg.
+        """
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+        self._end_run(unloading=True)
+        self.vision.listeners.pop(self.entry.entry_id, None)
+        self.vision.release(self.entry.entry_id)
+        for task in (*self._tasks, *([self._checking] if self._checking else [])):
+            task.cancel()
+        self.images.on_change.pop(self.entry.entry_id, None)
+        if self.cameras:
+            await self._store.async_save(self.status)
+
+    def prune(self) -> None:
+        """
+        Aufbewahrung (beim Laden und einmal am Tag). Nur, wenn das Protokoll wirklich gelesen ist: liess es sich nicht lesen, kennt die Aufzeichnung keinen
+        Alarm, und alle Bilder gälten als verwaist.
+        """
+        if self._recorder is not None and self._recorder.loaded:
+            known = {str(r.get("id")) for r in self._recorder.recordings}
+            self.images.async_prune(self.entry.entry_id, known, self.settings["keep_days"], dt_util.utcnow())
+
+    # ----- PastVision -----
+
+    def _looks_back(self, config: dict[str, Any]) -> bool:
+        """Hält diese Kamera gerade ihre letzten Sekunden bereit?"""
+        return self.settings["past"] and config["past"] and (self.settings["past_always"] or self._ctl.state != AlarmControlPanelState.DISARMED)
+
+    @callback
+    def _past(self) -> None:
+        """Das Rad jeder Kamera an- oder abmelden, je nach Einstellung und Zustand der Anlage."""
+        for config in self.cameras:
+            if self._looks_back(config):
+                self.vision.want(self.entry.entry_id, config["entity_id"], self.settings["every"], self.settings["past_seconds"])
+            else:
+                self.vision.release(self.entry.entry_id, config["entity_id"])
+
+    # ----- Alarm -----
+
+    @callback
+    def _on_change(self) -> None:
+        state = self._ctl.state
+        if str(state) == self._last_state:
+            return
+        self._last_state = str(state)
+        self._past()
+        if state not in _RUNNING:
+            self._end_run()
+            return
+        if self._run is None:
+            self._check_begin()
+            return
+        if state == AlarmControlPanelState.TRIGGERED:
+            self._trigger(self._run, dt_util.utcnow())
+            self._add_for({self._ctl.triggered_by})
+
+    @callback
+    def _check_begin(self) -> None:
+        """Beginnt jetzt etwas? Im Alarm immer, in der Eingangsverzögerung nur, wenn es so eingestellt ist."""
+        if self._ctl.state == AlarmControlPanelState.TRIGGERED or (self._ctl.state == AlarmControlPanelState.PENDING and self.settings["from_entry"]):
+            self._begin()
+
+    @callback
+    def _begin(self) -> None:
+        """Ein Alarm beginnt oder läuft nach einem Neuladen weiter: beides ergibt sich gleich, aus der Aufzeichnung und dem Automaten."""
+        now = dt_util.utcnow()
+        record = self._recorder.current if self._recorder is not None else None
+        run = self._run = _Run(record, (dt_util.parse_datetime(str(record.get("start"))) if record else None) or now)
+        if record is not None and (key := record_key(record.get("id"))):
+            self.images.running.add((self.entry.entry_id, key))
+        entries = [e for e in (record or {}).get("entries") or [] if isinstance(e, dict)]
+        # Auch wer vor dem Neuladen oder in der Eingangsverzögerung angesprochen hat; zu wem schon ein Bild hinausging, bekommt keines mehr
+        sensors = {self._ctl.triggered_by, *(e.get("sensor") for e in entries if e.get("kind") == "sensor" and e.get("to") == STATE_ON)}
+        sent = {str(e.get("camera")) for e in entries if e.get("kind") == "camera"}
+        if self._ctl.state == AlarmControlPanelState.TRIGGERED:
+            self._trigger(run, self._ctl.state_since or now)
+        # Sensoren, die erst im Lauf des Alarms ansprechen: nur für Kameras mit einer Auswahl, die übrigen machen von Anfang an mit
+        if watched := sorted({s for c in self.cameras if not c["all"] for s in c["sensors"]}):
+            self._unsub_sensors = async_track_state_change_event(self.hass, watched, self._on_sensor)
+        self._add_for(sensors, sent)
+
+    @callback
+    def _trigger(self, run: _Run, when: datetime) -> None:
+        """Der Alarm hat ausgelöst: die Zeit der Kameras beginnt neu, die Bilder der Eingangsverzögerung kommen auf den Datenträger, das Bild geht hinaus."""
+        run.triggered = when
+        self._spawn(partial(self._flush, run), "storing the images of the entry delay")
+        for camera in run.cameras.values():
+            camera.since = when
+            self._push_soon(run, camera)
+
+    async def _flush(self, run: _Run) -> None:
+        try:
+            if run.record is not None:
+                await self.images.async_flush(self.entry.entry_id, run.record["id"])
+        finally:
+            run.flushed.set()
+
+    @callback
+    def _on_sensor(self, event: Event[EventStateChangedData]) -> None:
+        new, old = event.data["new_state"], event.data["old_state"]
+        if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
+            self._add_for({event.data["entity_id"]})
+
+    @callback
+    def _add_for(self, sensors: set[str | None], sent: set[str] = frozenset()) -> None:  # type: ignore[assignment]
+        """Die Kameras, die zu einem dieser Sensoren gehören, machen ab jetzt mit. Ohne Sensor (von Hand ausgelöst) nur die für alle Sensoren."""
+        if (run := self._run) is None or run.stopped:
+            return
+        for config in self.cameras:
+            entity_id = config["entity_id"]
+            if entity_id in run.cameras or not (config["all"] or sensors & set(config["sensors"])):
+                continue
+            now = dt_util.utcnow()
+            camera = run.cameras[entity_id] = _Camera(entity_id, run.triggered or now, now, pushed=entity_id in sent)
+            if self.settings["save"] and run.record is not None:
+                back = self.settings["past_seconds"] if self._looks_back(config) else 0
+                self._spawn(partial(self._capture, run, camera, back), "taking images")
+            if run.triggered is not None:
+                self._push_soon(run, camera)
+
+    @callback
+    def _end_run(self, unloading: bool = False) -> None:
+        """Der Alarm ist vorbei (oder die Anlage entlädt): kein Bild mehr. Hat er nie ausgelöst, verschwinden seine Bilder (sie liegen nur im Speicher)."""
+        if self._unsub_sensors is not None:
+            self._unsub_sensors()
+            self._unsub_sensors = None
+        run, self._run = self._run, None
+        if run is None:
+            return
+        run.over.set()
+        key = record_key(run.record.get("id")) if run.record is not None else None
+        if key is None or unloading:
+            return
+        self.images.running.discard((self.entry.entry_id, key))
+        if run.triggered is None:
+            self.images.async_drop(self.entry.entry_id, key)
+        elif self._recorder is not None:
+            self._recorder.images_changed()
+
+    @callback
+    def _spawn(self, job: Callable[[], Coroutine[Any, Any, None]], what: str) -> None:
+        # Nicht sofort anlaufen (eager_start): im Zuhörer des Automaten läuft nie Code einer fremden Kamera
+        task = self.hass.async_create_background_task(self._guard(job, what), f"alarmageddon cameras {self.entry.entry_id}", eager_start=False)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _guard(self, job: Callable[[], Coroutine[Any, Any, None]], what: str) -> None:
+        try:
+            await job()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - die Kameras sind Zusatz, nie ein Fehler in den Alarm
+            _LOGGER.exception("%s: %s failed", self.entry.title, what)
+
+    async def _capture(self, run: _Run, camera: _Camera, back: float) -> None:
+        """
+        Bilder fürs Protokoll, bis die Zeit um ist oder der Alarm endet. Mit PastVision beginnen sie `back` Sekunden, bevor die Kamera dazukam; nach einem
+        Neuladen mitten im Alarm geht es dort weiter, wo die Bilder aufhörten.
+        """
+        every, limit = self.settings["every"], timedelta(seconds=self.settings["seconds"])
+        stored = self.images.listing(self.entry.entry_id, run.record["id"]).get(camera.entity_id.removeprefix("camera."))
+        seen = run.start + timedelta(milliseconds=stored[-1].ms) if stored else camera.joined - timedelta(seconds=back)
+        kept: datetime | None = None
+        # Drei Takte zurück: schreibt der Datenträger langsam, geht kein Bild verloren
+        with self.vision.wanted(camera.entity_id, every, max(back, 3 * every)):
+            while not run.stopped:
+                for frame in self.vision.since(camera.entity_id, seen):
+                    if run.stopped:
+                        return
+                    seen = frame.when
+                    if kept is not None and (frame.when - kept).total_seconds() < every * 0.8:
+                        continue  # das Rad dreht für jemand anderen schneller
+                    if frame.when - camera.since < limit:
+                        await self._keep(run, camera, *frame)
+                        kept = frame.when
+                if run.triggered is not None and dt_util.utcnow() - camera.since >= limit:
+                    return  # seit dem Auslösen genug; in der Eingangsverzögerung wartet sie auf das Auslösen, dann beginnt ihre Zeit neu
+                if await self._next(run, camera, seen, CAMERA_TIMEOUT) is None:
+                    await run.pause(min(1, every))  # nie ohne Pause fragen, auch wenn das Rad steht (Home Assistant beendet sich)
+
+    async def _next(self, run: _Run, camera: _Camera, after: datetime, seconds: float) -> Frame | None:
+        """Das nächste Bild der Kamera; None: es kam keines, oder der Alarm ist vorbei (dann gleich, auch wenn die Kamera hängt)."""
+        waiting = asyncio.ensure_future(self.vision.async_next(camera.entity_id, after, seconds))
+        over = asyncio.ensure_future(run.over.wait())
+        try:
+            await asyncio.wait({waiting, over}, return_when=asyncio.FIRST_COMPLETED)
+            return None if run.stopped else waiting.result()
+        finally:
+            waiting.cancel()
+            over.cancel()
+
+    async def _keep(self, run: _Run, camera: _Camera, when: datetime, data: bytes) -> None:
+        record_id = run.record["id"]
+        memory = run.triggered is None
+        if not memory:
+            await run.flushed.wait()
+        ms = round((when - run.start).total_seconds() * 1000)  # negativ: vor dem Alarm (PastVision)
+        await self.images.async_add(self.entry.entry_id, record_id, camera.entity_id, ms, data, memory)
+
+    # ----- Bild aufs Handy -----
+
+    @callback
+    def _push_soon(self, run: _Run, camera: _Camera) -> None:
+        if camera.pushed or not self.settings["push"] or self._notifier is None or run.triggered is None or dt_util.utcnow() - run.triggered > PUSH_LATE:
+            return
+        camera.pushed = True
+        self._spawn(partial(self._push, run, camera), "sending the image")
+
+    async def _push(self, run: _Run, camera: _Camera) -> None:
+        """Ein Bild oder drei hintereinander, jedes ersetzt auf dem Handy das vorige. Wird inzwischen deaktiviert, kommt keines mehr."""
+        count = self.settings["push_count"]
+        noted = False
+        with self.vision.wanted(camera.entity_id, self.settings["every"]):
+            for number in range(count):
+                if number:
+                    await run.pause(self.settings["push_gap"])
+                if run.stopped:
+                    return
+                # Steht die Verbindung schon (PastVision), ist das Bild sofort da
+                frame = await self._next(run, camera, dt_util.utcnow() - timedelta(seconds=1), CAMERA_FILM_START)
+                if run.stopped:
+                    return
+                if frame is not None and self._notifier.send_camera(camera.entity_id, frame.data, frame.when, self.images) and not noted:
+                    noted = True
+                    self._ctl.record("camera", camera=camera.entity_id, name=self.name(camera.entity_id), images=count)
+
+    def name(self, entity_id: str) -> str:
+        return display_name(self.hass, entity_id)
+
+    # ----- Ein Bild holen -----
+
+    async def async_fetch(self, entity_id: str) -> bytes:
+        """Ein Bild für Prüfung und Testbild: vom Rad, wenn es dreht, sonst einzeln. Wirft CameraError."""
+        if self.vision.turning(entity_id):
+            frame = await self.vision.async_next(entity_id, dt_util.utcnow() - timedelta(seconds=2), CAMERA_TIMEOUT)
+            if frame is not None:
+                return frame.data
+        last = self.images.last(entity_id)
+        data = await async_still(self.hass, self.images.fetching, entity_id, last[0] if last else None)
+        now = dt_util.utcnow()
+        self.images.note_last(entity_id, data, now)
+        self._good(entity_id, now)
+        return data
+
+    async def async_test(self, entity_id: str) -> list[str]:
+        """Testbild an die Empfänger der Alarmmeldung (Knopf im Fenster der Kamera). Wirft CameraError; leere Liste: niemand eingerichtet."""
+        data = await self.async_fetch(entity_id)
+        return self._notifier.send_camera(entity_id, data, dt_util.utcnow(), self.images, test=True) if self._notifier is not None else []
+
+    # ----- Prüfen -----
+
+    def problems(self) -> list[dict[str, Any]]:
+        """Kameras, die nach der eingestellten Zahl Prüfungen kein Bild liefern (für Selbsttest und Panel)."""
+        if not self.settings["check"]:
+            return []
+        return [{"entity_id": k, "since": v.get("since")} for k, v in self.status.items() if v["fails"] >= self.settings["fails"]]
+
+    def public(self) -> dict[str, dict[str, Any]]:
+        """Stand je Kamera für das Panel."""
+        bad = {p["entity_id"] for p in self.problems()}
+        out = {}
+        for config in self.cameras:
+            entity_id = config["entity_id"]
+            last = self.images.last(entity_id)
+            out[entity_id] = {"name": self.name(entity_id), **self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
+                              "past": self.vision.turning(entity_id) and self._looks_back(config), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
+        return out
+
+    @callback
+    def _tick(self, now: datetime) -> None:
+        """Ist eine Kamera fällig? Nie während eines Alarms (die Kameras haben dann anderes zu tun) und nicht gleich nach dem Start."""
+        if self._run is not None or (self._checking is not None and not self._checking.done()) or self.hass.state is not CoreState.running:
+            return
+        if self._starting():
+            return
+        after = timedelta(minutes=self.settings["check_minutes"])
+        due = [c["entity_id"] for c in self.cameras if c["check"] and self._is_due(c["entity_id"], now, after)]
+        if due:
+            self._checking = self.hass.async_create_background_task(self._guard(partial(self.async_check, due), "checking the cameras"), f"alarmageddon camera check {self.entry.entry_id}")
+
+    def _starting(self) -> bool:
+        """Kurz nach dem Start von Home Assistant verbinden sich die Kameras erst; ein Neuladen der Anlage im Betrieb wartet nicht noch einmal."""
+        first = self.hass.data.setdefault(f"{DATA_CAMERA_STATUS}_since", self._started)
+        return (dt_util.utcnow() - first).total_seconds() < CAMERA_CHECK_START
+
+    def _is_due(self, entity_id: str, now: datetime, after: timedelta) -> bool:
+        checked = dt_util.parse_datetime(str(self.status.get(entity_id, {}).get("checked") or ""))
+        return checked is None or now - checked >= after - timedelta(seconds=CAMERA_CHECK_TICK / 2) or checked > now
+
+    async def async_check(self, cameras: list[str]) -> None:
+        """Eine Kamera nach der anderen; beginnt inzwischen ein Alarm, hört die Prüfung auf."""
+        before = {p["entity_id"] for p in self.problems()}
+        for entity_id in cameras:
+            if self._run is not None:
+                return
+            try:
+                await self.async_fetch(entity_id)
+            except CameraError as err:
+                self._bad(entity_id, err.code)
+        self._store.async_delay_save(lambda: self.status, 2)
+        if {p["entity_id"] for p in self.problems()} != before and (selftest := self.hass.data.get(DATA_SELFTEST)) is not None:
+            selftest.async_schedule()
+
+    def _checks(self, entity_id: str) -> bool:
+        return any(c["entity_id"] == entity_id and c["check"] for c in self.cameras)
+
+    @callback
+    def _good(self, entity_id: str, now: datetime) -> None:
+        """Jedes Bild zählt, auch das eines Alarms oder Tests: die Kamera liefert."""
+        if not self._checks(entity_id):
+            return
+        was = self.status.get(entity_id, {}).get("fails", 0)
+        self.status[entity_id] = {"checked": now.isoformat(), "ok": now.isoformat(), "since": None, "fails": 0, "off": False}
+        if was >= self.settings["fails"] and (selftest := self.hass.data.get(DATA_SELFTEST)) is not None:
+            selftest.async_schedule()
+
+    @callback
+    def _bad(self, entity_id: str, code: str) -> None:
+        now = dt_util.utcnow()
+        old = self.status.get(entity_id) or {"ok": None, "since": None, "fails": 0}
+        if code == "off":
+            # Ausgeschaltet ist kein Fehler: die Zählung beginnt neu
+            self.status[entity_id] = {"checked": now.isoformat(), "ok": old["ok"], "since": None, "fails": 0, "off": True}
+            return
+        since = old["since"]
+        if since is None:
+            state = self.hass.states.get(entity_id)
+            since = (state.last_changed if state is not None and state.state == STATE_UNAVAILABLE else now).isoformat()
+        self.status[entity_id] = {"checked": now.isoformat(), "ok": old["ok"], "since": since, "fails": old["fails"] + 1, "off": False}
+
+
+async def async_live(hass: HomeAssistant, entity_id: str, after: datetime, once: bool) -> tuple[str, tuple[datetime, bytes] | None]:
+    """
+    Ein Bild für das Panel: (Grund, warum es keines gibt, Bild). Nur Kameras einer Anlage. `once` (Kacheln der Übersicht): das Bild des Rads, wenn es dreht,
+    sonst das letzte oder ein einzelnes; das Rad dreht deswegen nicht weiter (Kamera mit Batterie).
+    """
+    engines = [e.runtime_data.cameras for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.runtime_data.cameras is not None]
+    engine = next((e for e in engines if any(c["entity_id"] == entity_id for c in e.cameras)), None)
+    if engine is None:
+        return "missing", None
+    try:
+        if not once:
+            frame = await engine.vision.async_watch(entity_id, max(after, dt_util.utcnow() - timedelta(seconds=CAMERA_LIVE_AGE)))
+            return "timeout", tuple(frame) if frame is not None else None
+        last = engine.images.last(entity_id)
+        if last is None or is_off(hass, entity_id) or (dt_util.utcnow() - last[2]).total_seconds() > CAMERA_LIVE_AGE:
+            await engine.async_fetch(entity_id)
+            last = engine.images.last(entity_id)
+        return "failed", (last[2], last[0]) if last is not None else None
+    except CameraError as err:
+        return err.code, None

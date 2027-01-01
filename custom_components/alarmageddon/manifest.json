@@ -3,6 +3,7 @@
   "name": "Alarmageddon",
   "after_dependencies": [
     "bluetooth",
+    "camera",
     "ffmpeg",
     "matter",
     "mobile_app",
@@ -25,5 +26,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/Diegofuego871/ha-alarmageddon/issues",
   "requirements": [],
-  "version": "2.47.1"
+  "version": "2.48.0"
 }

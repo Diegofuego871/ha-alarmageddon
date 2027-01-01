@@ -11,6 +11,13 @@ import voluptuous as vol
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
+    CAMERA_CHOICES,
+    CAMERA_RE,
+    CAMERA_SWITCHES,
+    CONF_CAMERA_SETTINGS,
+    CONF_CAMERAS,
+    DEFAULT_CAMERA_SETTINGS,
+    MAX_CAMERAS,
     CONF_AWAY_ENABLED,
     CONF_CODE_ACK_REQUIRED,
     CONF_CODE_MODE_REQUIRED,
@@ -680,6 +687,49 @@ def valid_locks(value: Any) -> list[str]:
     return ids
 
 
+def valid_cameras(value: Any) -> list[dict[str, Any]]:
+    """
+    Kameras einer Anlage (2.48.0): je Eintrag genau "entity_id", "all" und "sensors", dazu wahlweise "check" und "past" (fehlen sie, entscheidet beim
+    Speichern im Panel, ob die Kamera eine Batterie hat). Eine Kamera gehört zu allen Sensoren oder zu einer Auswahl
+    mit mindestens einem; alles andere lehnt das Ganze ab. Keine Kamera zweimal, höchstens MAX_CAMERAS.
+    """
+    if not isinstance(value, list) or len(value) > MAX_CAMERAS:
+        raise vol.Invalid("expected a list of cameras")
+    out: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict) or not {"entity_id", "all", "sensors"} <= set(item) <= {"entity_id", "all", "sensors", "check", "past"}:
+            raise vol.Invalid("expected entity_id, all, sensors, check and past")
+        if not isinstance(item["entity_id"], str) or not re.match(CAMERA_RE, item["entity_id"]) or any(item["entity_id"] == o["entity_id"] for o in out):
+            raise vol.Invalid("only cameras, each once")
+        switches = {key: item[key] for key in ("check", "past") if key in item}
+        if not isinstance(item["all"], bool) or not all(isinstance(v, bool) for v in switches.values()) or not isinstance(item["sensors"], list):
+            raise vol.Invalid("expected true or false and a list of sensors")
+        sensors = [] if item["all"] else list(dict.fromkeys(_binary_sensors(item["sensors"])))
+        if not item["all"] and not sensors:
+            raise vol.Invalid("a camera needs a sensor")
+        out.append({"entity_id": item["entity_id"], "all": item["all"], "sensors": sensors, **switches})
+    return out
+
+
+def camera_choice(key: str, value: Any) -> float | None:
+    """Der Wert als eine der festen Stufen (None: keine davon); so gelten 1 und 1.0 gleich, und gespeichert ist immer die Stufe."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return next((choice for choice in CAMERA_CHOICES[key] if choice == value), None)
+
+
+def valid_camera_settings(value: Any) -> dict[str, Any]:
+    """Einstellungen der Kameras: nur bekannte Schlüssel, Schalter als Wahrheitswert, Zahlen nur aus den festen Stufen. Was fehlt, nimmt den Standard."""
+    if not isinstance(value, dict) or set(value) - set(DEFAULT_CAMERA_SETTINGS):
+        raise vol.Invalid("unknown camera setting")
+    out = dict(DEFAULT_CAMERA_SETTINGS)
+    for key, item in value.items():
+        out[key] = (item if isinstance(item, bool) else None) if key in CAMERA_SWITCHES else camera_choice(key, item)
+        if out[key] is None:
+            raise vol.Invalid(f"invalid value for {key}")
+    return out
+
+
 def strict_map(key: Any, value: Any) -> Any:
     """
     Wörterbuch, in dem jeder Schlüssel und jeder Wert gültig sein muss: ein unbekannter Schlüssel lehnt das Ganze ab.
@@ -740,6 +790,8 @@ SYSTEM_OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_ACCENT): vol.Any(vol.In(ACCENTS), vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")),
         vol.Optional(CONF_MONITOR_SENSORS): _measure_sensors,
         vol.Optional(CONF_LOCKS): valid_locks,
+        vol.Optional(CONF_CAMERAS): valid_cameras,
+        vol.Optional(CONF_CAMERA_SETTINGS): valid_camera_settings,
         # Plan auf dem Dashboard für alle Benutzer (1.151.0): nur ja/nein, nie ein anderer Wert (er gäbe den Plan frei)
         vol.Optional(CONF_PLAN_CARD): bool,
         vol.Optional("disarm_ends_alarm"): bool,  # nur aus Backups von 1.78.0 (die Einstellung entfiel in 1.79.0): wird beim Einlesen verworfen

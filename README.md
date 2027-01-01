@@ -30,6 +30,7 @@
 - **🧙 Set up in minutes.** An assistant asks which sensors keep watch, what happens on an alarm and who is told. "Later" picks up tomorrow exactly where you stopped.
 - **🗺️ A plan that lights up.** Upload a floor plan, let the rooms be detected or draw them, tap to place the sensors. Open doors and motion glow, an alarm turns red. On request the plan becomes a 3D model in which doors swing open and windows tilt.
 - **🎬 Every alarm on replay.** Each alarm is recorded, including the minutes before, and plays back on the plan: who moved where, in which order.
+- **📷 Cameras with PastVision.** An alarm sends an image to your phone, and the log plays all images as a film. PastVision keeps the last seconds in memory, so you also see what happened before the alarm.
 - **🚨 Alarm actions as a flow.** Push notification, siren, sound, lights in your colour or blinking, scenes, repeating groups. Test every step on its own or the whole flow, with a result for each step.
 - **📱 Push notifications included.** Alarm, armed, disarmed, battery low, sensor unreachable. Critical if you like, with buttons to acknowledge or disarm.
 - **🛡️ Watches itself.** A self-test checks that sirens, speakers and phones still answer. External HealthCheck services tell you when Home Assistant itself falls silent.
@@ -94,6 +95,12 @@ Every alarm system has its own plan with as many floors as you like. Measurement
 The replay uses the plan as it was on the day of the alarm, with numbers for the order and the minutes before the trigger:
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/replay-en.png" alt="Replay of an alarm on the plan: numbered sensors, dotted path, timeline and the list of events" width="100%" loading="lazy"></p>
+
+### Cameras and PastVision
+
+Every camera from Home Assistant can belong to all sensors or to single ones. On an alarm its image follows the push notification, and in the log the alarm plays as a film. **PastVision** keeps the last seconds in memory all the time, like a body camera: the film starts before the alarm does. An alarm never waits for a camera.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-film-en.png" alt="Camera images of an alarm in the log: large image, play, slider in the colours of the phases and thumbnails" width="100%" loading="lazy"></p>
 
 ### What happens on an alarm
 

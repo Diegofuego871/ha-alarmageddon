@@ -11,6 +11,7 @@ Meldung; jede App nimmt sich, was sie kennt. Texte in der Sprache von HA
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 import logging
 import re
 from typing import Any
@@ -44,8 +45,9 @@ from .const import (
     PUSH_ACTION_SILENCE,
     WORKFLOW_ALWAYS,
 )
+from .camera_store import CameraImages
 from .controller import AlarmController
-from .devices import notify_name, sensor_info
+from .devices import display_name, notify_name, sensor_info
 from .notify_langs import MORE_TEXTS
 from .schemas import active_steps
 from .startup import STARTUP_POLL, async_get_startup
@@ -144,6 +146,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "type_delivery": "Reception check",
         "delivery_title_one": "📡 Reception check: 1 device did not confirm",
         "delivery_title": "📡 Reception check: {count} devices did not confirm",
+        "type_camera": "Camera without an image",
+        "camera_title_one": "📷 1 camera delivers no image",
+        "camera_title": "📷 {count} cameras deliver no image",
+        "camera_name": "Camera {name}",
+        "camera_shot": "Image of the alarm, {time}",
+        "camera_test": "Test image, {time}",
         "selftest_title_one": "⚠️ Self-test: 1 problem",
         "selftest_title": "⚠️ Self-test: {count} problems",
         "selftest_more": "… and {count} more. Details: Alarmageddon › Overview › Status.",
@@ -157,6 +165,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_group_empty": "The recipient group {name} reaches nobody",
         "st_delivery_failed": "Reception: {device} in the group {name} did not confirm (since {since})",
         "st_delivery_overdue": "Reception: the check of the group {name} did not run on time",
+        "st_camera_failed": "{system}: {name} has delivered no image since {since}",
         "delivery_probe_title": "📡 Reception check",
         "delivery_probe_body": "At regular intervals Alarmageddon checks that notifications still reach this phone. You do not need to do anything.",
         "delivery_action_title": "📡 Reception check",
@@ -187,6 +196,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_part_healthcheck": "HealthCheck",
         "st_part_recipient_groups": "recipient groups",
         "st_part_delivery": "reception check",
+        "st_part_cameras": "cameras",
         "st_backup_failed": "{system}: the automatic backup failed",
         "st_ping_failed": "{system}: the health check \"{name}\" ({service}) failed",
         "time_format": "%m/%d %H:%M",
@@ -296,6 +306,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "type_delivery": "Empfangsprüfung",
         "delivery_title_one": "📡 Empfangsprüfung: 1 Gerät hat nicht bestätigt",
         "delivery_title": "📡 Empfangsprüfung: {count} Geräte haben nicht bestätigt",
+        "type_camera": "Kamera ohne Bild",
+        "camera_title_one": "📷 1 Kamera liefert kein Bild",
+        "camera_title": "📷 {count} Kameras liefern kein Bild",
+        "camera_name": "Kamera {name}",
+        "camera_shot": "Bild zum Alarm, {time}",
+        "camera_test": "Testbild, {time}",
         "selftest_title_one": "⚠️ Selbsttest: 1 Problem",
         "selftest_title": "⚠️ Selbsttest: {count} Probleme",
         "selftest_more": "… und {count} weitere. Einzelheiten: Alarmageddon › Übersicht › Status.",
@@ -309,6 +325,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_group_empty": "Die Empfängergruppe {name} erreicht niemanden",
         "st_delivery_failed": "Empfang: {device} in der Gruppe {name} hat nicht bestätigt (seit {since})",
         "st_delivery_overdue": "Empfang: die Prüfung der Gruppe {name} lief nicht rechtzeitig",
+        "st_camera_failed": "{system}: {name} liefert seit {since} kein Bild",
         "delivery_probe_title": "📡 Empfangsprüfung",
         "delivery_probe_body": "Alarmageddon prüft in regelmässigen Abständen, ob Meldungen dieses Handy noch erreichen. Du musst nichts tun.",
         "delivery_action_title": "📡 Empfangsprüfung",
@@ -339,6 +356,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_part_healthcheck": "HealthCheck",
         "st_part_recipient_groups": "Empfängergruppen",
         "st_part_delivery": "Empfangsprüfung",
+        "st_part_cameras": "Kameras",
         "st_backup_failed": "{system}: das automatische Backup ist gescheitert",
         "st_ping_failed": "{system}: das Lebenszeichen \"{name}\" ({service}) ging nicht hinaus",
         "time_format": "%d.%m. %H:%M",
@@ -411,6 +429,13 @@ def format_duration(seconds: float) -> str:
 
 def text(hass: HomeAssistant, key: str, **values: Any) -> str:
     return TEXTS[language(hass)][key].format(**values)
+
+
+def camera_label(hass: HomeAssistant, entity_id: str) -> str:
+    """Name einer Kamera in Meldungen: "Kamera Eingang"; steht das Wort schon im Namen, nicht noch einmal davor."""
+    name = display_name(hass, entity_id)
+    words = ("camera", "kamera", text(hass, "camera_name", name="").strip().casefold())
+    return name if any(word in name.casefold() for word in words) else text(hass, "camera_name", name=name)
 
 
 # Companion App: Domäne der Config Entries und Schlüssel ihrer Daten (homeassistant/components/mobile_app/const.py)
@@ -996,6 +1021,25 @@ class Notifier:
     def alarm_recipients(self, own: dict[str, Any]) -> list[str]:
         """Empfänger einer Alarm- oder Abschlussmeldung: die eigenen des Schritts, sonst die der Art "Alarm"."""
         return [t for t in own.get("targets") or [] if isinstance(t, str)] or self._targets("triggered")
+
+    def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, test: bool = False) -> list[str]:
+        """
+        Bild einer Kamera zum laufenden Alarm (2.48.0), an dieselben Empfänger wie die Alarmmeldung. Eine eigene Meldung, **nie kritisch und ohne Ton**: die
+        kritische Alarmmeldung ist schon draussen und bleibt, wie sie ist (iOS ersetzt eine kritische Meldung nicht). Derselbe tag je Kamera: das nächste Bild
+        ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll. Nicht über `_send`: sie gehört weder ins Protokoll als Meldung noch in die Glocke.
+        Die signierte Adresse steht nur in der Meldung. Gibt die erreichten Empfänger zurück.
+        """
+        steps = [] if test else self._alarm_steps()
+        targets = list(dict.fromkeys(t for step in steps for t in self.alarm_recipients(step))) or self._targets("triggered")
+        url = images.push_url(data) if targets else None
+        if url is None:
+            return []
+        payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t("camera_test" if test else "camera_shot", time=dt_util.as_local(when).strftime("%H:%M:%S")),
+                                tag=f"{self._tag()}_{camera}", critical=False, url="/alarmageddon?view=log")
+        # `image`: beide Apps hängen es an; `entity_id`: iOS zeigt beim Gedrückthalten das Live-Bild. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
+        payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "passive"},
+                                "channel": "alarmageddon_camera", "importance": "low", "alert_once": True})
+        return async_send(self.hass, targets, payload)
 
     def _ack_needs_unlock(self) -> bool:
         """Verlangt das Quittieren den Code? Nie ein Fehler: im Zweifel mit Abfrage am Handy."""

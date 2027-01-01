@@ -7,6 +7,24 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.48.0] - 2027-01-01
+
+Sieh, was los ist: Kameras zeigen bei einem Alarm Bilder, auf dem Handy, im Protokoll und live in der Übersicht. Mit PastVision sind auch die Sekunden davor dabei.
+
+### Hinzugefügt
+
+- **Kameras:** unter Konfiguration › Anlage, neues Kapitel "Kameras". Jede Kamera von Home Assistant lässt sich hinzufügen; sie gehört zu allen Sensoren oder zu einer Auswahl. Auch in der Sensoransicht, Reiter "Gerät", siehst und änderst du, welche Kameras zu einem Sensor gehören.
+- **Bild aufs Handy:** nach der Alarmmeldung kommt das Bild der Kamera als eigene, stille Meldung, auf Wunsch drei hintereinander. Die Alarmmeldung bleibt unverändert und geht sofort hinaus; ein Alarm wartet nie auf eine Kamera.
+- **PastVision:** holt von jeder Kamera laufend Bilder und verwirft sie wieder, wie eine Bodycam. Bei einem Alarm sind so auch die 10, 30 oder 60 Sekunden davor dabei, und die Kamera ist schon verbunden. Die Bilder liegen bis dahin nur im Arbeitsspeicher. Läuft immer oder nur scharf, abschaltbar je Kamera.
+- **Film im Protokoll:** die Bilder eines Alarms spielen im neuen Bereich "Kamerabilder" ab, mit bis zu zwei Bildern pro Sekunde, in den Farben der Phasen, mit Vorschau, Herunterladen und Löschen. Wird während der Eingangsverzögerung rechtzeitig deaktiviert, bleibt kein Bild zurück.
+- **Kameras in der Übersicht:** vierter Reiter neben Liste, Karten und Plan, sobald es eine Kamera gibt. Ein Tipp öffnet das Live-Bild, mit dem Zustand der zugehörigen Sensoren.
+- **Überwachung der Kameras:** Alarmageddon prüft in Abständen, ob jede Kamera ein Bild liefert, und meldet "Kamera ohne Bild" als Wartungsmeldung. Statuskachel und Selbsttest nennen sie ebenfalls. Eine ausgeschaltete Kamera ist kein Fehler.
+- **Last und Platz:** PastVision lässt die Kameras dauernd senden; das belastet Netz und Prozessor. Bei Kameras mit Batterie sind PastVision und Überwachung darum beim Hinzufügen aus. Die Bilder liegen im Ordner `config/alarmageddon_cameras` (höchstens 500 MB) und sind damit in den Backups von Home Assistant. Das Backup im Panel enthält die Einstellungen der Kameras, nie Bilder.
+
+### Behoben
+
+- **Karten der Meldungen:** in der orangen Zeile ("Kein Empfänger · unter 20 % …") standen die Wörter zu weit auseinander.
+
 ## [2.47.1] - 2027-01-01
 
 Die Eingangsverzögerung eines Sensors lässt sich jetzt wirklich pro Modus einstellen.
@@ -4855,6 +4873,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0

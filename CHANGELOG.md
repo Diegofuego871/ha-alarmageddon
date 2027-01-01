@@ -7,6 +7,24 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.48.0] - 2027-01-01
+
+See what is going on: during an alarm, cameras show images on the phone, in the log and live in the overview. With PastVision the seconds before it are included.
+
+### Added
+
+- **Cameras:** under Configuration › Alarm system, new chapter "Cameras". Every camera of Home Assistant can be added; it belongs to all sensors or to a selection. In the sensor view, tab "Device", you also see and change which cameras belong to a sensor.
+- **Image to the phone:** after the alarm message, the image of the camera comes as its own, silent message, three in a row if you like. The alarm message stays as it is and goes out at once; an alarm never waits for a camera.
+- **PastVision:** keeps taking images from every camera and discards them again, like a body camera. An alarm then includes the 10, 30 or 60 seconds before it, and the camera is already connected. Until then the images are only in memory. Runs always or only when armed, and can be switched off per camera.
+- **Film in the log:** the images of an alarm play in the new section "Camera images", with up to two images per second, in the colours of the phases, with thumbnails, download and deletion. If the system is disarmed in time during the entry delay, no image remains.
+- **Cameras in the overview:** a fourth tab next to list, cards and plan as soon as there is a camera. A tap opens the live image, with the state of the sensors it belongs to.
+- **Monitoring of the cameras:** Alarmageddon checks at intervals whether every camera delivers an image and reports "Camera without image" as a maintenance message. The status tile and the self-test name it too. A camera that is switched off is not a failure.
+- **Load and space:** PastVision makes the cameras send all the time, which loads the network and the processor. For cameras with a battery, PastVision and monitoring are therefore off when you add them. The images are in the folder `config/alarmageddon_cameras` (at most 500 MB) and therefore in the backups of Home Assistant. The backup in the panel contains the settings of the cameras, never images.
+
+### Fixed
+
+- **Cards of the notifications:** in the orange line ("No recipient · below 20 % …") the words were too far apart.
+
 ## [2.47.1] - 2027-01-01
 
 The entry delay of a sensor can now really be set per mode.
@@ -4855,6 +4873,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0

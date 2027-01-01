@@ -29,6 +29,7 @@ from homeassistant.loader import async_get_integration
 
 from . import websocket_api
 from .const import (
+    DATA_CAMERA_IMAGES,
     DATA_PLANS,
     CONF_ACCENT,
     RETIRED_ACCENTS,
@@ -62,6 +63,8 @@ from .systems import without_own
 from .events import EventLog, async_remove_events
 from .recording import AlarmRecorder, async_remove_recordings
 from .backup import async_start_auto_backup, async_stop_auto_backup
+from .camera_store import async_get_images
+from .cameras import CameraEngine, async_remove_cameras
 from .maintenance import async_start_maintenance, async_stop_maintenance
 from .notify import Notifier
 from .panel import async_register_panel, async_remove_panel
@@ -97,6 +100,7 @@ class RuntimeData:
     monitor: MonitorEngine | None = None
     incidents: MonitorIncidents | None = None
     routines: RoutineEngine | None = None
+    cameras: CameraEngine | None = None
 
 
 type AlarmageddonConfigEntry = ConfigEntry[RuntimeData]
@@ -242,7 +246,7 @@ CLEANUP_DELAY = 300  # Sekunden nach dem Start (alle Anlagen sind dann längst g
 CLEANUP_EVERY = timedelta(hours=24)
 DATA_CLEANUP = f"{DOMAIN}_cleanup"
 # `recording_open` (1.141.0): der laufende Alarm in eigener Ablage (recording.py); `incidents_open`: ebenso die laufenden Vorfälle (monitor_incidents.py)
-_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|recording_open|workflow|monitor|incidents|incidents_open|state)\.([A-Za-z0-9]+)$")
+_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|recording_open|workflow|monitor|incidents|incidents_open|cameras|state)\.([A-Za-z0-9]+)$")
 
 
 def _storage_names(path: str) -> list[str]:
@@ -264,6 +268,7 @@ async def _async_cleanup_leftovers(hass: HomeAssistant) -> None:
             if match and match.group(2) not in {e.entry_id for e in hass.config_entries.async_entries(DOMAIN)}:
                 await Store(hass, 1, name).async_remove()
                 removed.append(match.group(1))
+        await _async_cleanup_cameras(hass)
         settings = await async_get_settings(hass)
         stale = set(settings.last_changes) - set().union(*(_entry_sensors(e) for e in hass.config_entries.async_entries(DOMAIN)))
         settings.forget_changes(stale)
@@ -273,6 +278,16 @@ async def _async_cleanup_leftovers(hass: HomeAssistant) -> None:
         raise
     except Exception:  # noqa: BLE001 - das Aufräumen ist Zusatz und hält nie eine Anlage auf
         _LOGGER.exception("Cleaning up leftovers of deleted alarm systems failed")
+
+
+async def _async_cleanup_cameras(hass: HomeAssistant) -> None:
+    """Kamerabilder (2.48.0): Aufbewahrung je geladener Anlage, dazu die Bilder von Anlagen, die es nicht mehr gibt."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    for entry in entries:
+        if entry.state is ConfigEntryState.LOADED and entry.runtime_data.cameras is not None:
+            entry.runtime_data.cameras.prune()
+    if (images := hass.data.get(DATA_CAMERA_IMAGES)) is not None:
+        await images.async_cleanup({e.entry_id for e in entries})
 
 
 @callback
@@ -407,6 +422,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     entry.runtime_data.routines = routines
     routines.async_start()
     entry.async_on_unload(routines.async_stop)
+    # Kameras (2.48.0): Zusatz und als letzter Zuhörer, die Alarmaktionen laufen immer vor ihnen. Ein Alarm, der schon läuft, geht hier weiter
+    await _isolated(entry, _async_start_cameras(hass, entry), "starting the cameras", "cameras", hass)
     # Die Überwachung ist Zusatz zur Anlage: scheitert ihr Start, läuft die Anlage trotzdem
     # Vorfälle der Überwachung (1.130.0): Zusatz; scheitert das Laden, läuft die Überwachung ohne sie
     incidents = MonitorIncidents(hass, entry.entry_id)
@@ -458,6 +475,14 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     return True
 
 
+async def _async_start_cameras(hass: HomeAssistant, entry: AlarmageddonConfigEntry) -> None:
+    runtime = entry.runtime_data
+    cameras = CameraEngine(hass, entry, runtime.controller, runtime.recorder, runtime.notifier, await async_get_images(hass))
+    await cameras.async_load()
+    runtime.cameras = cameras
+    cameras.async_start()
+
+
 def _remove_unused_zones(hass: HomeAssistant, entry: ConfigEntry, controller: AlarmController) -> None:
     """Wird "Nacht" ausgeschaltet, verschwindet die Zone ganz, statt als "nicht verfügbar" stehen zu bleiben."""
     registry = er.async_get(hass)
@@ -480,6 +505,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     # zu Ende gehen. Sonst bliebe die Anlage ohne Entität zurück und liesse sich nicht neu laden (Zustand "Entladen fehlgeschlagen").
     runtime = entry.runtime_data
     for what, stop in (
+        ("stopping the cameras", runtime.cameras.async_stop if runtime.cameras else None),
         ("saving the event log", runtime.events.async_stop),
         ("saving the alarm recordings", runtime.recorder.async_stop if runtime.recorder else None),
         ("stopping the alarm actions", runtime.workflow.async_unload if runtime.workflow else None),
@@ -508,6 +534,7 @@ async def async_erase_entry_log(hass: HomeAssistant, entry: ConfigEntry) -> None
     await async_remove_workflow_store(hass, entry.entry_id)
     await async_remove_monitor_store(hass, entry.entry_id)
     await async_remove_incidents(hass, entry.entry_id)
+    await async_remove_cameras(hass, entry.entry_id)
     # Dieselbe Ablage wie die der Anlage (1.87.0): ein ausstehender Schreibvorgang legte die Datei sonst nach dem Löschen wieder an
     await (hass.data.get(DATA_STATE_STORES, {}).pop(entry.entry_id, None) or Store(hass, 1, f"{STATE_STORE_KEY}.{entry.entry_id}")).async_remove()
 

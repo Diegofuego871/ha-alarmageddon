@@ -9,10 +9,11 @@ const J = JSON.stringify;
 const EXEMPT = [
   ["sv-range", "Zeitraum: reine Zeitwerte"], ["view-glow", "Sekunden"], ["plstep", "Schrittweite 1/5/20"], ["rpspeed", "Tempo"],
   ["sv-tabs", "Kacheln mit Wert"], ["planfloor", "Symbol je Stockwerk wählt der Nutzer"], ["plfloor", "Symbol je Stockwerk wählt der Nutzer"], ["rpfloor", "Symbol je Stockwerk wählt der Nutzer"],
+  ["cam-push_gap", "Sekunden"], ["cam-every", "Sekunden"], ["cam-past_seconds", "Sekunden"], ["filmspeed", "Tempo"],
 ];
 // Leisten, die diese Suite mindestens gesehen haben muss (sonst prüft sie zu wenig)
 const MUST = ["tabs", "mode-", "layout", "view-layout", "view-group", "view-dir", "view-home", "log-pane", "sub", "wf-trigger", "sys-scope", "accprev", "trigger", "action", "op-root",
-  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk"];
+  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk", "cam-push_count", "cam-past_always", "cam-all", "film-"];
 
 const SCAN = `const EXEMPT=${J(EXEMPT.map(([k]) => k))}; const out=[];
   for (const bar of r.querySelectorAll('.ag-seg')) {
@@ -206,6 +207,24 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"op-root\"]')");
     await scan(s, "Routine, nach Gerät");
     check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+    await s.ctx.close();
+
+    // ----- Kameras (2.48.0): Reiter der Übersicht, Kapitel, Fenster einer Kamera, Film im Protokoll -----
+    s = await open(browser, { mobile, lang, query: "&cams=1" });
+    await scan(s, "Übersicht mit Kameras");
+    await s.tap('[data-tab="log"]');
+    await s.waitFor("return !!r.querySelector('.ag-inc .ag-tag.cam')");
+    await s.tap('.ag-inc:has(.ag-tag.cam) .ag-inc-head');
+    await s.waitFor("return !!r.querySelector('.ag-film-range')");
+    await scan(s, "Film im Protokoll");
+    await s.tap('[data-tab="config"]');
+    await s.tap('[data-sub="system"]');
+    await s.waitFor("return !!r.querySelector('.ag-cams')");
+    await scan(s, "Kapitel Kameras");
+    await s.ev("r.host.cameras.openEdit('camera.eingang'); return 1");
+    await s.waitFor("return !!r.querySelector('#ag-camedit [data-seg=\"cam-all\"]')");
+    await scan(s, "Fenster einer Kamera");
+    check(`${tag}: keine Fehler im Browser (Kameras)`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // Die Werkzeuge des Plan-Editors sind nur auf dem Handy eine Reiterleiste (am Computer eine Schiene mit runden Knöpfen)

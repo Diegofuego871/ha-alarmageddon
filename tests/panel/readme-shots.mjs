@@ -278,6 +278,27 @@ for (const lang of ["en", "de"]) {
     await frame.evaluate(() => document.querySelector("alarmageddon-panel").log.load());
     await click('[data-alarm="true"] .ag-inc-head')({ frame });
   } });
+  // Kameras (2.48.0): Reiter der Übersicht, Kapitel und Film im Protokoll; gezeichnete, erfundene Bilder
+  await shot(lang, "cameras", { height: 345, query: "&cams=1", prepare: async ({ page, frame }) => {
+    await click('[data-list-layout="cameras"]')({ frame });
+    await page.waitForTimeout(1500);
+    await toTools(frame);
+    await page.waitForTimeout(700);
+  } });
+  await shot(lang, "cameras-config", { tab: "config", height: 1000, query: "&cams=1", prepare: async ({ page, frame }) => {
+    await click('[data-sub="system"]')({ frame });
+    await page.waitForTimeout(500);
+    await toElement(frame, ".ag-chap:has(.ag-cams)");
+    await page.waitForTimeout(400);
+  } });
+  await shot(lang, "camera-film", { tab: "log", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
+    await page.waitForTimeout(600);
+    await click('.ag-inc:has(.ag-tag.cam) .ag-inc-head')({ frame });
+    await page.waitForTimeout(1200);
+    await click('[data-film-act="prev"]')({ frame });
+    await toElement(frame, ".ag-film", 0, 345); // Kopf und Filter des Protokolls kleben darüber
+    await page.waitForTimeout(700);
+  } });
   await shot(lang, "mobile", { mobile: true });
   // Sensoransicht einer Tür über 7 Tage (1.9.0)
   await shot(lang, "sensor", { height: 900, prepare: async ({ page, frame }) => {

@@ -3,7 +3,10 @@
 Wunsch des Nutzers (angestossen durch Issue 6): Kameras einem Sensor zuweisen, eigenes Kapitel unter Konfiguration › Anlage, vierter Reiter "Kameras" in der
 Übersicht, Kamerabild in der Alarmmeldung, Bilder beim Alarm im Protokoll, Überwachung der Kameras.
 
-`index.html` im Browser öffnen, mit erfundenen Daten und gezeichneten Kamerabildern; oben wählt man den Bildschirm. Noch nichts davon ist gebaut.
+`index.html` im Browser öffnen, mit erfundenen Daten und gezeichneten Kamerabildern; oben wählt man den Bildschirm.
+
+**Entscheid des Nutzers (2027-01-01): genau so gebaut, mit den Empfehlungen** (Übersicht A am Handy und B am Computer, Protokoll B), in 2.48.0. Dazu kam
+PastVision (die Sekunden vor dem Alarm, Takt wählbar, Film); im Mockup fehlt es noch.
 
 ## Bildschirme
 

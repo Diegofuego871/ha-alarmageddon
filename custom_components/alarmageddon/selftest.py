@@ -84,6 +84,7 @@ from .const import (
     SIGNAL_SELFTEST,
     WORKFLOW_ALWAYS,
 )
+from .cameras import cameras_of
 from .devices import display_name, notify_name
 from .recipient_groups import service_of
 from .settings import valid_fail_suffix
@@ -94,8 +95,10 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
     "rule_damaged", "monitor_siren", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
+    "camera_failed",
 )
 DELIVERY_CODES = ("delivery_failed", "delivery_overdue")  # eigene Meldungsart "delivery" (Empfangsprüfung)
+CAMERA_CODES = ("camera_failed",)  # eigene Meldungsart "camera" (2.48.0): eine Kamera liefert kein Bild
 RUNTIME_CODES = ("step_failed", "step_hung", "notify_failed", "start_failed", "backup_failed", "ping_failed")
 # Listen der Aktionen einer Anlage: Name im Befund und Schlüssel in den Optionen
 LISTS = (
@@ -144,10 +147,10 @@ def _key(entry_id: str | None, code: str, subject: str) -> str:
 # Was der Selbsttest geprüft hat (Wunsch des Nutzers 2026-11-19: "Liste aller geprüften Entitäten", damit man sieht, dass alles geprüft wird):
 # Art, Kennung, Rolle, je Eintrag einmal, mit den Anlagen, die ihn verwenden. Arten: Entität, Aktion (Dienst), Empfänger.
 CHECKED_TYPES = ("entity", "service", "recipient")
-CHECKED_ROLES = ("sensor", "watch", "output", "player", "trigger", "")
+CHECKED_ROLES = ("sensor", "watch", "output", "player", "trigger", "camera", "")
 CHECKED_MAX = 2000
 # Befunde, die einen geprüften Eintrag betreffen (dann steht er nicht grün in der Liste)
-CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable"), "service": ("service_missing",), "recipient": ("recipient_missing", "group_member_missing", "delivery_failed")}
+CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable", "camera_failed"), "service": ("service_missing",), "recipient": ("recipient_missing", "group_member_missing", "delivery_failed")}
 
 
 class _Collector:
@@ -333,6 +336,12 @@ def check_entry(hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], no
     # Schlösser (1.149.0): wie die Messwerte nur "fehlt"; gelesen wird nur der Zustand, nie ein Dienst
     for lock in sorted(ctl.locks()):
         c.entity(lock, {"area": "sensors"}, "sensor", unavailable=False)
+    # Kameras (2.48.0): hier nur "fehlt"; ob eine ein Bild liefert, prüft cameras.py in Abständen, der Selbsttest liest das Ergebnis (er ruft nie eine Kamera ab)
+    for camera in cameras_of(options):
+        c.entity(camera["entity_id"], {"area": "cameras"}, "camera", unavailable=False)
+    for problem in runtime.cameras.problems() if runtime.cameras is not None else []:
+        if hass.states.get(problem["entity_id"]) is not None:
+            c.add("camera_failed", problem["entity_id"], {"area": "cameras"}, entity_id=problem["entity_id"], role="camera", since=problem["since"])
 
     active = set(ctl.modes) | ({WORKFLOW_ALWAYS} if ctl.always_enabled else set())
     alarm_targets = list(cfg.get("alarm_targets") or [])
@@ -866,12 +875,12 @@ class SelfTest:
 
     def line(self, problem: dict[str, Any]) -> str:
         """Eine Zeile für die Push-Meldung und die Reparaturen (Sprache von Home Assistant)."""
-        from .notify import text  # noqa: PLC0415
+        from .notify import camera_label, text  # noqa: PLC0415
 
         code = problem["code"]
         key = "step_timeout" if code == "step_failed" and problem.get("reason") == "timeout" else code
         entity = problem.get("entity_id")
-        name = notify_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
+        name = camera_label(self.hass, entity) if code in CAMERA_CODES else notify_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
         return text(self.hass, f"st_{key}", system=self._system(problem.get("entry_id")), name=name, service=problem.get("service") or "",
                     label=problem.get("label") or "", part=_part_name(self.hass, problem.get("part")), device=str(problem.get("service") or "").removeprefix("notify.mobile_app_"),
                     since=_short_time(self.hass, problem.get("since")))
@@ -921,8 +930,11 @@ class SelfTest:
         # gescheiterter Aufrufe, mit "antwortet wieder"); hier nicht noch einmal. Im Selbsttest und in der Statuskachel bleibt es ein Problem.
         # Geräte, die die Empfangsprüfung nicht bestätigt haben, haben seit 1.102.0 eine eigene Meldungsart "delivery" (eigener Schalter, eigene Empfänger)
         fresh = [p for p in problems if p["key"] not in self.reported and p.get("code") != "ping_failed"]
-        for kind, tag, own in (("selftest", "alarmageddon_selftest", False), ("delivery", "alarmageddon_delivery", True)):
-            new = [p for p in fresh if (p.get("code") in DELIVERY_CODES) == own]
+        # Kameras ohne Bild ebenso (2.48.0, Meldungsart "camera")
+        own = {**dict.fromkeys(DELIVERY_CODES, "delivery"), **dict.fromkeys(CAMERA_CODES, "camera")}
+        for kind in ("selftest", "delivery", "camera"):
+            tag = f"alarmageddon_{kind}"
+            new = [p for p in fresh if own.get(p.get("code"), "selftest") == kind]
             setting = cfg["types"].get(kind) or {}
             if not (new and setting.get("enabled")):
                 continue

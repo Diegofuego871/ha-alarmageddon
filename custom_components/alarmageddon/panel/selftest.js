@@ -6,11 +6,11 @@ const V = new URL(import.meta.url).search;
 const { ic, esc, txt, errText, iconTitle, MODE_KEY, matchQuery, searchField } = await import(`./common.js${V}`);
 
 // Liste "Geprüft" (Wunsch des Nutzers 2026-11-19): Gruppen in dieser Reihenfolge; Entitäten nach ihrer Rolle, dazu Aktionen und Empfänger
-const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "output"], ["entity", "player"], ["entity", "trigger"], ["service", ""], ["recipient", ""]];
+const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "output"], ["entity", "player"], ["entity", "trigger"], ["entity", "camera"], ["service", ""], ["recipient", ""]];
 
 // Symbol je Art des Befunds (Liste im Fenster und Marken an den Karten der Aktionen)
 const CODE_ICON = { entity_missing: "close", entity_unavailable: "offline", service_missing: "script", recipient_missing: "bell", no_recipients: "bellOff", sound_missing: "tone",
-      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer" };
+      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer", camera_failed: "cctvOff" };
 // Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url", "group_empty"]);
 
@@ -287,6 +287,7 @@ export class SelfTestUi {
   }
 
   _name(p) {
+    if (p.role === "camera" && p.entity_id) return this.host.cameras.label(p.entity_id); // "Kamera Einfahrt" (2.48.0)
     if (p.entity_id) return this.host._name(p.entity_id);
     if (p.code === "start_failed") return this._t(`stPart_${p.part}`);
     return p.name || p.subject || "";
@@ -358,6 +359,7 @@ export class SelfTestUi {
     else if (place.area === "monitor") parts = [system, this._t("stP_monitor", { name: place.name || "" }), place.flow ? this._t(`stP_${place.flow}`) : "", step, place.test ? this._t("stP_test") : ""];
     else if (place.area === "routine") parts = [system, this._t("stP_routine", { name: place.name || "" })];
     else if (place.area === "sensors") parts = [system, this._t(place.monitor ? "stP_monitorSensors" : "stP_sensors")];
+    else if (place.area === "cameras") parts = [system, this._t("stP_cameras")];
     else if (place.area === "notify") {
       const what = place.group ? this._t(place.group === "alarm" ? "stP_alarmGroup" : "stP_maintGroup") : this._t(`ntT_${place.type}`);
       parts = [this._t("stP_notify"), what, place.mode ? this._t(MODE_KEY[place.mode] || "modeAway") : ""];
@@ -375,6 +377,7 @@ export class SelfTestUi {
     if (place.area === "monitor" && entry && place.id) return { kind: "monitor", entry, id: place.id };
     if (place.area === "routine" && entry) return { kind: "routines", entry };
     if (place.area === "sensors" && entry) return { kind: "sensors", entry };
+    if (place.area === "cameras" && entry) return { kind: "cameras", entry };
     if (place.area === "notify") return { kind: "notify" };
     if (place.area === "recipient_group") return { kind: "groups" };
     if (place.area === "healthcheck") return { kind: "healthcheck" };

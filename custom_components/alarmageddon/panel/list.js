@@ -28,7 +28,9 @@ const sanitizePlan = (raw) => {
 // Standardansicht (1.131.0, Wunsch des Nutzers 2026-12-03): wohin das Panel nach längerer Abwesenheit zurückkehrt. "keep" = letzte Seite merken
 // (bleibt immer, wo es war), "overview" mit der Darstellung ("last" = zuletzt gewählte) oder "log". Nur diese Schlüssel, nie ein freier Wert.
 export const HOME_MODES = ["keep", "overview", "log"];
-export const HOME_LAYOUTS = ["last", "list", "cards", "plan"];
+export const HOME_LAYOUTS = ["last", "list", "cards", "plan", "cameras"];
+// Darstellungen der Übersicht; "Kameras" (2.48.0) nur, solange eine Anlage eine Kamera hat
+const LAYOUTS = [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"], ["cameras", "layoutCameras", "cctv"]];
 const sanitizeHome = (raw) => {
   const r = raw && typeof raw === "object" ? raw : {};
   return { mode: HOME_MODES.includes(r.mode) ? r.mode : "keep", layout: HOME_LAYOUTS.includes(r.layout) ? r.layout : "last" };
@@ -52,7 +54,7 @@ function sanitizeView(raw, kind) {
     return out;
   };
   return {
-    layout: ["cards", "plan"].includes(raw.layout) ? raw.layout : "list",
+    layout: ["cards", "plan", "cameras"].includes(raw.layout) ? raw.layout : "list",
     plan: sanitizePlan(raw.plan),
     home: sanitizeHome(raw.home),
     group: GROUPS.includes(raw.group) ? raw.group : d.group,
@@ -95,6 +97,15 @@ export class ListUi {
 
   get view() {
     return this.views[this.kind];
+  }
+
+  // Die Darstellung, die gerade gilt: "Kameras" ohne Kamera ist die Liste (die Wahl bleibt gespeichert, falls wieder eine dazukommt)
+  get layout() {
+    return this.view.layout === "cameras" && !this.host.cameras?.any() ? "list" : this.view.layout;
+  }
+
+  _layouts() {
+    return LAYOUTS.filter(([k]) => k !== "cameras" || this.host.cameras?.any());
   }
 
   set view(v) {
@@ -330,7 +341,7 @@ export class ListUi {
         <label class="list-search">${ic("search", 18)}<input type="search" data-list="search" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
           <button class="ag-clear" data-list="clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <span class="ag-lchips"></span>${selects}
-        ${this.host._segHtml("layout", [["list", this._t("layoutList"), "groups"], ["cards", this._t("layoutCards"), "grid"], ["plan", this._t("layoutPlan"), "plan"]], this.view.layout, "data-list-layout", "small")}
+        ${this.host._segHtml("layout", this._layouts().map(([k, label, icon]) => [k, this._t(label), icon]), this.layout, "data-list-layout", "small ag-layoutseg")}
         ${this.host.hasAttribute("narrow") ? "" : `<select class="ag-select" data-list="group" aria-label="${esc(this._t("viewGroup"))}">${GROUPS.map((g) => `<option value="${g}" ${this.view.group === g ? "selected" : ""}>${esc(this._t(GROUP_LABEL[g]))}</option>`).join("")}</select>`}
         <button class="ag-btn ag-toolbtn" data-list="view" title="${esc(this._t("view"))}" aria-label="${esc(this._t("view"))}">${ic("viewOptions", 20)}${esc(this._t("view"))}</button></div>`;
   }
@@ -345,13 +356,14 @@ export class ListUi {
   }
 
   bodyHtml(rows, narrow) {
+    if (this.layout === "cameras") return this.host.cameras.tilesHtml(narrow); // Kameras (2.48.0): auch ohne Sensoren der Anlage
     if (!this.members().size) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("noMembers"))}</span></div>`;
     // Plan (1.112.0): die Filter blenden Sensoren auf dem Plan nur aus, sie leeren ihn nie
-    if (this.view.layout === "plan") return this.host.plan.bodyHtml(rows, narrow);
+    if (this.layout === "plan") return this.host.plan.bodyHtml(rows, narrow);
     const shown = this._sorted(rows.filter((r) => this._matches(r)));
     if (!shown.length) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("noSensors"))}</span></div>`;
     const groups = this._groups(shown);
-    return this.view.layout === "cards" ? this._cards(groups, narrow) : this._table(groups);
+    return this.layout === "cards" ? this._cards(groups, narrow) : this._table(groups);
   }
 
   // Gruppen der Ansicht als [Titel, Zeilen, Symbol]: nach Bereich und Anlage alphabetisch, nach Sensorart in der Reihenfolge des
@@ -487,7 +499,7 @@ export class ListUi {
   }
 
   viewDialogHtml() {
-    const seg = (key, items) => `<div class="ag-seg small" data-seg="view-${key}">${items.map(([v, label, icon]) => `<button data-list="vset" data-key="${key}" data-value="${v}" class="${this.view[key] === v ? "on" : ""}">${icon ? ic(icon, 20) : ""}<span>${esc(this._t(label))}</span></button>`).join("")}</div>`;
+    const seg = (key, items) => `<div class="ag-seg small" data-seg="view-${key}">${items.map(([v, label, icon]) => `<button data-list="vset" data-key="${key}" data-value="${v}" class="${(key === "layout" ? this.layout : this.view[key]) === v ? "on" : ""}">${icon ? ic(icon, 20) : ""}<span>${esc(this._t(label))}</span></button>`).join("")}</div>`;
     // Spalten und Angaben: Schalter links, rechts der Greifer zum Umordnen (1.132.0, Wunsch des Nutzers 2026-12-03: ziehen statt Pfeile; mit der
     // Tastatur die Pfeiltasten am Greifer). Je Gerät (Handy, Desktop) eigene Einstellung
     const rows = (set) => this.view[set].map(([k, on]) => `<div class="ag-colrow" data-col-row data-set="${set}" data-key="${k}"><span>${esc(this._t(COL_LABEL[k]))}</span>
@@ -495,13 +507,13 @@ export class ListUi {
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
     return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
       <div class="ag-t2 ag-small">${txt(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
-      ${chapter(this._t("viewLayout"), seg("layout", [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]]))}
-      ${this.view.layout === "plan" ? this._planHtml() : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
+      ${chapter(this._t("viewLayout"), seg("layout", this._layouts()))}
+      ${this.layout === "plan" ? this._planHtml() : this.layout === "cameras" ? "" : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
       ${chapter(this._t("viewSort"), `<select class="ag-input" data-list="vsort" aria-label="${esc(this._t("viewSort"))}">${["name", ...COLUMNS].map((k) => `<option value="${k}" ${this.view.sort === k ? "selected" : ""}>${esc(this._t(k === "name" ? "colName" : COL_LABEL[k]))}</option>`).join("")}</select>
       <div style="margin-top:8px">${seg("dir", [["asc", "dirAsc", "orderUp"], ["desc", "dirDesc", "orderDown"]])}</div>`)}
       ${/* Nur, was zur gewählten Darstellung gehört (2.1.3, Wunsch des Nutzers 2026-12-10): Spalten bei der Liste, Angaben bei den Karten */ ""}
-      ${this.view.layout === "cards" ? "" : chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
-      ${this.view.layout === "cards" ? chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`) : ""}`}
+      ${this.layout === "cards" ? "" : chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
+      ${this.layout === "cards" ? chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`) : ""}`}
       ${this._namesHtml()}
       ${this._homeHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn" data-list="vreset" style="margin-right:auto">${esc(this._t("viewReset"))}</button><button class="ag-btn primary" data-list="vdone">${esc(this._t("done"))}</button></div></div>`;
@@ -549,7 +561,7 @@ export class ListUi {
     // Dieselbe aufklappbare Zeile wie "Was ist im Backup?" (1.132.1, Wunsch des Nutzers), über der Auswahl (seit 1.133.0), nie daneben
     const info = `<details class="ag-st-about ag-home-about" ${this.homeInfo ? "open" : ""}><summary data-list="vhome-info">${ic("info", 16)}<span>${t("homeInfoLabel")}</span></summary><p data-home-text>${t("homeInfoText")}</p></details>`;
     const layouts = home.mode === "overview"
-      ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]], home.layout)}</div>` : "";
+      ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ...this._layouts()], this._layouts().some(([k]) => k === home.layout) ? home.layout : "last")}</div>` : "";
     return chapter(this._t("homeTitle"), `${info}<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}</div>${layouts}`);
   }
 

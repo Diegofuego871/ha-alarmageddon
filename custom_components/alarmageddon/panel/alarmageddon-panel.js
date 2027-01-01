@@ -11,8 +11,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, pickLocale, translate, ensureLang, rememberedLang, rememberLang }, { CSS },
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows }, { CamerasUi }, { FilmUi },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows", "cameras", "camfilm"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
@@ -50,7 +50,7 @@ function mergePlans(known, plans) {
 }
 
 // Knöpfe, die einen Dialog ohne Speichern schliessen (das X löst den ersten gefundenen aus)
-const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-nt="ex-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"]';
+const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-nt="ex-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"],[data-cam="close"],[data-cam="add-close"],[data-cam="cancel"]';
 
 class AlarmageddonPanel extends HTMLElement {
   constructor() {
@@ -86,6 +86,8 @@ class AlarmageddonPanel extends HTMLElement {
     this.planEdit = new PlanEditUi(this);
     this.plan3dEdit = new Plan3dEditUi(this); // Fenster "3D-Modell bearbeiten" (2.3.0)
     this.replay = new ReplayUi(this); // Alarm auf dem Plan abspielen (1.121.0)
+    this.cameras = new CamerasUi(this); // Kameras (2.48.0)
+    this.film = new FilmUi(this); // ihre Bilder im Protokoll
   }
 
   // Ansicht des gewählten Reiters unter Konfiguration
@@ -230,7 +232,7 @@ class AlarmageddonPanel extends HTMLElement {
   _init() {
     this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-menubar"><button type="button" class="ag-menubtn" data-act="ha-menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg><span class="ag-menudot"></span></button></div><div class="ag-content"></div><div class="ag-tabmini-wrap"><i class="ag-tabmini-bg" aria-hidden="true"></i><div class="ag-tabmini-slot"></div></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
-      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
+      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlist"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camadd"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camedit"></dialog><dialog class="ag-dlg ag-wide ag-camdlg" id="ag-camlive"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-fulldlg" id="ag-testrun"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg" id="ag-pl3d"></dialog><dialog class="ag-dlg" id="ag-p3legend"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
@@ -339,6 +341,7 @@ class AlarmageddonPanel extends HTMLElement {
       if (this.ownerDocument.visibilityState === "visible") {
         this._backToOverviewIfAway();
         this._fetch();
+        this.cameras.kick(); // Kamerabilder ruhen im Hintergrund (2.48.0)
         // Das Protokoll gleich mit (1.145.0): sein Takt stand, solange die App im Hintergrund war
         if (this._tab === "log") this.log.load();
         this._applyDeepLink();
@@ -378,6 +381,7 @@ class AlarmageddonPanel extends HTMLElement {
     clearTimeout(this._retryTimer);
     clearTimeout(this._softTimer);
     this._softTimer = 0;
+    this.cameras.stop();
     // Home Assistant entfernt das Element in seinem Zuhörer an pagehide, bevor der des Panels läuft: "zuletzt gesehen" darum hier, bevor die
     // Zuhörer enden (Standardansicht nach AWAY_MS)
     this._markSeen();
@@ -1367,11 +1371,11 @@ class AlarmageddonPanel extends HTMLElement {
         narrowOv || this.hasAttribute("menu") ? null : c.querySelector(":scope > .ag-head"),
         v?.querySelector(":scope > .ag-cfg"),
         // Ausnahme "Plan": der Plan braucht die Höhe selbst, die Karten scrollen weg (sonst blieben bei 900 px Fensterhöhe rund 300 px für den Plan)
-        stickyOverview && tall && this.list.view.layout !== "plan" ? v.querySelector(":scope > .ag-ov-top") : null,
+        stickyOverview && tall && !["plan", "cameras"].includes(this.list.layout) ? v.querySelector(":scope > .ag-ov-top") : null,
         // Handy (Sensoren, Aktionen): die Filter bzw. die Leiste mit dem Schalter scrollen weg, damit Kopfzeile und Tabellenkopf fest bleiben und genug Platz für die Zeilen bleibt
         this.hasAttribute("narrow") && !stickyOverview && this._tab === "config" && ["sensors", "actions"].includes(this._sub) ? null
           // Plan am Computer (1.114.0): auch die Filterzeile scrollt weg, damit der Plan die Höhe bekommt (Meldung des Nutzers 2026-12-01: "der Plan ist viel zu gross")
-          : stickyOverview ? (this.list.view.layout === "plan" && !narrowOv ? null : v.querySelector(":scope > .ag-ov-tools")) : v?.querySelector(".ag-pane .ag-tools:not(.ag-pick-chips), :scope > .ag-tools"),
+          : stickyOverview ? (["plan", "cameras"].includes(this.list.layout) && !narrowOv ? null : v.querySelector(":scope > .ag-ov-tools")) : v?.querySelector(".ag-pane .ag-tools:not(.ag-pick-chips), :scope > .ag-tools"),
         // Sensoren am Computer: Schalter und Reiter der Modi bleiben über der Tabelle stehen (auf dem Handy scrollen sie samt Erklärung weg)
         this._tab === "config" && this._sub === "sensors" && !this.hasAttribute("narrow") ? v?.querySelector(".ag-pmstick") : null,
       ].filter(Boolean);
@@ -1581,15 +1585,19 @@ class AlarmageddonPanel extends HTMLElement {
     if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
     if (this.plan?.holdsRender?.()) return; // ein Finger liegt auf dem Plan, das Wischen ist noch nicht erkannt (2.0.1): danach nachgeholt
     const rows = this.list.rows();
-    toolsEl.dataset.layout = this.list.view.layout; // bei "Plan" fällt die Gruppierung weg (CSS)
+    toolsEl.dataset.layout = this.list.layout; // bei "Plan" fällt die Gruppierung weg (CSS)
     this._setHtml(toolsEl.querySelector(".ag-lchips"), this.list.chipsHtml(rows));
     const shown = rows.filter((r) => this.list._matches(r)).length;
     const count = toolsEl.querySelector(".ag-list-count");
-    if (count) count.textContent = rows.length ? this._t("listCount", { shown, total: rows.length }) : "";
+    const cams = this.list.layout === "cameras"; // die Überschrift sagt, was darunter steht (2.48.0)
+    if (count) count.textContent = cams ? this.cameras._n("camCount", this.cameras.all().length) : rows.length ? this._t("listCount", { shown, total: rows.length }) : "";
+    const title = toolsEl.querySelector(".ag-list-head > .ag-h2");
+    if (title) title.textContent = this._t(cams ? "camTitle" : "listTitle");
     const body = this.list.bodyHtml(rows, this.hasAttribute("narrow"));
     // Planbilder bleiben beim Neuzeichnen dieselben Elemente (1.188.2): nie kurz leer beim Wischen
     if (this.plan?.keepImages) this.plan.keepImages(listEl, () => this._setHtml(listEl, body));
     else this._setHtml(listEl, body);
+    this.cameras.kick(); // Kacheln der Kameras (2.48.0): Bilder einsetzen und holen, nur solange sie zu sehen sind
     this.plan?.mount3d?.(listEl); // 3D-Ansicht des Plans (2.2.0): die bleibende Zeichenfläche an ihre Stelle hängen
     this._stickySync();
   }
@@ -1711,6 +1719,7 @@ class AlarmageddonPanel extends HTMLElement {
       ...(offline ? [`<button class="ag-row ag-rowbtn" data-list="filter" data-filter="offline"><span class="ag-mini err">${ic("offline", 16)}</span><span class="ag-grow">${esc(this._t("warnOffline", { count: offline }))}</span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`] : []),
       ...(low ? [`<button class="ag-row ag-rowbtn" data-list="filter" data-filter="battery"><span class="ag-mini warn">${ic("battery", 16)}</span><span class="ag-grow">${esc(this._t("warnBattery", { count: low }))}</span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`] : []),
     ];
+    items.push(...this.cameras.statusRows()); // Kameras ohne Bild (2.48.0)
     // Selbsttest (1.65.0, Wunsch des Nutzers): die Zeile steht immer da, mit der Zeit der letzten Prüfung; Befunde zählen mit ("N brauchen Aufmerksamkeit").
     // Sind HealthCheck-Dienste eingerichtet (1.68.0, Wunsch des Nutzers 2026-11-19, 18:36), ist sie in der Mitte geteilt: links der Selbsttest, rechts
     // die Dienste, je mit farbigem Symbol, gleich hoch wie bisher. Ohne Dienste wie bisher, ohne Einladung, einen einzurichten.
@@ -2432,7 +2441,7 @@ class AlarmageddonPanel extends HTMLElement {
       else goPlan();
       return;
     }
-    const sub = { actions: "actions", routines: "system", codes: "system", sounds: "system", healthcheck: "system", sensors: "sensors", notify: "notify", groups: "notify" }[kind] || "sensors";
+    const sub = { actions: "actions", routines: "system", codes: "system", sounds: "system", healthcheck: "system", cameras: "system", sensors: "sensors", notify: "notify", groups: "notify" }[kind] || "sensors";
     const go = () => {
       if (entry && this._sel !== entry) {
         this._sel = entry;
@@ -2456,6 +2465,7 @@ class AlarmageddonPanel extends HTMLElement {
       if (kind === "sounds") window.requestAnimationFrame(() => this.systemUi.openCsList());
       // Empfängergruppen (1.101.0, Sprung aus einem Befund des Selbsttests): Konfiguration › Meldungen, das Fenster mit der Liste
       if (kind === "groups") window.requestAnimationFrame(() => this.groups.open());
+      if (kind === "cameras") window.requestAnimationFrame(() => this.cameras.openList()); // 2.48.0
     };
     if (entry && this._sel !== entry) this._guard(go);
     else go();
@@ -2569,6 +2579,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (dlg.id === "ag-plroom") return this.planEdit.roomDirty();
     if (dlg.id === "ag-plmark") return this.planEdit.markDirty();
     if (dlg.id === "ag-senalias") return this.sensors.aliasDirty();
+    if (dlg.id === "ag-camedit") return this.cameras.editDirty(); // Kamera (2.48.0)
     // Fenster einer Meldung unter Benachrichtigungen (1.69.0): Änderungen seit dem Öffnen, im Entwurf der Seite
     if (dlg.id === "ag-ntkind") return this.notify.kindDirty();
     // Ausnahmen einer Wartungsmeldung (1.146.0): eine geänderte Auswahl
@@ -2751,6 +2762,11 @@ class AlarmageddonPanel extends HTMLElement {
     // Alarm auf dem Plan abspielen (1.121.0)
     const rp = ev.target.closest("[data-rp]");
     if (rp && this.replay.onClick(rp)) return;
+    // Kameras (2.48.0): Kapitel, Fenster, Kacheln der Übersicht, Statuskachel und Sensoransicht; der Film im Protokoll
+    const cam = ev.target.closest("[data-cam]");
+    if (cam && this.cameras.onClick(cam)) return;
+    const film = ev.target.closest("[data-film-act]");
+    if (film && this.film.onClick(film)) return;
     // Empfängergruppen (1.100.0): Kapitel, Zeile im Assistenten, Fenster mit Liste und Formular
     const grp = ev.target.closest("[data-grp]");
     if (grp && this.groups.onClick(grp)) return;
@@ -2956,6 +2972,8 @@ class AlarmageddonPanel extends HTMLElement {
       if (el === range) volumePaint(vs, range.value, !this._vsTyping);
     }
     if (el.dataset?.rp && this.replay.onInput(el)) return;
+    if (el.dataset?.cam && this.cameras.onInput(el)) return;
+    if (el.dataset?.filmAct && this.film.onInput(el)) return;
     if (el.dataset?.pe && this.planEdit.onInput(el)) return;
     if (el.dataset?.p3 && this.plan3dEdit.onInput(el)) return;
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
@@ -2993,6 +3011,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (el.dataset?.pv && this.plan.onChange(el)) return;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;
     if (el.dataset?.grp && this.groups.onChange(el)) return;
+    if (el.dataset?.cam && this.cameras.onChange(el)) return;
     // Eigene Töne: Datei gewählt (im Fenster eines Tonschritts oder im Fenster "Eigene Töne"); der Name steht sofort neben dem Knopf
     if (el.dataset?.cs === "file") return filePicked(el, el.closest("#ag-step") ? this.actions.edit?.upload : this.systemUi.cs?.upload);
     // Codefeld verlassen: erst jetzt warnt "zu kurz" (1.63.0)

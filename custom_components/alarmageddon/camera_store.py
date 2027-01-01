@@ -1,0 +1,479 @@
+"""
+Kamerabilder der Alarme (2.48.0): Ablage für alle Anlagen und die Adressen, über die das Panel und das Handy sie holen.
+
+Ablage: `alarmageddon_cameras/<Anlage>/<Alarm>/<Kamera>/<Millisekunden seit Beginn, davor mit Minus>.jpg` in der Konfiguration von Home Assistant, nie unter `/local`.
+Ein eigenes Verzeichnis der Bilder gibt es nicht: beim Start wird der Ordner gelesen, so passen Liste und Dateien immer zusammen. Der Ordner liegt wie
+Pläne und Töne in der Konfiguration, er ist also im Backup von Home Assistant; das Backup im Panel trägt nie Bilder (Entscheid des Nutzers).
+
+Eingangsverzögerung: diese Bilder bleiben nur im Speicher und kommen erst auf den Datenträger, wenn der Alarm auslöst (`async_flush`). Wer rechtzeitig
+deaktiviert, hinterlässt so nichts, auch nicht nach einem Absturz.
+
+Sicherheit: Dateiname und Ordner entstehen nur aus geprüften Teilen (Kennung des Alarms als Ziffern, Kamera aus der Entität, Zahl); die Adressen suchen im
+Verzeichnis im Speicher und bauen nie einen Pfad aus dem, was der Browser schickt. Die Art eines Bilds sagen seine ersten Bytes, der Server dekodiert nie
+ein Bild. Die Bilder der Alarme sehen nur Administratoren; die Adresse für das Handy ist signiert, gilt nur für dieses eine Bild und nur kurz.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections import OrderedDict
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+import logging
+from pathlib import Path
+import re
+import secrets
+import shutil
+import threading
+import time
+from typing import Any, NamedTuple
+
+from aiohttp import web
+
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.auth import async_sign_path
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.http import KEY_HASS
+
+from .const import (
+    CAMERA_FREE_MIN,
+    CAMERA_IMAGE_MAX,
+    CAMERA_IMAGE_URL,
+    CAMERA_IMAGES_DIR,
+    CAMERA_LAST_MAX,
+    CAMERA_LAST_URL,
+    CAMERA_LIVE_URL,
+    CAMERA_MEMORY_MAX,
+    CAMERA_PUSH_MAX,
+    CAMERA_PUSH_URL,
+    CAMERA_PUSH_VALID,
+    CAMERA_TOTAL_MAX,
+    CAMERA_URL_VALID,
+    DATA_CAMERA_IMAGES,
+)
+from .events import iso_time
+
+_LOGGER = logging.getLogger(__name__)
+
+MIME = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
+_ENTRY = re.compile(r"\A[A-Za-z0-9]{1,64}\Z")
+_RECORD = re.compile(r"\A[0-9]{12,30}\Z")
+_CAMERA = re.compile(r"\A[a-z0-9_]{1,200}\Z")
+_FILE = re.compile(r"\A(-?[0-9]{1,9})\.(jpg|png|webp|gif)\Z")  # mit Minus: vor dem Alarm (PastVision)
+_TIME = re.compile(r"\A[0-9]{1,13}\Z")  # Millisekunden
+# Nie ausführbar, nie geraten (auch wenn jemand die Adresse direkt öffnet), wie die Planbilder
+_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"}
+
+
+class Shot(NamedTuple):
+    """Ein Bild: Millisekunden seit Beginn des Alarms (negativ: davor), Endung, Grösse; `data` nur, solange es nicht auf dem Datenträger steht."""
+
+    ms: int
+    ext: str
+    size: int
+    data: bytes | None = None
+
+    @property
+    def name(self) -> str:
+        return f"{self.ms}.{self.ext}"
+
+
+def image_ext(data: Any) -> str | None:
+    """Die Art eines Bilds aus seinen ersten Bytes (nie aus dem, was die Kamera angibt); None: kein Bild, das Browser und Handy anzeigen."""
+    if not isinstance(data, (bytes, bytearray)) or not 16 <= len(data) <= CAMERA_IMAGE_MAX:
+        return None
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    return None
+
+
+def record_key(record_id: Any) -> str | None:
+    """Ordner eines Alarms: die Ziffern seiner Kennung (Beginn als ISO-Zeit); None bei allem, was keine solche Kennung ist."""
+    if not iso_time(record_id):
+        return None
+    key = re.sub(r"[^0-9]", "", record_id)
+    return key if _RECORD.match(key) else None
+
+
+def _key_time(key: str) -> datetime | None:
+    try:
+        return datetime.strptime(key[:14], "%Y%m%d%H%M%S").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+class CameraImages:
+    """Die Bilder aller Anlagen: Verzeichnis im Speicher (nur im Event-Loop geändert), Dateien im Executor."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.dir = Path(hass.config.path(CAMERA_IMAGES_DIR))
+        # Anlage -> Alarm (Ziffern) -> Kamera (ohne "camera.") -> Bilder, aufsteigend
+        self.index: dict[str, dict[str, dict[str, list[Shot]]]] = {}
+        # Wer wissen will, dass sich die Zahl der Bilder einer Anlage ausserhalb eines laufenden Alarms geändert hat (Protokoll im Panel)
+        self.on_change: dict[str, Callable[[], None]] = {}
+        self.running: set[tuple[str, str]] = set()  # laufende Alarme: sie räumt die Obergrenze nie weg
+        self.fetching: dict[str, asyncio.Task] = {}  # laufende Anfrage je Kamera, für alle Anlagen gemeinsam (cameras.py)
+        self._mutex = threading.Lock()  # eine Dateiaktion nach der anderen: nie ein Bild nach dem Löschen seines Alarms
+        self._dropped: set[tuple[str, str]] = set()
+        self._push: OrderedDict[str, tuple[bytes, str, float]] = OrderedDict()
+        self._last: dict[str, tuple[bytes, str, datetime]] = {}
+        self._warned = False
+        self._ready = asyncio.Event()  # der Ordner ist gelesen (oder war nicht lesbar)
+
+    # ----- Verzeichnis -----
+
+    async def async_load(self) -> None:
+        try:
+            self.index = await self.hass.async_add_executor_job(self._scan)
+        finally:
+            self._ready.set()
+
+    async def async_ready(self) -> None:
+        await self._ready.wait()
+
+    def _scan(self) -> dict[str, dict[str, dict[str, list[Shot]]]]:
+        """Nur was genau in die Form der Ablage passt; alles andere im Ordner bleibt unberührt und unsichtbar (auch Verknüpfungen)."""
+        out: dict[str, dict[str, dict[str, list[Shot]]]] = {}
+
+        def folders(path: Path, form: re.Pattern[str]) -> list[Path]:
+            try:
+                return sorted(p for p in path.iterdir() if form.match(p.name) and p.is_dir() and not p.is_symlink())
+            except OSError:
+                return []
+
+        for entry in folders(self.dir, _ENTRY):
+            for record in folders(entry, _RECORD):
+                for camera in folders(record, _CAMERA):
+                    shots = []
+                    try:
+                        for file in camera.iterdir():
+                            match = _FILE.match(file.name)
+                            if match and file.is_file() and not file.is_symlink() and (size := file.stat().st_size):
+                                shots.append(Shot(int(match[1]), match[2], size))
+                    except OSError:
+                        continue
+                    if shots:
+                        out.setdefault(entry.name, {}).setdefault(record.name, {})[camera.name] = sorted(shots)
+        return out
+
+    def _shots(self) -> list[Shot]:
+        return [s for records in self.index.values() for cameras in records.values() for shots in cameras.values() for s in shots]
+
+    def usage(self) -> dict[str, int]:
+        """Belegter Platz auf dem Datenträger, die Obergrenze und die mittlere Grösse eines Bilds (für die Schätzung im Panel)."""
+        sizes = [s.size for s in self._shots() if s.data is None]
+        return {"bytes": sum(sizes), "max": CAMERA_TOTAL_MAX, "average": round(sum(sizes) / len(sizes)) if sizes else 0}
+
+    def count(self, entry_id: str, record_id: Any) -> int:
+        key = record_key(record_id)
+        return sum(len(shots) for shots in self.index.get(entry_id, {}).get(key or "", {}).values())
+
+    def listing(self, entry_id: str, record_id: Any) -> dict[str, list[Shot]]:
+        return self.index.get(entry_id, {}).get(record_key(record_id) or "", {})
+
+    @callback
+    def _changed(self, entry_id: str) -> None:
+        if (listener := self.on_change.get(entry_id)) is not None:
+            try:
+                listener()
+            except Exception:  # noqa: BLE001 - nur die Anzeige im Protokoll
+                _LOGGER.exception("The log could not be told about the camera images")
+
+    # ----- Schreiben -----
+
+    async def async_add(self, entry_id: str, record_id: str, camera: str, ms: int, data: bytes, memory: bool = False) -> bool:
+        """Ein Bild zum Alarm legen; `memory`: nur im Speicher (Eingangsverzögerung). False: kein Platz, kein Bild oder der Alarm ist gelöscht."""
+        key, ext, name = record_key(record_id), image_ext(data), camera.removeprefix("camera.")
+        if key is None or ext is None or not _ENTRY.match(entry_id) or not _CAMERA.match(name) or not -(10**6) < ms < 10**9:
+            return False
+        if (entry_id, key) in self._dropped:
+            return False
+        if memory:
+            if sum(s.size for s in self._shots() if s.data is not None) + len(data) > CAMERA_MEMORY_MAX:
+                return False
+            self._insert(entry_id, key, name, Shot(ms, ext, len(data), bytes(data)))
+            return True
+        if not self._make_room(len(data)):
+            return False
+        if not await self.hass.async_add_executor_job(self._write, entry_id, key, name, f"{ms}.{ext}", data) or (entry_id, key) in self._dropped:
+            return False
+        self._insert(entry_id, key, name, Shot(ms, ext, len(data)))
+        return True
+
+    @callback
+    def _insert(self, entry_id: str, key: str, name: str, shot: Shot) -> None:
+        shots = self.index.setdefault(entry_id, {}).setdefault(key, {}).setdefault(name, [])
+        # Dasselbe Bild noch einmal (Alarm nach einem Neuladen in derselben Millisekunde): eines bleibt
+        shots[:] = sorted([*(s for s in shots if s.ms != shot.ms), shot], key=lambda s: s.ms)
+
+    def _write(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> bool:
+        with self._mutex:
+            if (entry_id, key) in self._dropped:
+                return False
+            folder = self.dir / entry_id / key / name
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                if shutil.disk_usage(folder).free < CAMERA_FREE_MIN:
+                    self._warn("there is too little free space")
+                    return False
+                (folder / file).write_bytes(data)
+            except OSError as err:
+                self._warn(type(err).__name__)
+                return False
+            return True
+
+    def _warn(self, reason: str) -> None:
+        if not self._warned:
+            self._warned = True
+            _LOGGER.warning("Camera images of an alarm could not be stored: %s", reason)
+
+    @callback
+    def _make_room(self, size: int) -> bool:
+        """Obergrenze für alle Anlagen: die ältesten Alarme geben ihre Bilder her, nie ein laufender."""
+        used = self.usage()["bytes"]
+        old = sorted((key, entry_id) for entry_id, records in self.index.items() for key in records if (entry_id, key) not in self.running)
+        while used + size > CAMERA_TOTAL_MAX and old:
+            key, entry_id = old.pop(0)
+            used -= sum(s.size for shots in self.index[entry_id][key].values() for s in shots if s.data is None)
+            self.async_drop(entry_id, key)
+        return used + size <= CAMERA_TOTAL_MAX
+
+    async def async_flush(self, entry_id: str, record_id: str) -> None:
+        """Der Alarm hat ausgelöst: die Bilder der Eingangsverzögerung auf den Datenträger. Was nicht hinpasst, fällt weg."""
+        key = record_key(record_id)
+        for name, shots in list(self.index.get(entry_id, {}).get(key or "", {}).items()):
+            for shot in [s for s in shots if s.data is not None]:
+                stored = self._make_room(shot.size) and await self.hass.async_add_executor_job(self._write, entry_id, key, name, shot.name, shot.data)
+                if (entry_id, key) in self._dropped:
+                    return
+                shots[:] = [s._replace(data=None) if s is shot else s for s in shots if s is not shot or stored]
+
+    # ----- Löschen -----
+
+    @callback
+    def async_drop(self, entry_id: str, key: str) -> None:
+        """Alle Bilder eines Alarms löschen (`key`: record_key). Sofort aus dem Verzeichnis, die Dateien gleich danach im Executor."""
+        if not _ENTRY.match(entry_id) or not _RECORD.match(key):
+            return
+        self._dropped.add((entry_id, key))
+        cameras = self.index.get(entry_id, {}).pop(key, None)
+        if not self.index.get(entry_id):
+            self.index.pop(entry_id, None)
+        # Auch ohne Eintrag im Verzeichnis: ein Bild, das gerade geschrieben wird, steht noch nicht darin
+        self.hass.async_add_executor_job(self._remove, self.dir / entry_id / key)
+        if cameras:
+            self._changed(entry_id)
+
+    def _remove(self, folder: Path) -> None:
+        with self._mutex:
+            shutil.rmtree(folder, ignore_errors=True)
+            try:
+                folder.parent.rmdir()  # der Ordner der Anlage, nur wenn er leer ist
+            except OSError:
+                pass
+
+    @callback
+    def async_drop_recording(self, entry_id: str, record_id: Any) -> bool:
+        """Die Bilder eines Alarms löschen; False, wenn es keine gab."""
+        key = record_key(record_id)
+        if key is None or key not in self.index.get(entry_id, {}):
+            return False
+        self.async_drop(entry_id, key)
+        return True
+
+    @callback
+    def async_drop_memory(self, entry_id: str, keep: str | None) -> None:
+        """Bilder einer Eingangsverzögerung, die es nicht mehr gibt (die Anlage lud neu und lief nicht weiter); `keep`: der laufende Alarm."""
+        self.running = {(e, k) for e, k in self.running if e != entry_id or k == keep}
+        for key, cameras in list(self.index.get(entry_id, {}).items()):
+            if key != keep and any(s.data is not None for shots in cameras.values() for s in shots):
+                self.async_drop(entry_id, key)
+
+    @callback
+    def async_prune(self, entry_id: str, known: set[str], keep_days: int, now: datetime) -> None:
+        """Aufbewahrung: Bilder von Alarmen, die es im Protokoll nicht mehr gibt (`known`: ihre Kennungen), und von zu alten. Nie ein laufender."""
+        keys = {record_key(r) for r in known}
+        limit = now - timedelta(days=keep_days)
+        for key in list(self.index.get(entry_id, {})):
+            if (entry_id, key) in self.running:
+                continue
+            when = _key_time(key)
+            if key not in keys or when is None or when < limit:
+                self.async_drop(entry_id, key)
+
+    async def async_remove_entry(self, entry_id: str) -> None:
+        """Alle Bilder einer Anlage löschen (Anlage gelöscht oder ihr Protokoll zurückgesetzt)."""
+        if not _ENTRY.match(entry_id):
+            return
+        for key in list(self.index.get(entry_id, {})):
+            self.async_drop(entry_id, key)
+        await self.hass.async_add_executor_job(self._remove, self.dir / entry_id)
+
+    async def async_cleanup(self, known: set[str]) -> None:
+        """Bilder von Anlagen, die es nicht mehr gibt (Aufräumen der Reste, einmal am Tag)."""
+        for entry_id in [e for e in self.index if e not in known]:
+            await self.async_remove_entry(entry_id)
+
+    # ----- Lesen -----
+
+    async def async_read(self, entry_id: str, key: str, camera: str, name: str) -> tuple[bytes, str] | None:
+        """Ein Bild eines Alarms. Gesucht wird im Verzeichnis: was dort nicht steht, gibt es nicht."""
+        shot = next((s for s in self.index.get(entry_id, {}).get(key, {}).get(camera, []) if s.name == name), None)
+        if shot is None:
+            return None
+        if shot.data is not None:
+            return shot.data, MIME[shot.ext]
+        try:
+            return await self.hass.async_add_executor_job((self.dir / entry_id / key / camera / shot.name).read_bytes), MIME[shot.ext]
+        except OSError:
+            return None
+
+    @callback
+    def signed(self, entry_id: str, record_id: str, camera: str, shot: Shot) -> str:
+        """Adresse eines Bilds für das Panel, signiert mit der Anmeldung der Verbindung, die danach fragt (ein Administrator)."""
+        return async_sign_path(self.hass, f"{CAMERA_IMAGE_URL}/{entry_id}/{record_key(record_id)}/{camera}/{shot.name}", timedelta(seconds=CAMERA_URL_VALID))
+
+    # ----- Letztes Bild je Kamera (nur im Speicher) -----
+
+    @callback
+    def note_last(self, camera: str, data: bytes, now: datetime) -> None:
+        ext = image_ext(data)
+        if ext is not None and len(data) <= CAMERA_LAST_MAX:
+            self._last[camera] = (bytes(data), MIME[ext], now)
+
+    def last(self, camera: str) -> tuple[bytes, str, datetime] | None:
+        return self._last.get(camera)
+
+    @callback
+    def forget_last(self, used: set[str]) -> None:
+        """Bilder von Kameras, die keine Anlage mehr nutzt."""
+        for camera in [c for c in self._last if c not in used]:
+            del self._last[camera]
+
+    # ----- Bild einer Meldung -----
+
+    @callback
+    def push_url(self, data: bytes) -> str | None:
+        """
+        Signierte Adresse eines Bilds für das Handy. Das Bild bleibt im Speicher (auch wenn die Anlage keine Bilder speichert), die Kennung ist zufällig. Die
+        Adresse ist ein Zugang zu genau diesem Bild: sie steht nie im Log, in einer Aufzeichnung oder in einem Befund.
+        """
+        ext = image_ext(data)
+        if ext is None:
+            return None
+        now = time.monotonic()
+        for token in [t for t, (_d, _m, until) in self._push.items() if until <= now]:
+            del self._push[token]
+        while len(self._push) >= CAMERA_PUSH_MAX:
+            self._push.popitem(last=False)
+        token = secrets.token_hex(16)
+        self._push[token] = (bytes(data), MIME[ext], now + CAMERA_PUSH_VALID)
+        return async_sign_path(self.hass, f"{CAMERA_PUSH_URL}/{token}.{ext}", timedelta(seconds=CAMERA_PUSH_VALID), use_content_user=True)
+
+    def push_image(self, name: str) -> tuple[bytes, str] | None:
+        item = self._push.get(name.partition(".")[0])
+        return (item[0], item[1]) if item is not None and item[2] > time.monotonic() else None
+
+
+def _images(request: web.Request) -> CameraImages | None:
+    hass: HomeAssistant = request.app[KEY_HASS]
+    return hass.data.get(DATA_CAMERA_IMAGES)
+
+
+def _admin(request: web.Request) -> bool:
+    user = request.get("hass_user")
+    return user is not None and user.is_admin
+
+
+class CameraImageView(HomeAssistantView):
+    """Ein Bild eines Alarms, nur für Administratoren (auch mit signierter Adresse: sie trägt die Anmeldung dessen, der sie bekam)."""
+
+    url = CAMERA_IMAGE_URL + "/{entry_id}/{recording}/{camera}/{name}"
+    name = "api:alarmageddon:camera_image"
+    requires_auth = True
+
+    async def get(self, request: web.Request, entry_id: str, recording: str, camera: str, name: str) -> web.Response:
+        if not _admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        images = _images(request)
+        found = await images.async_read(entry_id, recording, camera, name) if images is not None else None
+        if found is None:
+            return web.Response(status=404)
+        # Ein Bild ändert sich nie: beim Abspielen holt der Browser es nur einmal
+        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
+
+
+class CameraLastView(HomeAssistantView):
+    """Das letzte Bild einer Kamera der Anlagen, nur für Administratoren (abgedunkelt hinter "Kein Bild")."""
+
+    url = CAMERA_LAST_URL + "/{camera}"
+    name = "api:alarmageddon:camera_last"
+    requires_auth = True
+
+    async def get(self, request: web.Request, camera: str) -> web.Response:
+        if not _admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        images = _images(request)
+        found = images.last(camera) if images is not None else None
+        if found is None:
+            return web.Response(status=404)
+        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": "private, no-store"})
+
+
+class CameraLiveView(HomeAssistantView):
+    """
+    Das nächste Bild einer Kamera der Anlagen für das Live-Bild im Panel, nur für Administratoren. `after`: der Zeitpunkt des letzten Bilds, das der Browser
+    hat (Millisekunden); die Antwort kommt, sobald es ein neueres gibt. Mit `once` nur ein Bild, ohne dass das Rad der Kamera danach weiterdreht.
+    """
+
+    url = CAMERA_LIVE_URL + "/{camera}"
+    name = "api:alarmageddon:camera_live"
+    requires_auth = True
+
+    async def get(self, request: web.Request, camera: str) -> web.Response:
+        if not _admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        from .cameras import async_live  # noqa: PLC0415 - cameras.py baut auf dieser Datei auf
+
+        after = request.query.get("after", "0")
+        if not _TIME.match(after):
+            return web.Response(status=400)
+        code, found = await async_live(request.app[KEY_HASS], camera, datetime.fromtimestamp(int(after) / 1000, UTC), "once" in request.query)
+        if found is None:
+            return web.json_response({"error": code}, status=404 if code == "missing" else 503)
+        when, data = found
+        headers = {**_HEADERS, "Cache-Control": "private, no-store", "X-Image-Time": str(round(when.timestamp() * 1000))}
+        return web.Response(body=data, content_type=MIME[image_ext(data) or "jpg"], headers=headers)
+
+
+class CameraPushView(HomeAssistantView):
+    """Das Bild einer Meldung: die Adresse ist signiert und nennt eine zufällige Kennung, darum ohne Administratorrecht (das Handy holt es selbst)."""
+
+    url = CAMERA_PUSH_URL + "/{name}"
+    name = "api:alarmageddon:camera_push"
+    requires_auth = True
+
+    async def get(self, request: web.Request, name: str) -> web.Response:
+        images = _images(request)
+        found = images.push_image(name) if images is not None else None
+        if found is None:
+            return web.Response(status=404)
+        return web.Response(body=found[0], content_type=found[1], headers={**_HEADERS, "Cache-Control": "private, no-store"})
+
+
+async def async_get_images(hass: HomeAssistant) -> CameraImages:
+    """Die eine Instanz. Zuerst eingetragen, dann gelesen: laden mehrere Anlagen zugleich, entsteht nie eine zweite, und jede wartet, bis gelesen ist."""
+    if (images := hass.data.get(DATA_CAMERA_IMAGES)) is None:
+        images = hass.data[DATA_CAMERA_IMAGES] = CameraImages(hass)
+        for view in (CameraImageView, CameraLastView, CameraLiveView, CameraPushView):
+            hass.http.register_view(view())
+        await images.async_load()
+    await images.async_ready()
+    return images
