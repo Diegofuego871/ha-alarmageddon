@@ -269,7 +269,7 @@ Seit 2.48.0 zeigt Alarmageddon bei einem Alarm, was los ist: ein Bild aufs Handy
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/cameras-config-de.png" alt="Das Kapitel Kameras unter Konfiguration › Anlage mit Bild aufs Handy, Bilder speichern und PastVision" width="100%"></p>
 
-**Bild aufs Handy:** Die Alarmmeldung geht wie immer sofort hinaus. Das Bild folgt als eigene, stille Meldung an dieselben Empfänger, ein Bild oder drei im Abstand von 3 oder 5 Sekunden; jedes ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll mit allen Bildern. Steht im Ablauf vor der Push-Meldung ein Schritt "Warten", kann das Bild vor ihr ankommen. Unterwegs lädt das Handy das Bild nur, wenn Home Assistant von aussen erreichbar ist.
+**Bild aufs Handy:** Die Alarmmeldung geht wie immer sofort hinaus. Das Bild folgt als eigene Meldung ohne Ton an dieselben Empfänger, ein Bild oder drei im Abstand von 3 oder 5 Sekunden; jedes ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll mit allen Bildern. Steht im Ablauf vor der Push-Meldung ein Schritt "Warten", kann das Bild vor ihr ankommen. Unterwegs lädt das Handy das Bild nur, wenn Home Assistant von aussen erreichbar ist.
 
 **PastVision:** Alarmageddon holt von jeder Kamera laufend Bilder und verwirft sie wieder, wie eine Bodycam. Erst bei einem Alarm werden sie gespeichert, und dann sind auch die 10, 30 oder 60 Sekunden **davor** dabei. Zudem ist die Kamera schon verbunden, das erste Bild steht also sofort bereit. Die Bilder davor liegen nur im Arbeitsspeicher, nie auf dem Datenträger. PastVision läuft "Immer" oder "Nur scharf" und lässt sich je Kamera ausschalten.
 

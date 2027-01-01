@@ -251,6 +251,29 @@ async def test_a_test_image_over_websocket(hass: HomeAssistant, hass_ws_client) 
     assert "authSig=" in status["last_url"] and status["off"]
 
 
+async def test_the_test_image_goes_where_the_image_of_an_alarm_goes(hass: HomeAssistant, hass_ws_client) -> None:
+    """Bis 2.48.0 ging das Testbild immer an die Empfänger der Meldungsart, auch wenn jeder Ablauf eigene hat: dort wartete niemand darauf."""
+    step = {"type": "notify", "title": "", "message": "", "targets": ["notify.mobile_app_eins"]}
+    group = {"type": "group", "name": "", "steps": [{**step, "targets": ["notify.mobile_app_zwei"]}]}
+    off = {**step, "targets": ["notify.mobile_app_aus"], "off": True}
+    calls = {name: async_mock_service(hass, "notify", f"mobile_app_{name}") for name in ("eins", "zwei", "aus", "immer", "standard")}
+    await add_cameras(hass)
+    workflows = {"home": [step], "away": [step, off, group], "always": [{**step, "targets": ["notify.mobile_app_immer"]}]}
+    entry = await setup_cameras(hass, cameras=[assign(HALL)], workflows=workflows)
+    (await async_get_settings(hass)).notify["alarm_targets"] = ["notify.mobile_app_standard"]
+    client = await hass_ws_client(hass)
+    ask = {"type": f"{DOMAIN}/test_camera", "entry_id": entry.entry_id, "camera": HALL}
+    assert (await ws(client, **ask))["result"]["count"] == 3
+    await hass.async_block_till_done()
+    assert {name: len(c) for name, c in calls.items()} == {"eins": 1, "zwei": 1, "aus": 0, "immer": 1, "standard": 0}
+    # Ein Modus ohne eigenen Push-Schritt meldet an die Empfänger der Art "Alarm": dann bekommen auch sie das Bild
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {"home": [step]}})
+    await hass.async_block_till_done()
+    assert (await ws(client, **ask))["result"]["count"] == 2
+    await hass.async_block_till_done()
+    assert {name: len(c) for name, c in calls.items()} == {"eins": 2, "zwei": 1, "aus": 0, "immer": 1, "standard": 1}
+
+
 async def test_a_broken_state_never_stops_the_panel(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
     await setup_cameras(hass, cameras=[])
     monkeypatch.setattr(cam.CameraEngine, "public", lambda _self: 1 / 0)

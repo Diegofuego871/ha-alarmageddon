@@ -486,6 +486,7 @@ MAX_GROUP_MEMBERS: Final = 20
 RECIPIENT_GROUP_NAME_MAX: Final = 40
 GROUP_SEND_TIMEOUT: Final = 10  # Sekunden je Mitglied: ein hängender Dienst hält die übrigen nie auf
 NOTIFY_CALL_TIMEOUT: Final = 15  # Sekunden je Aufruf eines Benachrichtigungsdienstes (notify._async_call)
+PUSH_TAG_MAX: Final = 64  # Byte: eine längere Kennung weist Apple samt der Meldung ab (notify.push_tag)
 PUSH_ACTION_DISARM: Final = "ALARMAGEDDON_DISARM_"  # + entry_id
 PUSH_ACTION_OPEN: Final = "ALARMAGEDDON_OPEN"
 PUSH_ACTION_SILENCE: Final = "ALARMAGEDDON_SILENCE_"  # + entry_id

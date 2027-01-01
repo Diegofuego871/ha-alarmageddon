@@ -269,7 +269,7 @@ Since 2.48.0 Alarmageddon shows what is going on during an alarm: an image on th
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/cameras-config-en.png" alt="The chapter Cameras under Configuration › Alarm system with image to the phone, saving images and PastVision" width="100%"></p>
 
-**Image to the phone:** The alarm message goes out at once, as always. The image follows as its own, silent message to the same recipients, one image or three at an interval of 3 or 5 seconds; each replaces the one before. A tap opens the alarm in the log with all its images. If a "Wait" step comes before the push message in the flow, the image can arrive before it. Away from home the phone only loads the image if Home Assistant can be reached from outside.
+**Image to the phone:** The alarm message goes out at once, as always. The image follows as its own message without sound to the same recipients, one image or three at an interval of 3 or 5 seconds; each replaces the one before. A tap opens the alarm in the log with all its images. If a "Wait" step comes before the push message in the flow, the image can arrive before it. Away from home the phone only loads the image if Home Assistant can be reached from outside.
 
 **PastVision:** Alarmageddon keeps taking images from every camera and discards them again, like a body camera. Only an alarm stores them, and then the 10, 30 or 60 seconds **before** it are included. The camera is also already connected, so the first image is there at once. The images before an alarm are only in memory, never on disk. PastVision runs "Always" or "When armed" and can be switched off per camera.
 

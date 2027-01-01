@@ -84,7 +84,7 @@ async def test_an_alarm_takes_images_with_the_cameras_of_its_sensors(hass: HomeA
 
 
 async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAssistant, phone) -> None:
-    """Die Alarmmeldung bleibt, wie sie ist (kritisch, sofort); das Bild ist eine eigene, stille Meldung, die sich selbst ersetzt."""
+    """Die Alarmmeldung bleibt, wie sie ist (kritisch, sofort); das Bild ist eine eigene Meldung ohne Ton, aber sichtbar, die sich selbst ersetzt."""
     await add_cameras(hass)
     entry = await setup_cameras(hass)
     await alarm(hass)
@@ -94,7 +94,7 @@ async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAs
     assert len(sent) == 3 and {c.data["data"]["tag"] for c in sent} == {f"alarmageddon_{entry.entry_id}_{HALL}"}
     data = sent[0].data["data"]
     assert sent[0].data["title"] == "Camera Flur" and data["tag"] != phone[0].data["data"]["tag"]
-    assert data["push"] == {"sound": "none", "interruption-level": "passive"} and "ttl" not in data and data["entity_id"] == HALL
+    assert data["push"] == {"sound": "none", "interruption-level": "time-sensitive"} and "ttl" not in data and data["entity_id"] == HALL
     assert data["url"] == data["clickAction"] == "/alarmageddon?view=log" and data["image"].startswith("/api/alarmageddon/camera_push/")
     # Ein Eintrag je Meldung, nie die Adresse
     notes = [e for e in entry.runtime_data.recorder.current["entries"] if e["kind"] == "camera"]

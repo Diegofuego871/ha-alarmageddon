@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+import hashlib
 import logging
 import re
 from typing import Any
@@ -43,6 +44,7 @@ from .const import (
     PUSH_ACTION_OPEN,
     PUSH_ACTION_RETRY,
     PUSH_ACTION_SILENCE,
+    PUSH_TAG_MAX,
     WORKFLOW_ALWAYS,
 )
 from .camera_store import CameraImages
@@ -586,6 +588,19 @@ def event_notice(options: Any, cfg: dict[str, Any], kind: str, trigger: str | No
             "persistent": bool(legacy.get("persistent")), "click": "overview", "click_path": "", "targets": list(legacy.get("targets") or [])}
 
 
+def push_tag(tag: str) -> str:
+    """
+    Kennung einer Meldung auf dem Handy, höchstens PUSH_TAG_MAX Byte (2.48.1, Meldung des Nutzers: das Kamerabild kam nie an). Der Push-Dienst reicht sie als
+    `apns-collapse-id` an Apple weiter, und Apple weist eine längere **ganz ab**: die Meldung kommt am iPhone nicht an, Home Assistant schreibt nur eine Zeile
+    ins Log. Die Kennung der Anlage braucht schon 39 Byte, mit der eines Sensors oder einer Kamera dahinter war sie fast immer zu lang. Eine kurze bleibt,
+    wie sie ist (sie ersetzt auch Meldungen früherer Versionen); aus derselben langen wird immer dieselbe kurze.
+    """
+    if len(tag.encode()) <= PUSH_TAG_MAX:
+        return tag
+    digest = hashlib.sha256(tag.encode()).hexdigest()[:16]
+    return f"{tag.encode()[:PUSH_TAG_MAX - 17].decode(errors='ignore')}_{digest}"
+
+
 def build_payload(cfg: dict[str, Any], kind: str, title: str, message: str, *, tag: str | None = None,
                   actions: list | None = None, critical: bool | None = None, volume: float | None = None,
                   url: str | None = None, mode: str | None = None) -> dict[str, Any]:
@@ -601,7 +616,7 @@ def build_payload(cfg: dict[str, Any], kind: str, title: str, message: str, *, t
     # icon_url: Symbol der Integration; Android und iOS zeigen es links in der Meldung (iOS mit dem Symbol der App als kleines Zeichen darauf, am iPhone des Nutzers geprüft 2026-11-30). Jede Meldung der Integration trägt es, auch die der Empfangsprüfung
     data: dict[str, Any] = {"group": group, "url": url or "/alarmageddon", "clickAction": url or "/alarmageddon", "icon_url": ICON_URL_PATH}
     if tag:
-        data["tag"] = tag
+        data["tag"] = push_tag(tag)
     if is_critical:
         data["push"] = {"sound": {"name": "default", "critical": 1, "volume": setting["volume"] if volume is None else volume}, "interruption-level": "critical"}
         data.update({"ttl": 0, "priority": "high", "channel": "alarm_stream"})
@@ -1022,22 +1037,34 @@ class Notifier:
         """Empfänger einer Alarm- oder Abschlussmeldung: die eigenen des Schritts, sonst die der Art "Alarm"."""
         return [t for t in own.get("targets") or [] if isinstance(t, str)] or self._targets("triggered")
 
+    def camera_recipients(self) -> list[str]:
+        """
+        Wer im Alarm das Bild bekommt, über alle Modi der Anlage zusammen: für das Testbild (2.48.1). Je Modus wie im Alarm: die Empfänger seiner Push-Schritte,
+        ohne Push-Schritt die der Art "Alarm". "Immer aktiv" zählt nur mit eigenem Ablauf, sonst gilt der des Modus.
+        """
+        flows = self.entry.options.get("workflows") or {}
+        out: list[str] = []
+        for trigger in (*self._ctl.modes, *([WORKFLOW_ALWAYS] if self._ctl.always_enabled and active_steps(flows.get(WORKFLOW_ALWAYS)) else [])):
+            steps = [s for s in _with_groups(active_steps(flows.get(trigger))) if s.get("type") == "notify"]
+            out += [t for s in steps for t in self.alarm_recipients(s)] or self._targets("triggered")
+        return list(dict.fromkeys(out))
+
     def send_camera(self, camera: str, data: bytes, when: datetime, images: CameraImages, test: bool = False) -> list[str]:
         """
-        Bild einer Kamera zum laufenden Alarm (2.48.0), an dieselben Empfänger wie die Alarmmeldung. Eine eigene Meldung, **nie kritisch und ohne Ton**: die
+        Bild einer Kamera zum laufenden Alarm (2.48.0), an dieselben Empfänger wie die Alarmmeldung. Eine eigene Meldung, **nie kritisch und ohne Ton**, aber
+        sichtbar ("time-sensitive", seit 2.48.1; mit "passive" legte iOS sie nur in die Mitteilungszentrale, ohne Banner und ohne den Bildschirm zu wecken): die
         kritische Alarmmeldung ist schon draussen und bleibt, wie sie ist (iOS ersetzt eine kritische Meldung nicht). Derselbe tag je Kamera: das nächste Bild
         ersetzt das vorige. Ein Tipp öffnet den Alarm im Protokoll. Nicht über `_send`: sie gehört weder ins Protokoll als Meldung noch in die Glocke.
         Die signierte Adresse steht nur in der Meldung. Gibt die erreichten Empfänger zurück.
         """
-        steps = [] if test else self._alarm_steps()
-        targets = list(dict.fromkeys(t for step in steps for t in self.alarm_recipients(step))) or self._targets("triggered")
+        targets = self.camera_recipients() if test else list(dict.fromkeys(t for s in self._alarm_steps() for t in self.alarm_recipients(s))) or self._targets("triggered")
         url = images.push_url(data) if targets else None
         if url is None:
             return []
         payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t("camera_test" if test else "camera_shot", time=dt_util.as_local(when).strftime("%H:%M:%S")),
                                 tag=f"{self._tag()}_{camera}", critical=False, url="/alarmageddon?view=log")
         # `image`: beide Apps hängen es an; `entity_id`: iOS zeigt beim Gedrückthalten das Live-Bild. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
-        payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "passive"},
+        payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "time-sensitive"},
                                 "channel": "alarmageddon_camera", "importance": "low", "alert_once": True})
         return async_send(self.hass, targets, payload)
 

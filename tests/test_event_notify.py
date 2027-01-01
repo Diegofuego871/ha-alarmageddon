@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon.const import DATA_SETTINGS, DOMAIN
-from custom_components.alarmageddon.notify import event_notice
+from custom_components.alarmageddon.notify import event_notice, push_tag
 from custom_components.alarmageddon.schemas import SYSTEM_OPTIONS_SCHEMA, valid_event_notify
 from custom_components.alarmageddon.settings import valid_notify
 
@@ -226,7 +226,7 @@ async def test_silent_alarm_uses_the_message_of_its_trigger(hass: HomeAssistant,
     await call(hass, "alarm_arm_away")
     await _report(hass, MOTION)
     assert len(pushes) == 2 and pushes[1].data["title"].startswith("Zone: ") and "push" not in pushes[1].data["data"]
-    assert pushes[1].data["data"]["tag"].endswith(f"_report_{MOTION}")
+    assert pushes[1].data["data"]["tag"] == push_tag(f"alarmageddon_{_entry.entry_id}_report_{MOTION}")
     assert state(hass) == AlarmControlPanelState.ARMED_AWAY
     # Der immer aktive Sensor spricht an, während die Anlage scharf ist: weiterhin die Meldung von "Immer aktiv", nicht die des Modus
     await open_sensor(hass, SMOKE, "off")

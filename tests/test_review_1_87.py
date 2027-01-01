@@ -45,6 +45,7 @@ from custom_components.alarmageddon.const import (
     WORKFLOW_STORE_KEY,
 )
 from custom_components.alarmageddon.diagnostics import async_get_config_entry_diagnostics
+from custom_components.alarmageddon.notify import push_tag
 from custom_components.alarmageddon.settings import async_get_settings
 
 from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, options, setup_alarm
@@ -479,7 +480,7 @@ async def test_another_sensor_during_the_alarm_is_reported(hass: HomeAssistant, 
     before = len(pushes)
     await _set(hass, FRONT_DOOR, "on")
     assert _events(entry, "sensor_again")[0]["sensor"] == FRONT_DOOR
-    assert len(pushes) == before + 1 and pushes[-1].data["data"]["tag"].endswith(f"_again_{FRONT_DOOR}")
+    assert len(pushes) == before + 1 and pushes[-1].data["data"]["tag"] == push_tag(f"alarmageddon_{entry.entry_id}_again_{FRONT_DOOR}")
     assert len(siren) == 1, "ohne Nachalarm laufen die Aktionen nicht erneut (Standard aus)"
     assert state(hass) == AlarmControlPanelState.TRIGGERED
 

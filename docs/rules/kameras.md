@@ -11,6 +11,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   und eine hängende Kamera bekommt keine zweite Anfrage.
 - **Die Alarmmeldung bleibt unverändert.** Das Bild ist eine eigene, nie kritische, stille Meldung mit eigenem `tag` je Kamera (`notify.send_camera`): iOS
   ersetzt eine kritische Meldung nicht. Weitere Bilder ersetzen das vorige. Nie ein zweites Bild nach einem Neuladen.
+- **Sichtbar, aber ohne Ton (seit 2.48.1, Meldung des Nutzers 2027-01-01 "nicht angekommen"):** das Bild trägt die Stufe "time-sensitive". Mit "passive" legte iOS es
+  nur in die Mitteilungszentrale, ohne Banner. Das Testbild geht an die Empfänger, die im Alarm das Bild bekommen (`notify.camera_recipients`).
 - **PastVision** (Produktname, in allen Sprachen gleich, `past_vision.py`): ein Rad je Kamera für alle Anlagen, es hält die letzten Sekunden nur im
   Arbeitsspeicher. Auf den Datenträger kommt erst etwas, wenn der Alarm ausgelöst hat; wer in der Eingangsverzögerung deaktiviert, hinterlässt nichts.
   Grenzen `CAMERA_RING_MAX` je Kamera und `CAMERA_RING_TOTAL` für alle. Standard: an, "Immer", 30 Sekunden, ein Bild je Sekunde.

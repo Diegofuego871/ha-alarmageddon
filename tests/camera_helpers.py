@@ -9,6 +9,7 @@ from homeassistant.components.camera import Camera
 from homeassistant.components.camera.const import DATA_COMPONENT
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import slugify
 
 from .conftest import FRONT_DOOR, setup_alarm
 
@@ -44,9 +45,9 @@ class FakeCamera(Camera):
         return None if self.mode == "none" else JPEG + self.calls.to_bytes(4, "big")
 
 
-async def add_cameras(hass: HomeAssistant) -> dict[str, FakeCamera]:
+async def add_cameras(hass: HomeAssistant, *more: str) -> dict[str, FakeCamera]:
     assert await async_setup_component(hass, "camera", {})
-    cameras = {ENTRANCE: FakeCamera("Eingang"), HALL: FakeCamera("Flur")}
+    cameras = {ENTRANCE: FakeCamera("Eingang"), HALL: FakeCamera("Flur"), **{f"camera.{slugify(name)}": FakeCamera(name) for name in more}}
     await hass.data[DATA_COMPONENT].async_add_entities(list(cameras.values()))
     await hass.async_block_till_done()
     assert all(hass.states.get(c) is not None for c in cameras)

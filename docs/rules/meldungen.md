@@ -23,3 +23,5 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
 - **"Scharfschalten nicht möglich" ist gedrosselt (seit 2.40.0):** Regel in `docs/rules/sicherheit.md`, "Gescheitertes Scharfschalten".
 - **Eine neue Meldungsart (seit 2.48.0)** kommt an alle Stellen zugleich: `NOTIFY_TYPES` und `DEFAULT_NOTIFY` in `const.py`, Texte in `notify.py` und `notify_langs.py`, `GROUPS` in `panel/notify.js`,
   `KINDS` im Einrichtungsassistenten (`panel/wizard.js`), der Nachbau (`__notify.types`) und die Listen in den Suiten `ntcards`, `hcnotify`, `review`, `wizard` und `wzicons`.
+- **Kennung höchstens 64 Byte (seit 2.48.1):** der `tag` einer Meldung geht als `apns-collapse-id` an Apple, und Apple weist eine längere samt der Meldung ab. Jede
+  Meldung nimmt darum `build_payload` (kürzt mit `notify.push_tag`); wer eine Meldung ohne `build_payload` baut (`delivery.py`), hält die Kennung selbst kurz.

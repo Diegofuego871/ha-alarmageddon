@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.48.1] - 2027-01-01
+
+Meldungen, die ein iPhone unterwegs nie erreichten, kommen jetzt an, darunter das Kamerabild.
+
+### Behoben
+
+- **Meldungen, die ein iPhone nicht erreichten:** das Kamerabild (bei einem längeren Namen der Kamera), "Weiterer Sensor im Alarm" und der stille Alarm trugen eine Kennung von mehr als 64 Byte. Apple weist eine solche Meldung ganz ab; nur im Log von Home Assistant stand eine Zeile dazu ("apns-collapse-id"). Zu Hause im WLAN konnten sie trotzdem ankommen, weil die App dann direkt mit Home Assistant spricht. Die Kennung ist jetzt immer kurz genug. Die Alarmmeldung selbst war nie betroffen.
+- **Kamerabild:** es erscheint auf dem iPhone jetzt als Banner und auf dem Sperrbildschirm, weiterhin ohne Ton. Bisher legte iOS es still in die Mitteilungszentrale.
+- **Testbild:** es geht jetzt an dieselben Empfänger wie das Bild eines Alarms, auch an die in den Push-Aktionen gewählten. Bisher ging es nur an die Empfänger der Meldung "Alarm".
+
 ## [2.48.0] - 2027-01-01
 
 Sieh, was los ist: Kameras zeigen bei einem Alarm Bilder, auf dem Handy, im Protokoll und live in der Übersicht. Mit PastVision sind auch die Sekunden davor dabei.
@@ -4873,6 +4883,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.48.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.1
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0

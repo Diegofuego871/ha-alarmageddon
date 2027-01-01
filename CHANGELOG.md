@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.48.1] - 2027-01-01
+
+Messages that never reached an iPhone away from home now arrive, among them the camera image.
+
+### Fixed
+
+- **Messages that did not reach an iPhone:** the camera image (with a longer camera name), "Further sensor during the alarm" and the silent alarm carried an identifier of more than 64 bytes. Apple rejects such a message completely; only the log of Home Assistant had a line about it ("apns-collapse-id"). At home on the Wi-Fi they could still arrive, because the app then talks to Home Assistant directly. The identifier is now always short enough. The alarm message itself was never affected.
+- **Camera image:** it now appears on the iPhone as a banner and on the lock screen, still without sound. Until now iOS put it silently into the notification centre.
+- **Test image:** it now goes to the same recipients as the image of an alarm, including those chosen in the push actions. Until now it only went to the recipients of the "Alarm" message.
+
 ## [2.48.0] - 2027-01-01
 
 See what is going on: during an alarm, cameras show images on the phone, in the log and live in the overview. With PastVision the seconds before it are included.
@@ -4873,6 +4883,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.48.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.1
 [2.48.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.48.0
 [2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0

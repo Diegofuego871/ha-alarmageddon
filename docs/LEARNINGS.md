@@ -756,3 +756,11 @@ hat, ist ebenso offen. `FONT="DejaVu Sans" node run.mjs langs-e2e.mjs` stellt es
 
 Vier Tests speicherten Aufzeichnungen vom 2026-01-01; am 2027-01-01 räumte die Aufbewahrung (`KEEP_DAYS`, 365 Tage) sie weg, und die Tests scheiterten ohne jede Änderung am Code. Gespeicherte Zeitpunkte darum mit
 `conftest.days_ago` oder mit angehaltener Uhr (`freezer.move_to`). Prüfen lässt es sich mit einer Kopie des Repositorys und `KEEP_DAYS = 10`.
+
+## Eine Meldung, die nirgends scheitert und doch nie ankommt (2.48.1)
+
+Der Nutzer meldete, das Kamerabild komme nicht an; das Panel zeigte "gesendet", die Tests waren grün. Ursache im Quelltext des Push-Servers
+(`home-assistant/mobile-apps-fcm-push`, `functions/ios.js`): `data.tag` wird ungekürzt zur `apns-collapse-id`, und die darf höchstens 64 Byte haben. Apple weist die
+Meldung ab, der Dienst `notify.mobile_app_*` endet trotzdem ohne Fehler, Home Assistant schreibt nur eine Zeile ins Log. Mit `alarmageddon_<Kennung der Anlage>_` sind
+40 Byte schon weg. Zu Hause fällt es nicht auf: dort spricht die App direkt mit Home Assistant. Darum bei jeder neuen Meldung die Grenzen der Gegenseite im Quelltext
+nachlesen, und "angekommen" erst sagen, wenn das Handy unterwegs war (WLAN aus).
