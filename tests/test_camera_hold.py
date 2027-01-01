@@ -1,4 +1,4 @@
-"""PastVision im Live-Fenster (2.50.0): festhalten, abrufen, freigeben, als Film herunterladen."""
+"""PastVision im Live-Fenster (2.50.0, alle Kameras zugleich seit 2.53.0): festhalten, abrufen, freigeben, als Film herunterladen."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.alarmageddon import camera_hold as ch, past_vision as pv
+from custom_components.alarmageddon.cameras import past_films
 from custom_components.alarmageddon.const import CAMERA_HELD_KEEP, CAMERA_HELD_URL, CAMERA_LIVE_URL, DATA_CAMERA_HOLDS, DOMAIN
 from custom_components.alarmageddon.past_vision import Frame
 
@@ -50,7 +51,8 @@ async def paused(hass: HomeAssistant, hass_ws_client, hass_client, monkeypatch):
 
 async def test_the_button_takes_what_pastvision_has_right_now(hass: HomeAssistant, paused, hass_client, hass_read_only_access_token, hass_client_no_auth) -> None:
     entry, client, browser = paused
-    held = (await ws(client, type=f"{DOMAIN}/hold_camera", camera=HALL))["result"]
+    answer = (await ws(client, type=f"{DOMAIN}/hold_cameras"))["result"]
+    (held,) = answer["cameras"]
     assert held["camera"] == HALL and held["name"] == "Flur" and len(held["images"]) >= 3
     assert held["images"][-1]["ms"] == 0 and [i["ms"] for i in held["images"]] == sorted(i["ms"] for i in held["images"]) and held["images"][0]["ms"] < 0
     vision = entry.runtime_data.cameras.vision
@@ -63,39 +65,98 @@ async def test_the_button_takes_what_pastvision_has_right_now(hass: HomeAssistan
     first = await browser.get(held["images"][0]["url"])
     assert first.status == 200 and (await first.read()).startswith(JPEG) and first.content_type == "image/jpeg"
     # Nur für Administratoren, und nur Nummern, die es gibt
-    path = f"{CAMERA_HELD_URL}/{held['hold']}/0"
+    path = f"{CAMERA_HELD_URL}/{answer['hold']}/0/0"
     viewer, stranger = await hass_client(hass_read_only_access_token), await hass_client_no_auth()
     assert (await viewer.get(path)).status == 401 and (await stranger.get(path)).status == 401 and (await browser.get(path)).status == 200
     for name in ("99999", "-1", "x", "0.jpg", "film.avi"):
-        assert (await browser.get(f"{CAMERA_HELD_URL}/{held['hold']}/{name}")).status == 404
-    assert (await ws(client, type=f"{DOMAIN}/release_camera", hold=held["hold"]))["success"]
+        assert (await browser.get(f"{CAMERA_HELD_URL}/{answer['hold']}/0/{name}")).status == 404
+    for camera in ("1", "-1", "x", HALL):
+        for name in ("0", ch.CLIP):
+            assert (await browser.get(f"{CAMERA_HELD_URL}/{answer['hold']}/{camera}/{name}")).status == 404
+    assert (await ws(client, type=f"{DOMAIN}/release_camera", hold=answer["hold"]))["success"]
     assert (await browser.get(path)).status == 404 and (await browser.get(held["images"][0]["url"])).status == 404
-    assert (await ws(client, type=f"{DOMAIN}/release_camera", hold=held["hold"]))["success"]  # schon weg: kein Fehler
+    assert (await ws(client, type=f"{DOMAIN}/release_camera", hold=answer["hold"]))["success"]  # schon weg: kein Fehler
 
 
-async def test_only_cameras_of_an_alarm_system_with_images(hass: HomeAssistant, paused) -> None:
+async def test_all_cameras_at_once_up_to_the_same_moment(hass: HomeAssistant, paused, monkeypatch) -> None:
+    """Ein Tipp hält jede Kamera fest (Wunsch des Nutzers 2027-01-01), alle zählen vom selben Moment zurück: nur so laufen sie im Panel nebeneinander."""
+    _entry, client, browser = paused
+    now = dt_util.utcnow()
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+    taken = {ENTRANCE: [Frame(now - timedelta(seconds=s), JPEG + b"e") for s in (20, 10, 0.75)], HALL: [Frame(now - timedelta(seconds=s), JPEG + b"h") for s in (15, 0)]}
+    monkeypatch.setattr("custom_components.alarmageddon.websocket_api.past_films", lambda _hass: taken)
+    order: list[str] = []
+    listing = ch.CameraHolds.listing
+
+    def listed(self, hold, number):
+        order.append(hold.films[number].camera)
+        hass.loop.call_soon(order.append, "alarm")
+        return listing(self, hold, number)
+
+    monkeypatch.setattr(ch.CameraHolds, "listing", listed)
+    answer = (await ws(client, type=f"{DOMAIN}/hold_cameras"))["result"]
+    assert answer["end"] == now.isoformat()
+    assert [(c["camera"], c["name"], [i["ms"] for i in c["images"]]) for c in answer["cameras"]] == [(ENTRANCE, "Eingang", [-20000, -10000, -750]), (HALL, "Flur", [-15000, 0])]
+    for camera, end in zip(answer["cameras"], (b"e", b"h")):
+        for image in camera["images"]:
+            assert (await (await browser.get(image["url"])).read()) == JPEG + end
+    assert order[:3] == [ENTRANCE, "alarm", HALL]  # zwischen zwei Kameras kommt anderes an die Reihe: Tausende Adressen halten nie einen Alarm auf
+    assert len(ch.get_holds(hass).holds) == 1
+
+
+async def test_cameras_of_every_alarm_system_once(hass: HomeAssistant, paused) -> None:
+    """Der Streifen "Alle Kameras" zeigt die Kameras aller Anlagen: alle gehören dazu, eine gemeinsame nur einmal. Eine nicht geladene Anlage hat keine."""
+    _entry, client, _browser = paused
+    second = await setup_cameras(hass, cameras=[assign(HALL), assign(ENTRANCE)], settings={"past_seconds": 30}, title="Werkstatt")
+    await run_for(0.1, lambda: len(past_films(hass)) == 2)
+    answer = (await ws(client, type=f"{DOMAIN}/hold_cameras"))["result"]
+    assert [c["camera"] for c in answer["cameras"]] == [HALL, ENTRANCE]
+    assert await hass.config_entries.async_unload(second.entry_id)
+    await hass.async_block_till_done()
+    assert list(past_films(hass)) == [HALL]
+
+
+async def test_only_what_pastvision_keeps(hass: HomeAssistant, paused, monkeypatch) -> None:
     entry, client, _browser = paused
-    entry.runtime_data.cameras.vision.release(entry.entry_id)
+    vision = entry.runtime_data.cameras.vision
+    assert list(past_films(hass)) == [HALL]
+    # Nur fürs Live-Bild gedreht (PastVision aus, Batterie): nie Teil des Films
+    vision.release(entry.entry_id)
+    vision.want("view", HALL, 0.02)
+    assert vision.since(HALL, START - timedelta(days=9999)) and past_films(hass) == {}
+    assert (await ws(client, type=f"{DOMAIN}/hold_cameras"))["error"]["code"] == "camera_empty"
+    vision.release("view", HALL)
     await run_for(0.5)
-    assert (await ws(client, type=f"{DOMAIN}/hold_camera", camera=ENTRANCE))["error"]["code"] == "not_found"
-    assert (await ws(client, type=f"{DOMAIN}/hold_camera", camera=HALL))["error"]["code"] == "camera_empty"  # PastVision läuft nicht, es gibt keine
+    assert (await ws(client, type=f"{DOMAIN}/hold_cameras"))["error"]["code"] == "camera_empty"
+    # Ausgefallen: was in den eingestellten Sekunden noch kam, gehört dazu, das eine alte Bild von vor einer Stunde nicht
+    now = dt_util.utcnow()
+    wheel = vision.wheels[HALL] = pv._Wheel(HALL, wants={"x": pv.Want(1, 30, False)})
+    wheel.frames.extend(Frame(now - timedelta(seconds=s), JPEG) for s in (3600, 25, 20))
+    assert [f.when for f in vision.kept(HALL, now)] == [now - timedelta(seconds=25), now - timedelta(seconds=20)]
+    del wheel.frames[1], wheel.frames[1]
+    assert vision.kept(HALL, now) == [] and vision.kept(ENTRANCE, now) == [] and past_films(hass) == {}
+    del vision.wheels[HALL]
 
 
 async def test_the_memory_stays_limited(hass: HomeAssistant, paused, monkeypatch) -> None:
     holds = ch.get_holds(hass)
-    kept = [holds.hold(HALL, frames(0, 1)) for _ in range(4)]
+    # Viele Kameras sind ein einziger Ausschnitt: sonst verdrängte die vierte Kamera die erste
+    many = holds.hold({f"camera.c{i}": frames(0, 1) for i in range(20)})
+    assert len(holds.holds) == 1 and len(many.films) == 20 and many.size == 20 * sum(len(f.data) for f in frames(0, 1))
+    holds.release()
+    kept = [holds.hold({HALL: frames(0, 1)}) for _ in range(4)]
     assert list(holds.holds) == [h.hold_id for h in kept[1:]]  # höchstens drei, der älteste geht
     size = kept[0].size
     monkeypatch.setattr(ch, "ring_total", lambda: 2 * size)
-    last = holds.hold(HALL, frames(0, 1))
+    last = holds.hold({HALL: frames(0, 1)})
     assert list(holds.holds) == [kept[3].hold_id, last.hold_id]
-    assert list(holds.holds) != [] and holds.hold(HALL, frames(0, 1, 2, 3, 4)) and len(holds.holds) == 1
+    assert list(holds.holds) != [] and holds.hold({HALL: frames(0, 1, 2, 3, 4)}) and len(holds.holds) == 1
 
 
 async def test_nobody_looks_any_more(hass: HomeAssistant, paused) -> None:
     """Zehn Minuten nach dem letzten Zugriff sind die Bilder weg, auch wenn das Panel sie nie freigab (Handy gesperrt, App geschlossen)."""
     holds = ch.get_holds(hass)
-    hold = holds.hold(HALL, frames(0, 1))
+    hold = holds.hold({HALL: frames(0, 1)})
     now = dt_util.utcnow()
     async_fire_time_changed(hass, now + timedelta(seconds=CAMERA_HELD_KEEP - 60))
     await hass.async_block_till_done()
@@ -108,7 +169,7 @@ async def test_nobody_looks_any_more(hass: HomeAssistant, paused) -> None:
 async def test_the_last_alarm_system_takes_the_images_with_it(hass: HomeAssistant, paused) -> None:
     entry, _client, _browser = paused
     holds = ch.get_holds(hass)
-    holds.hold(HALL, frames(0, 1))
+    holds.hold({HALL: frames(0, 1)})
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert holds.holds == {}
@@ -144,19 +205,22 @@ def ffmpeg(hass: HomeAssistant, tmp_path):
 
 async def test_the_film_over_the_address(hass: HomeAssistant, paused, ffmpeg) -> None:
     _entry, _client, browser = paused
-    hold = ch.get_holds(hass).hold(HALL, frames(0, 1, 2))
-    url = f"{CAMERA_HELD_URL}/{hold.hold_id}/{ch.CLIP}"
+    hold = ch.get_holds(hass).hold({HALL: frames(0, 1, 2), ENTRANCE: frames(0, 1, size=900)})
+    url = f"{CAMERA_HELD_URL}/{hold.hold_id}/0/{ch.CLIP}"
     # Zwei Tipps zugleich: ein Lauf
     one, two = await asyncio.gather(browser.get(url), browser.get(url))
     assert one.status == two.status == 200 and one.content_type == "video/mp4"
-    assert int(await one.read()) == sum(len(f.data) for f in hold.frames) and len(ffmpeg.args.read_text().splitlines()) == 1
+    assert int(await one.read()) == sum(len(f.data) for f in hold.films[0].frames) and len(ffmpeg.args.read_text().splitlines()) == 1
     assert not __import__("pathlib").Path(ffmpeg.args.read_text().split()[-1]).parent.exists()  # kein Rest auf dem Datenträger
+    # Jede Kamera hat ihren eigenen Film, nie den einer anderen
+    other = await browser.get(f"{CAMERA_HELD_URL}/{hold.hold_id}/1/{ch.CLIP}")
+    assert int(await other.read()) == sum(len(f.data) for f in hold.films[1].frames) and len(ffmpeg.args.read_text().splitlines()) == 2
 
 
 async def test_a_film_that_fails_is_tried_again(hass: HomeAssistant, paused, ffmpeg) -> None:
     _entry, _client, browser = paused
-    hold = ch.get_holds(hass).hold(HALL, frames(0, 1, 2))
-    url = f"{CAMERA_HELD_URL}/{hold.hold_id}/{ch.CLIP}"
+    hold = ch.get_holds(hass).hold({HALL: frames(0, 1, 2)})
+    url = f"{CAMERA_HELD_URL}/{hold.hold_id}/0/{ch.CLIP}"
     ffmpeg.make(code=1)
     failed = await browser.get(url)
     assert failed.status == 503 and await failed.json() == {"error": "no_film"}
@@ -164,8 +228,8 @@ async def test_a_film_that_fails_is_tried_again(hass: HomeAssistant, paused, ffm
     assert (await browser.get(url)).status == 503
     ffmpeg.make()
     assert (await browser.get(url)).status == 200
-    single = ch.get_holds(hass).hold(HALL, frames(0))
-    assert (await browser.get(f"{CAMERA_HELD_URL}/{single.hold_id}/{ch.CLIP}")).status == 503  # ein Bild ist kein Film
+    single = ch.get_holds(hass).hold({HALL: frames(0)})
+    assert (await browser.get(f"{CAMERA_HELD_URL}/{single.hold_id}/0/{ch.CLIP}")).status == 503  # ein Bild ist kein Film
 
 
 async def test_a_film_never_runs_longer_than_allowed(hass: HomeAssistant, tmp_path, monkeypatch) -> None:

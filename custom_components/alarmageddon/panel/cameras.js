@@ -22,6 +22,7 @@ const TICK_MS = 500;
 const TILE_MS = 3000; // Kachel einer Kamera, deren Rad sich ohnehin dreht (PastVision)
 const STILL_MS = 10000; // andere Kamera am Strom
 const SLEEPY_MS = 60000; // Kamera ohne Überwachung und ohne PastVision (Batterie): sie soll schlafen
+const TILES_AT_ONCE = 2; // so viele kleine Bilder von PastVision laden zugleich
 const SRC_KEEP_MS = 4000; // so lange bleibt das vorige Bild abrufbar, bis das neue gezeichnet ist
 const AVERAGE = 90 * 1024; // mittleres Bild, solange noch keines gespeichert ist (gemessen: 1080p)
 const MAX_CAMERAS = 20;
@@ -52,7 +53,8 @@ export class CamerasUi {
     this.live = null; // Kamera im grossen Fenster
     this.order = null; // eben umsortiert: {entry, ids}, bis der Server es bestätigt hat
     host.rowSort.add({ grip: '#ag-camlist [data-cam="grip"]', row: ".ag-camli", move: (_grip, _from, slot, row) => void this._sort(row, slot), end: () => this._late && this.refreshList() });
-    this.past = null; // dort mit PastVision geholt: die Antwort des Servers {hold, camera, name, end, images}
+    this.past = null; // dort mit PastVision geholt, alle Kameras: die Antwort des Servers {hold, end, cameras: [{camera, name, images}]}
+    this._moment = 0; // so weit (ms, negativ) ist der Film dort gerade: diesen Moment zeigen auch die kleinen Bilder
     this._timer = 0;
   }
 
@@ -133,10 +135,14 @@ export class CamerasUi {
 
   // Titel eines Fensters zu einer Kamera: Name mit Stift, mit Anzeigenamen der Name in Home Assistant klein darunter (wie in der Sensoransicht)
   _title(id) {
+    return `<h3 class="ag-ttl ag-camttl">${this._titleIn(id)}</h3>`;
+  }
+
+  _titleIn(id) {
     const [name, real, alias] = [this.name(id), this.real(id), this.alias(id)];
     const edit = this._t("aliasEdit");
-    return `<h3 class="ag-ttl ag-camttl"><span class="ag-oav ag-ttl-av ${CAM_TINT}" aria-hidden="true">${ic("cctv", 24)}</span><span class="ag-camttl-tx"><span class="ag-camttl-n"><span title="${esc(name)}">${esc(name)}</span><button type="button" class="ag-iconbtn ag-sv-edit" data-cam="alias" data-id="${esc(id)}" title="${esc(edit)}" aria-label="${esc(edit)}">${ic("pencil", 16)}</button></span>${
-      alias ? (name === alias ? `<small class="ag-sv-real" title="${esc(real)}">${esc(real)}</small>` : `<small class="ag-alias">${esc(this._t("aliasQuoted", { name: alias }))}</small>`) : ""}</span></h3>`;
+    return `<span class="ag-oav ag-ttl-av ${CAM_TINT}" aria-hidden="true">${ic("cctv", 24)}</span><span class="ag-camttl-tx"><span class="ag-camttl-n"><span title="${esc(name)}">${esc(name)}</span><button type="button" class="ag-iconbtn ag-sv-edit" data-cam="alias" data-id="${esc(id)}" title="${esc(edit)}" aria-label="${esc(edit)}">${ic("pencil", 16)}</button></span>${
+      alias ? (name === alias ? `<small class="ag-sv-real" title="${esc(real)}">${esc(real)}</small>` : `<small class="ag-alias">${esc(this._t("aliasQuoted", { name: alias }))}</small>`) : ""}</span>`;
   }
 
   // Ein neuer Anzeigename steht gleich in jedem offenen Fenster (das Neuzeichnen der Seite lässt Fenster in Ruhe)
@@ -210,8 +216,8 @@ export class CamerasUi {
       el.classList.toggle("warn", tone === "warn");
     }
     if (!this.live) return;
-    this._paintLive();
-    if (!this.past) this._paintPast(); // ob PastVision läuft und wie schnell die Kamera liefert, kommt mit den Daten
+    if (this.past) this._tiles(); // ein kleines Bild, das eben ins Bild gescrollt ist
+    else this._paintPast(); // ob PastVision läuft und wie schnell die Kamera liefert, kommt mit den Daten
   }
 
   _paintBox(box) {
@@ -897,10 +903,7 @@ export class CamerasUi {
   openLive(id) {
     const dlg = this._dlg("ag-camlive");
     if (!dlg) return;
-    if (id !== this.live) {
-      this._pastDrop();
-      pip.cancel();
-    }
+    if (id !== this.live) pip.cancel(); // der Film von PastVision bleibt: er hat alle Kameras und wechselt mit
     this.live = id;
     if (!dlg.__agCams) {
       dlg.__agCams = true;
@@ -919,16 +922,33 @@ export class CamerasUi {
 
   _renderLive() {
     const t = (k, v) => this._t(k, v);
-    const cams = this.all();
-    const strip = cams.length > 1 ? `<div class="ag-label">${esc(t("camAllCams"))}</div><div class="ag-camstrip">${cams.map((c) => `<button type="button" class="ag-camth ${c.id === this.live ? "on" : ""}" data-cam="live" data-id="${esc(c.id)}" aria-pressed="${c.id === this.live}">${this.box(c.id, { over: `<span class="ag-camth-n">${esc(this.name(c.id))}</span>` })}</button>`).join("")}</div>` : "";
     const dlg = this._dlg("ag-camlive");
-    this.host._setHtml(dlg, `<div class="ag-dlg-body">${this._title(this.live)}
-      ${this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` })}
-      <div class="ag-camctl" data-cam-ctl></div>
-      <div class="ag-campills" data-cam-states></div>${strip}<div data-cam-past></div></div>`);
+    // Ein festes Gerüst: beim Wechsel der Kamera bleiben die kleinen Bilder und der Film stehen, und die Seite springt nicht
+    this.host._setHtml(dlg, '<div class="ag-dlg-body"><h3 class="ag-ttl ag-camttl" data-cam-title></h3><div data-cam-big></div><div class="ag-camctl" data-cam-ctl></div><div class="ag-camothers" data-cam-strip></div><div data-cam-past></div></div>');
+    const body = dlg.querySelector(".ag-dlg-body");
+    const strip = body.querySelector("[data-cam-strip]");
+    const top = dlg.open && body.scrollTop > 0 ? strip.getBoundingClientRect().top : null;
+    this._part("title", this._titleIn(this.live));
+    this._part("big", this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` }));
     this._paintCtl();
+    this._paintStrip();
     this._paintPast();
+    // Ein Titel mit Anzeigenamen ist eine Zeile höher: das angetippte kleine Bild bleibt trotzdem unter dem Finger
+    if (top !== null) body.scrollTop += strip.getBoundingClientRect().top - top;
     this.host.full.sync();
+  }
+
+  // "Alle Kameras": kleine Bilder von jetzt. Ist darunter der Film von PastVision, zeigen sie denselben Moment wie er (2.53.0, Wunsch des Nutzers 2027-01-01:
+  // "klein läuft es aber parallel auch bei den anderen Kameras mit") und tragen sein Zeichen: niemand hält sie für das Bild von jetzt
+  _paintStrip() {
+    const cams = this.all();
+    const name = (c) => `<span class="ag-camth-n">${esc(this.name(c.id))}</span>`;
+    const then = (c) => `<span class="ag-cam" data-past-box="${esc(c.id)}"><img alt="" hidden><span class="ag-cam-b tl past" title="PastVision">${ic("pastVision", 15)}</span>${name(c)}<span class="ag-cam-msg" hidden>${ic("cctvOff", 26)}<b>${esc(this._t("camNone"))}</b></span></span>`;
+    const el = this._part("strip", cams.length < 2 ? "" : `<div class="ag-label">${esc(this._t("camAllCams"))}</div><div class="ag-camstrip">${cams.map((c) => `<button type="button" class="ag-camth" data-cam="live" data-id="${esc(c.id)}">${this.past ? then(c) : this.box(c.id, { over: name(c) })}</button>`).join("")}</div>`);
+    for (const b of el?.querySelectorAll(".ag-camth") || []) {
+      b.classList.toggle("on", b.dataset.id === this.live);
+      b.setAttribute("aria-pressed", String(b.dataset.id === this.live));
+    }
   }
 
   // Ein Teil des Fensters, den ein Wechsel allein neu schreibt: das Live-Bild darüber bleibt stehen
@@ -1002,34 +1022,113 @@ export class CamerasUi {
     const t = (k, v) => this._t(k, v);
     const { past } = this;
     const on = this._status(this.live).past;
-    const el = this._part("past", past ? `<section class="ag-campast"><div class="ag-film-h">${ic("pastVision", 22)}<b>PastVision</b></div><div class="ag-filmslot" data-film="${esc(past.hold)}"></div></section>`
-      : `<button type="button" class="ag-campast ag-campastgo" data-cam="past" ${on && !this.pasting ? "" : "disabled"}><span class="ag-oav ${CAM_TINT}" aria-hidden="true">${ic("pastVision", 24)}</span><span class="ag-grow"><b>PastVision</b><small class="ag-t2">${esc(on ? t("camPastText", { time: this._pastTime() }) : t("camPastOff"))}</small>${on && this._slowText() ? `<small class="ag-camslow">${esc(this._slowText())}</small>` : ""}</span></button>`);
-    const film = past && el && this.host.film.held(past);
+    const many = this.all().length > 1;
+    const el = this._part("past", past ? `<section class="ag-campast"><div class="ag-film-h">${ic("pastVision", 22)}<b>PastVision</b><span class="ag-t2 ag-campast-n"></span></div><div class="ag-filmslot" data-film="${esc(past.hold)}"></div></section>`
+      : `<button type="button" class="ag-campast ag-campastgo" data-cam="past" ${on && !this.pasting ? "" : "disabled"}><span class="ag-oav ${CAM_TINT}" aria-hidden="true">${ic("pastVision", 24)}</span><span class="ag-grow"><b>PastVision</b><small class="ag-t2">${esc(on ? t(many ? "camPastTextAll" : "camPastText", { time: this._pastTime() }) : t("camPastOff"))}</small>${on && this._slowText() ? `<small class="ag-camslow">${esc(this._slowText())}</small>` : ""}</span></button>`);
+    const film = past && el && this.host.film.held(past, this.live);
     const slot = film && el.querySelector(".ag-filmslot");
+    if (slot) el.querySelector(".ag-campast-n").textContent = many ? this.name(this.live) : ""; // welche Kamera das grosse Bild zeigt: diese wird auch heruntergeladen
     if (!slot || this.host.full.film === past.hold) return; // im Vollbild bleibt er dort
     if (film.parentElement !== slot) slot.appendChild(film);
     this.host._placePills();
   }
 
-  // Der Server hält fest, was PastVision von dieser Kamera gerade hat; gezeigt wird es im Film des Protokolls (camfilm.js). `again`: dasselbe bis jetzt
+  // Warum es von der gewählten Kamera keinen Film gibt, während die anderen einen haben
+  pastNone() {
+    return this._t(this._status(this.live).past ? "camHoldNone" : "camPastOff");
+  }
+
+  // Der Server hält fest, was PastVision gerade hat, von allen Kameras zugleich (2.53.0); gezeigt wird es im Film des Protokolls (camfilm.js). `again`: dasselbe
+  // bis jetzt
   async pastGet() {
-    const camera = this.live;
-    if (!camera || this.pasting) return;
+    if (!this.live || this.pasting) return;
     this.pasting = true;
     this._paintPast();
     try {
-      const held = await this.host._hass.callWS({ type: "alarmageddon/hold_camera", camera });
-      if (this.live !== camera) return void this._release(held.hold); // inzwischen geschlossen oder eine andere Kamera
+      const held = await this.host._hass.callWS({ type: "alarmageddon/hold_cameras" });
+      if (!this.live) return void this._release(held.hold); // inzwischen geschlossen; eine andere Kamera stört nicht, der Ausschnitt hat alle
       this._pastDrop();
       this.past = held;
+      this._paintStrip();
     } catch (err) {
       this.host._toast(err?.code === "camera_empty" ? this._t("camHoldNone") : this._t("errGeneric", { message: errText(err) }));
     } finally {
       this.pasting = false;
       if (this.live) this._paintPast();
     }
-    // Der Film steht unter den Kameras: ins Bild holen, sonst sieht niemand, dass er da ist
-    if (this.past && this.live === camera) this._dlg("ag-camlive").querySelector("[data-cam-past]").scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (this.past && this.live) this._pastShow();
+  }
+
+  // Der Film steht unter den Kameras: ins Bild holen, sonst sieht niemand, dass er da ist. Haben die kleinen Bilder darüber auch Platz, bis und mit den Knöpfen
+  // zum Herunterladen, stehen sie zuoberst: dann ist alles zu sehen, was läuft
+  _pastShow() {
+    const dlg = this._dlg("ag-camlive");
+    const [strip, past] = ["strip", "past"].map((x) => dlg.querySelector(`[data-cam-${x}]`));
+    const last = past.querySelector(".ag-film-btns") || past;
+    const fits = strip.offsetHeight > 0 && last.getBoundingClientRect().bottom - strip.getBoundingClientRect().top <= dlg.querySelector(".ag-dlg-body").clientHeight - 36; // dazu der Abstand oben (scroll-margin-top): der Knopf zum Schliessen verdeckt kein Bild
+    (fits ? strip : past).scrollIntoView({ block: fits ? "start" : "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
+  // ----- Die kleinen Bilder zum Film -----
+
+  // Der Film zeigt jetzt diesen Moment (camfilm.js)
+  pastAt(ms) {
+    this._moment = ms;
+    this._tiles();
+  }
+
+  // Das Bild einer Kamera zu einem Moment: das neueste davor, wie im Film. Lief sie da noch nicht oder nicht mehr, keines: nie ein Bild von einer anderen Zeit
+  _pastShot(id, ms) {
+    const shots = this.past.cameras.find((c) => c.camera === id)?.images || [];
+    if (!shots.length) return null;
+    const [first, last] = [shots[0].ms, shots.at(-1).ms];
+    const gap = (last - first) / Math.max(1, shots.length - 1);
+    if (ms < first - Math.max(3000, 2 * gap) || ms > last + Math.max(10000, 3 * gap)) return null;
+    let at = 0;
+    for (let lo = 0, hi = shots.length - 1; lo <= hi;) {
+      const mid = (lo + hi) >> 1;
+      if (shots[mid].ms <= ms) [at, lo] = [mid, mid + 1];
+      else hi = mid - 1;
+    }
+    return shots[at];
+  }
+
+  // Jedes zu sehende kleine Bild auf den Moment des Films bringen. Höchstens zwei laden zugleich, das grosse geht vor; kommt das Netz nicht nach, lassen die kleinen
+  // Bilder aus. Der Film wartet nie auf sie
+  _tiles() {
+    if (!this.past || this.host.full.open) return;
+    const boxes = [...this._dlg("ag-camlive").querySelectorAll("[data-past-box]")];
+    for (const box of boxes) {
+      const shot = this._pastShot(box.dataset.pastBox, this._moment);
+      box.__want = shot?.url || "";
+      box.querySelector(".ag-cam-msg").hidden = Boolean(shot);
+      box.classList.toggle("none", !shot);
+    }
+    const due = boxes.filter((b) => b.__want && b.__want !== b.__shown && !b.__load).sort((a, b) => (a.__turn || 0) - (b.__turn || 0)); // wer am längsten wartet, zuerst
+    for (const box of due) {
+      if (boxes.filter((b) => b.__load).length >= TILES_AT_ONCE) return;
+      const r = box.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight) this._tileLoad(box);
+    }
+  }
+
+  _tileLoad(box) {
+    const img = new Image();
+    const url = box.__want;
+    const done = (ok) => {
+      box.__load = null;
+      box.__shown = url; // auch nach einem Fehler: nie dasselbe Bild ohne Ende
+      if (ok) box.firstElementChild.replaceWith(img); // fertig geladen getauscht: kein Blitzen dazwischen
+      this._tiles();
+    };
+    box.__load = img;
+    box.__turn = Date.now();
+    img.alt = "";
+    img.draggable = false;
+    img.fetchPriority = "low";
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = url;
   }
 
   _release(hold) {
@@ -1049,25 +1148,16 @@ export class CamerasUi {
     this._pastDrop();
     this.host.full.sync(); // lief er gerade im Vollbild, geht es zu
     if (gone) this.host._toast(this._t("camPastGone"));
-    if (this.live) this._paintPast();
+    if (!this.live) return;
+    this._paintStrip();
+    this._paintPast();
+    this.kick();
   }
 
   _liveSave() {
     const shot = this.shots.get(this.live);
     if (shot?.src) this.host.film.saveImage(this.live, shot.src, new Date(shot.at));
     else this.host._toast(this._t("camHoldNone"));
-  }
-
-  // Zustand der zugehörigen Sensoren als Pillen: offen oder Bewegung rot, sonst grün, nicht erreichbar orange. Bei "Alle Sensoren" nur, was gerade anspricht
-  _paintLive() {
-    const el = this._dlg("ag-camlive")?.querySelector("[data-cam-states]");
-    const cam = this.all().find((c) => c.id === this.live);
-    if (!el || !cam) return;
-    const rows = this.host.list.rows().filter((r) => r.id.startsWith("binary_sensor.") && (cam.all ? r.systems.some((m) => cam.entries.includes(m.entry)) && (r.open || r.occupied) : cam.sensors.includes(r.id)));
-    const html = rows.slice(0, 8).map((r) => `<span class="ag-campill ${r.gone ? "warn" : r.open || r.occupied || r.alarm ? "err" : "ok"}">${ic(sensorArt(r.info)[0], 14)}${esc(`${r.name} ${this.host.list._stateLabel(r)}`)}</span>`).join("") || this._pills(cam);
-    if (el.dataset.now === html) return;
-    el.dataset.now = html;
-    el.innerHTML = html;
   }
 
   // ----- Ereignisse; true = erledigt -----

@@ -98,7 +98,7 @@ The replay uses the plan as it was on the day of the alarm, with numbers for the
 
 ### Cameras and PastVision
 
-Every camera from Home Assistant can belong to all sensors or to single ones. In the log an alarm plays as a film, and an action sends images to the phone, in every phase. **PastVision** keeps the last seconds in memory all the time, like a body camera: the film starts before the alarm does. An alarm never waits for a camera. In the live image one tap takes you back by the last minutes at any time, as a film to watch and download. Plus full screen with zoom and picture in picture.
+Every camera from Home Assistant can belong to all sensors or to single ones. In the log an alarm plays as a film, and an action sends images to the phone, in every phase. **PastVision** keeps the last seconds in memory all the time, like a body camera: the film starts before the alarm does. An alarm never waits for a camera. In the live image one tap takes you back by the last minutes at any time, on all cameras at once, as a film to watch and download. Plus full screen with zoom and picture in picture.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/camera-film-en.png" alt="Camera images of an alarm in the log: large image, play, slider in the colours of the phases and thumbnails" width="100%" loading="lazy"></p>
 

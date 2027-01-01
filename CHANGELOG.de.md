@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.53.0] - 2027-01-01
+
+PastVision im Live-Bild zeigt alle Kameras zugleich.
+
+### Hinzugefügt
+
+- **PastVision mit allen Kameras:** ein Tipp auf "PastVision" im Live-Bild hält jetzt die letzten Sekunden aller Kameras fest, für die PastVision läuft. Die gewählte Kamera läuft gross, die kleinen Bilder unter "Alle Kameras" laufen zum selben Zeitpunkt mit, beim Abspielen, Blättern und Ziehen am Schieber. Tippst du eine andere an, zeigt das grosse Bild sie an derselben Stelle und spielt weiter. "Bild herunterladen" und "Film herunterladen" gelten immer für die gewählte Kamera.
+
+### Geändert
+
+- **Kleine Bilder mit Zeichen:** solange der Film offen ist, tragen sie das Zeichen von PastVision. Hat eine Kamera zu diesem Zeitpunkt kein Bild, steht dort "Kein Bild", nie eines von einem anderen Zeitpunkt.
+
+### Entfernt
+
+- **Zustand der Sensoren im Live-Bild:** die Schilder der zugehörigen Sensoren stehen nicht mehr unter dem Live-Bild. Welche Sensoren zu einer Kamera gehören, siehst und änderst du unter Konfiguration › Anlage › Kameras und in der Sensoransicht.
+
 ## [2.52.0] - 2027-01-01
 
 Kameras sortieren und aufgeräumte Einstellungen von PastVision.
@@ -4967,6 +4983,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0

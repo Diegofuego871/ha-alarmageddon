@@ -92,18 +92,20 @@ window.__camSim = ({ params, states, iso, now }) => {
       if (msg.type === "camera/capabilities") return { frontend_stream_types: states[msg.entity_id]?.attributes.supported_features & 2 ? ["web_rtc"] : [] };
       if (msg.type === "camera/webrtc/get_client_config") return { configuration: {} };
       if (msg.type === "camera/webrtc/candidate") return void (await window.__camRtc.find((x) => x.id === msg.session_id)?.pc.addIceCandidate(msg.candidate).catch(() => {}));
-      if (!/^alarmageddon\/(save_cameras|test_camera|hold_camera|release_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
+      if (!/^alarmageddon\/(save_cameras|test_camera|hold_cameras|release_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
       window.__camCalls.push(JSON.parse(JSON.stringify(msg)));
-      // PastVision im Live-Fenster: die Bilder der eingestellten Zeit im eingestellten Takt, das letzte zuletzt
-      if (msg.type === "alarmageddon/hold_camera") {
+      // PastVision im Live-Fenster: von jeder Kamera, für die es läuft, die Bilder der eingestellten Zeit im eingestellten Takt, das letzte zuletzt.
+      // window.__camLate: diese Kamera lief erst so viele Sekunden vor dem Ende
+      if (msg.type === "alarmageddon/hold_cameras") {
         if (window.__camHold) throw err(window.__camHold);
         const end = Date.now();
-        const owner = window.__systems.find((x) => x.cameras.some((c) => c.entity_id === msg.camera));
-        const { past_seconds: back, every } = owner.camera_settings;
-        const count = Math.round(back / every) + 1;
+        const cameras = window.__systems.flatMap((x) => x.cameras.map((c) => ({ id: c.entity_id, on: c.past !== false && window.__camStatus[c.entity_id]?.past !== false, ...x.camera_settings }))).filter((c, i, all) => c.on && all.findIndex((x) => x.id === c.id) === i);
         const hold = `hold${(window.__camHolds = (window.__camHolds || 0) + 1)}`;
         window.__camHeld = hold;
-        return { hold, camera: msg.camera, name: NAMES[msg.camera], end: new Date(end).toISOString(), images: Array.from({ length: count }, (_x, i) => (i + 1 - count) * every * 1000).map((ms) => ({ ms, url: url(draw(KIND[msg.camera], end + ms, false)) })) };
+        return { hold, end: new Date(end).toISOString(), cameras: cameras.map(({ id, past_seconds, every }) => {
+          const count = Math.round(Math.min(past_seconds, window.__camLate?.[id] ?? Infinity) / every) + 1;
+          return { camera: id, name: NAMES[id], images: Array.from({ length: count }, (_x, i) => (i + 1 - count) * every * 1000).map((ms) => ({ ms, url: url(draw(KIND[id], end + ms, false)) })) };
+        }) };
       }
       if (msg.type === "alarmageddon/release_camera") {
         if (window.__camHeld === msg.hold) window.__camHeld = null;

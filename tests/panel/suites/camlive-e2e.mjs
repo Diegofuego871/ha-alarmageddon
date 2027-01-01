@@ -19,10 +19,10 @@ await Promise.all([false, true].map(async (mobile) => {
   // ----- PastVision -----
   await s.tap('.ag-camtile[data-id="camera.eingang"]');
   await live(s);
-  const box = () => s.ev(`const d=r.querySelector('${LIVE} .ag-dlg-body'); const b=d.querySelector('.ag-cam.big').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top + d.scrollTop), Math.round(b.width), Math.round(b.height)].join()`);
-  const before = await box();
+  const box = () => s.ev(`const d=r.querySelector('${LIVE} .ag-dlg-body'); const b=d.querySelector('.ag-cam.big').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top - d.getBoundingClientRect().top + d.scrollTop), Math.round(b.width), Math.round(b.height)].join()`);
+  const before = await box(); // im Fenster gemessen: am Desktop wächst es mit dem Film und bleibt in der Mitte
   check(`${tag}: unter dem Live-Bild stehen "Bild herunterladen" und "Bild in Bild", nirgends "Pause"`, await s.ev(`const d=r.querySelector('${LIVE}'); return [...d.querySelectorAll('.ag-camctl button')].map((b) => b.textContent.trim()).join() === 'Bild herunterladen,Bild in Bild' && !/Pause|Angehalten/.test(d.innerHTML)`));
-  check(`${tag}: unter den Kameras der Knopf "PastVision" mit der eingestellten Zeit, ganz zu sehen ohne zu scrollen`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="past"]'); const q=b.getBoundingClientRect(); return b.innerText.replace(/\\s+/g,' ').trim() === 'PastVision 30 Sekunden zurückdrehen und hier als Film ansehen. Das Live-Bild läuft weiter.' && q.top >= r.querySelector('${LIVE} .ag-camstrip').getBoundingClientRect().bottom && q.bottom <= innerHeight && q.height >= 44`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]')?.innerText + ' ' + r.querySelector('${LIVE} [data-cam="past"]').getBoundingClientRect().bottom`));
+  check(`${tag}: unter den Kameras der Knopf "PastVision" mit der eingestellten Zeit, ganz zu sehen ohne zu scrollen`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="past"]'); const q=b.getBoundingClientRect(); return b.innerText.replace(/\\s+/g,' ').trim() === 'PastVision 30 Sekunden zurückdrehen, bei allen Kameras zugleich, und hier als Film ansehen. Das Live-Bild läuft weiter.' && q.top >= r.querySelector('${LIVE} .ag-camstrip').getBoundingClientRect().bottom && q.bottom <= innerHeight && q.height >= 44`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]')?.innerText + ' ' + r.querySelector('${LIVE} [data-cam="past"]').getBoundingClientRect().bottom`));
   const first = await download(s, `${LIVE} [data-cam="live-save"]`);
   check(`${tag}: "Bild herunterladen" im Live-Bild`, first.startsWith("eingang-"), first);
   check(`${tag}: ein Tippen holt den Film, er steht darunter und beginnt 30 Sekunden zurück`, (await past(s)) && await s.waitFor(`const f=r.querySelector('${LIVE} .ag-film.held'); return f.querySelector('.ag-film-range').value === '0' && f.querySelector('.ag-film-ph').textContent.trim() === 'PastVision' && f.querySelector('.ag-film-at').textContent.endsWith('· −30 s')`));
@@ -51,16 +51,13 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.sim("window.__camFilmError = null");
   // Jederzeit nochmals, bis jetzt
   await s.tap(`${LIVE} [data-film-act="again"]`);
-  check(`${tag}: "Neu holen": ein neuer Film bis jetzt, der alte ist freigegeben`, await s.waitFor(`return Number(r.querySelector('${LIVE} .ag-film-range')?.value) === 0`) && (await calls(s, "hold_camera")).length === 2 && (await calls(s, "release_camera")).map((c) => c.hold).join() === "hold1");
+  check(`${tag}: "Neu holen": ein neuer Film bis jetzt, der alte ist freigegeben`, await s.waitFor(`return Number(r.querySelector('${LIVE} .ag-film-range')?.value) === 0`) && (await calls(s, "hold_cameras")).length === 2 && (await calls(s, "release_camera")).map((c) => c.hold).join() === "hold1");
   await s.tap(`${LIVE} [data-film-act="close"]`);
   check(`${tag}: geschlossen: der Knopf steht wieder da, der Server gibt die Bilder frei`, (await live(s)) && !!(await s.el(`${LIVE} [data-cam="past"]`)) && (await calls(s, "release_camera")).length === 2 && (await s.ev("return ![...r.host.film.films.values()].some((f) => f.record.held)")));
-  // Eine andere Kamera und Schliessen geben ebenso frei
-  await past(s);
-  await s.tap(`${LIVE} .ag-camth[data-id="camera.garten"]`);
-  check(`${tag}: eine andere Kamera: ihr Live-Bild, kein fremder Film, freigegeben`, (await live(s)) && (await calls(s, "release_camera")).length === 3 && await s.ev(`return r.querySelector('${LIVE} h3').textContent.trim() === 'Garten'`));
+  // Schliessen gibt ebenso frei; eine andere Kamera nicht (alle Kameras sind im Ausschnitt, seit 2.53.0: campast-e2e.mjs)
   await past(s);
   await s.ev(`r.querySelector('${LIVE}').close()`);
-  check(`${tag}: Fenster zu: freigegeben`, await s.waitFor("return !r.host.cameras.past") && (await calls(s, "release_camera")).length === 4);
+  check(`${tag}: Fenster zu: freigegeben`, await s.waitFor("return !r.host.cameras.past") && (await calls(s, "release_camera")).length === 3);
   // Der Server hat die Bilder nicht mehr (zehn Minuten vorbei)
   await s.tap('.ag-camtile[data-id="camera.eingang"]');
   await live(s);

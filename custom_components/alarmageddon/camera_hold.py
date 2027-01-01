@@ -2,11 +2,12 @@
 PastVision im Live-Fenster (2.50.0, Vorgabe des Nutzers, 2027-01-01: "jederzeit die eingestellte Zeit zurückdrehen, und erhalte dann einen Film"; in 2.49.0
 steckte das hinter einem Knopf "Pause").
 
-Der Knopf nimmt, was das Rad der Kamera gerade hat (`past_vision.py`): die eingestellte Zeit bis jetzt. Festgehalten sind dieselben Bilder im Arbeitsspeicher,
-nichts kommt auf den Datenträger. Sie fallen weg, sobald das Panel sie nicht mehr braucht (`release`), zehn Minuten nach dem letzten Zugriff oder wenn zu viele
-zugleich festgehalten sind.
+Der Knopf nimmt, was die Räder aller Kameras gerade haben (`past_vision.py`, alle zugleich seit 2.53.0): die eingestellte Zeit bis jetzt. Ein Ausschnitt (`Hold`) hat
+darum je Kamera einen Film (`Film`) und einen gemeinsamen Moment, bis zu dem alle zählen: so laufen sie im Panel nebeneinander. Festgehalten sind dieselben Bilder im
+Arbeitsspeicher, nichts kommt auf den Datenträger. Sie fallen weg, sobald das Panel sie nicht mehr braucht (`release`), zehn Minuten nach dem letzten Zugriff oder wenn
+zu viele zugleich festgehalten sind.
 
-Zum Herunterladen macht ffmpeg aus den Bildern einen Film (`async_clip`, H.264 in MP4: das spielt jedes Handy). Nur auf Knopfdruck, einer nach dem anderen und
+Zum Herunterladen macht ffmpeg aus den Bildern einer Kamera einen Film (`async_clip`, H.264 in MP4: das spielt jedes Handy). Nur auf Knopfdruck, einer nach dem anderen und
 mit zwei Kernen: daneben läuft eine Alarmanlage. ffmpeg bekommt die Bilder über die Standardeingabe, nie eine Adresse und nie einen Namen von aussen.
 """
 
@@ -15,7 +16,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from pathlib import Path
 import re
@@ -36,24 +37,36 @@ from .past_vision import Frame
 
 _LOGGER = logging.getLogger(__name__)
 
-_IMAGE = re.compile(r"\A[0-9]{1,5}\Z")
+_NUMBER = re.compile(r"\A[0-9]{1,5}\Z")
 CLIP = "film.mp4"
 CLIP_MAX = 1200  # Bilder des Films: 5 Minuten im Takt von 0.25 s
 
 
 @dataclass
-class Hold:
-    """Ein festgehaltener Ausschnitt; unveränderlich, darum gilt die Nummer eines Bilds für immer."""
+class Film:
+    """Die Bilder einer Kamera in einem Ausschnitt und die Videodatei daraus."""
 
-    hold_id: str
     camera: str
     frames: list[Frame]
     clip: asyncio.Task[bytes | None] | None = None
+
+
+@dataclass
+class Hold:
+    """Ein festgehaltener Ausschnitt aller Kameras; unveränderlich, darum gelten die Nummern von Kamera und Bild für immer."""
+
+    hold_id: str
+    films: list[Film]
     unsub: Callable[[], None] | None = None
 
     @property
     def size(self) -> int:
-        return sum(len(f.data) for f in self.frames)
+        return sum(len(f.data) for film in self.films for f in film.frames)
+
+    @property
+    def end(self) -> datetime:
+        """Das neueste Bild überhaupt: von hier zählen alle Kameras zurück, sonst liefen sie nicht nebeneinander."""
+        return max(film.frames[-1].when for film in self.films)
 
 
 class CameraHolds:
@@ -65,9 +78,9 @@ class CameraHolds:
         self._clips = asyncio.Lock()  # ein Film nach dem anderen
 
     @callback
-    def hold(self, camera: str, frames: list[Frame]) -> Hold:
-        """Festhalten. Werden es zu viele oder zu grosse, fällt der älteste Ausschnitt weg: der Speicher bleibt begrenzt."""
-        hold = Hold(secrets.token_hex(16), camera, frames)
+    def hold(self, cameras: dict[str, list[Frame]]) -> Hold:
+        """Festhalten: Kamera und ihre Bilder. Werden es zu viele oder zu grosse, fällt der älteste Ausschnitt weg: der Speicher bleibt begrenzt."""
+        hold = Hold(secrets.token_hex(16), [Film(camera, frames) for camera, frames in cameras.items()])
         while self.holds and (len(self.holds) >= CAMERA_HELD_MAX or sum(h.size for h in self.holds.values()) + hold.size > ring_total()):
             self.release(next(iter(self.holds)))
         self.holds[hold.hold_id] = hold
@@ -95,36 +108,38 @@ class CameraHolds:
                 continue
             if hold.unsub is not None:
                 hold.unsub()
-            if hold.clip is not None:
-                hold.clip.cancel()
+            for film in hold.films:
+                if film.clip is not None:
+                    film.clip.cancel()
 
     @callback
-    def listing(self, hold: Hold) -> list[dict[str, str | int]]:
-        """Die Bilder für das Panel: Abstand zum letzten (Millisekunden, negativ) und eine signierte Adresse."""
-        end = hold.frames[-1].when
+    def listing(self, hold: Hold, number: int) -> list[dict[str, str | int]]:
+        """Die Bilder einer Kamera für das Panel: Abstand zum gemeinsamen Ende (Millisekunden, negativ) und eine signierte Adresse."""
+        end = hold.end
+        base = f"{CAMERA_HELD_URL}/{hold.hold_id}/{number}"
         return [
-            {"ms": round((f.when - end).total_seconds() * 1000), "url": async_sign_path(self.hass, f"{CAMERA_HELD_URL}/{hold.hold_id}/{i}", timedelta(seconds=CAMERA_URL_VALID))}
-            for i, f in enumerate(hold.frames)
+            {"ms": round((f.when - end).total_seconds() * 1000), "url": async_sign_path(self.hass, f"{base}/{i}", timedelta(seconds=CAMERA_URL_VALID))}
+            for i, f in enumerate(hold.films[number].frames)
         ]
 
-    async def async_clip(self, hold: Hold) -> bytes | None:
-        """Der Film eines Ausschnitts. Wer zweimal tippt, wartet auf denselben; bricht der Browser ab, läuft er zu Ende."""
-        if hold.clip is None or (hold.clip.done() and (hold.clip.cancelled() or hold.clip.result() is None)):
-            hold.clip = self.hass.async_create_background_task(self._clip(hold), f"alarmageddon camera film {hold.camera}")
+    async def async_clip(self, film: Film) -> bytes | None:
+        """Die Videodatei einer Kamera. Wer zweimal tippt, wartet auf dieselbe; bricht der Browser ab, läuft sie zu Ende."""
+        if film.clip is None or (film.clip.done() and (film.clip.cancelled() or film.clip.result() is None)):
+            film.clip = self.hass.async_create_background_task(self._clip(film), f"alarmageddon camera film {film.camera}")
         try:
-            return await asyncio.shield(hold.clip)
+            return await asyncio.shield(film.clip)
         except asyncio.CancelledError:
-            if hold.clip.cancelled():
+            if film.clip.cancelled():
                 return None  # inzwischen freigegeben
             raise
 
-    async def _clip(self, hold: Hold) -> bytes | None:
+    async def _clip(self, film: Film) -> bytes | None:
         async with self._clips:
             binary = getattr(self.hass.data.get("ffmpeg"), "binary", None) or "ffmpeg"
             try:
-                return await async_clip(self.hass, binary, hold.frames)
+                return await async_clip(self.hass, binary, film.frames)
             except Exception:  # noqa: BLE001 - der Film ist Zusatz; die einzelnen Bilder bleiben
-                _LOGGER.exception("The film of %s could not be created", hold.camera)
+                _LOGGER.exception("The film of %s could not be created", film.camera)
                 return None
 
 
@@ -195,27 +210,30 @@ def _remove(target: Path) -> None:
 
 
 class CameraHeldView(HomeAssistantView):
-    """Ein Bild oder der Film eines festgehaltenen Ausschnitts, nur für Administratoren. Die Kennung ist zufällig, ein Bild nennt nur seine Nummer."""
+    """Ein Bild oder der Film einer Kamera eines festgehaltenen Ausschnitts, nur für Administratoren. Die Kennung ist zufällig, Kamera und Bild sind nur Nummern."""
 
-    url = CAMERA_HELD_URL + "/{hold_id}/{name}"
+    url = CAMERA_HELD_URL + "/{hold_id}/{camera}/{name}"
     name = "api:alarmageddon:camera_held"
     requires_auth = True
 
-    async def get(self, request: web.Request, hold_id: str, name: str) -> web.Response:
+    async def get(self, request: web.Request, hold_id: str, camera: str, name: str) -> web.Response:
         if not is_admin(request):
             return web.json_response({"error": "unauthorized"}, status=401)
         holds: CameraHolds | None = request.app[KEY_HASS].data.get(DATA_CAMERA_HOLDS)
         hold = holds.get(hold_id) if holds is not None else None
         if hold is None:
             return web.json_response({"error": "gone"}, status=404)
+        if not _NUMBER.match(camera) or int(camera) >= len(hold.films):
+            return web.Response(status=404)
+        film = hold.films[int(camera)]
         if name == CLIP:
-            data = await holds.async_clip(hold)
+            data = await holds.async_clip(film)
             if data is None:
                 return web.json_response({"error": "no_film"}, status=503)
             return web.Response(body=data, content_type="video/mp4", headers={**HEADERS, "Cache-Control": "private, no-store"})
-        if not _IMAGE.match(name) or int(name) >= len(hold.frames):
+        if not _NUMBER.match(name) or int(name) >= len(film.frames):
             return web.Response(status=404)
-        data = hold.frames[int(name)].data
+        data = film.frames[int(name)].data
         return web.Response(body=data, content_type=MIME[image_ext(data) or "jpg"], headers={**HEADERS, "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
 
 

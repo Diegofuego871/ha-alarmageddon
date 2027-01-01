@@ -2955,6 +2955,7 @@ export const TEXTS = {
   camPipNone: "Questa telecamera non fornisce un video che questo browser possa riprodurre.",
   camPipLost: "La finestra piccola si è chiusa: non arrivavano più immagini.",
   camPastText: "Torna indietro di {time} e guardalo qui come filmato. L'immagine dal vivo continua.",
+  camPastTextAll: "Torna indietro di {time} su tutte le telecamere insieme e guardalo qui come filmato. L'immagine dal vivo continua.",
   camPastOff: "In questo momento non ricorda nulla di questa telecamera. Si imposta in Configurazione › Sistema d'allarme › Telecamere.",
   camPastAgain: "Recupera di nuovo",
   camPastGone: "Questo filmato non c'è più. Recuperalo di nuovo.",

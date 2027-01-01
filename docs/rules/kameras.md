@@ -39,7 +39,9 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 - **PastVision im Live-Bild (seit 2.50.0, in 2.49.0 hinter "Pause", `camera_hold.py`):** auf einen Tipp hält der Server fest, was das Rad gerade hat, höchstens `CAMERA_HELD_MAX` Ausschnitte zugleich, `CAMERA_HELD_KEEP`
   Sekunden ohne Zugriff, nur im Arbeitsspeicher, nur für Administratoren, die Kennung zufällig. Der Film (`film.mp4`) entsteht erst beim Herunterladen mit ffmpeg aus diesen Bildern,
   ohne Adresse der Kamera, einer nach dem anderen, mit zwei Kernen und höchstens `CAMERA_CLIP_TIMEOUT` lang: daneben läuft eine Alarmanlage. Nur dieser Film liegt dabei kurz in einem
-  temporären Ordner (MP4 braucht eine Datei) und ist danach sofort gelöscht.
+  temporären Ordner (MP4 braucht eine Datei) und ist danach sofort gelöscht. **Seit 2.53.0 ist ein Ausschnitt eine Gruppe mit allen Kameras** (`past_films`, jede Kamera einmal, auch aus anderen Anlagen), zählt
+  einmal gegen `CAMERA_HELD_MAX`, und hat je Kamera einen eigenen Film. In der Adresse steht die Nummer der Kamera, nie ihre Kennung. Dazu gehört nur, was PastVision behält (`PastVision.kept`): nie ein Rad nur für das
+  Live-Bild, nie das eine alte Bild einer ausgefallenen Kamera. Das Signieren der Adressen gibt nach jeder Kamera ab (`asyncio.sleep(0)`), sonst hielten viele Kameras einen Alarm auf.
 - **Ein Fehler des Rads zählt nie als Fehler der Überwachung**, ein gutes Bild des Rads zählt als gut (`_good`). Eine ausgeschaltete Kamera
   (Privatsphäre, `is_on`) ist nie ein Fehler.
 - **Kamera mit Batterie** (`battery_of`): Überwachung und PastVision sind beim Hinzufügen aus, der Server entscheidet (fehlen `check` und `past` im Befehl).
@@ -66,7 +68,14 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   `#ag-camlist` mit den zwei Reitern "Kameras" und "Einstellungen"; die Einstellungen haben dort einen eigenen Entwurf mit eigenem "Speichern" (`_setSave`), nie den der Seite.
 - **Eigener Knopf "PastVision" (seit 2.50.0, Vorgabe des Nutzers 2027-01-01: "nicht in der Pause", "Post-Vision"; "Pause" gibt es nicht mehr, das Wort steht nirgends):** unter der Reihe der Kameras.
   Ein Tipp dreht jederzeit die eingestellte Zeit zurück und zeigt sie dort unten als Film (`camfilm.held`, beginnt beim ältesten Bild), zum Abspielen und Herunterladen; das Live-Bild läuft
-  weiter. "Neu holen", Schliessen und eine andere Kamera geben die Bilder auf dem Server frei.
+  weiter. "Neu holen" und Schliessen geben die Bilder auf dem Server frei (bis 2.52.0 auch eine andere Kamera).
+- **PastVision läuft bei allen Kameras zugleich (seit 2.53.0, Wunsch des Nutzers 2027-01-01: "sollen alle Kameras gespeichert werden. Im grossen Bild ist die jeweils gewählte Kamera zu sehen, klein läuft es aber
+  parallel auch bei den anderen Kameras mit. Exportiert wird immer die gerade gewählte Kamera"):** ein Tipp holt mit `hold_cameras` einen Ausschnitt mit allen Kameras, alle zählen vom selben Ende (`camera_hold.Hold.end`).
+  Der Film gibt den Moment vor (`pastAt`), die kleinen Bilder (`_tiles`) zeigen das neueste Bild davor, höchstens zwei laden zugleich und mit wenig Vorrang; das grosse Bild wartet nie auf sie. Hat eine Kamera zu dem
+  Moment keines, steht "Kein Bild", nie ein Bild von einer anderen Zeit. Solange der Film offen ist, tragen sie das Zeichen von PastVision und fragen nicht nach dem Bild von jetzt.
+- **Kamera wechseln behält alles:** Ausschnitt, Moment, Tempo und Abspielen bleiben, nichts springt, der Streifen bleibt dasselbe Element (`_renderLive` mit festem Gerüst). Eine Kamera ohne Bilder ist nie eine
+  Sackgasse: Hinweis, "Neu holen", "Schliessen". Herunterladen gilt immer für die Kamera beim Antippen, auch wenn man danach wechselt (`film.saving` je Kamera).
+- **Keine Sensoren im Live-Fenster (seit 2.53.0, Vorgabe des Nutzers 2027-01-01: "Streich das bitte aus dieser Live-Ansicht raus"):** keine Pillen zum Zustand der zugehörigen Sensoren.
 - **Zeichen von PastVision (seit 2.50.0, Wunsch des Nutzers 2027-01-01):** überall `pastVision`, eine Kamera mit ausgesparter Sanduhr; `history` heisst im Panel "Verlauf" und steht nie für PastVision.
 - **Einstellungen in Kapiteln (seit 2.50.0, Vorgabe des Nutzers 2027-01-01):** Titel mit Strich davor (`.ag-chap-t`); alles zum Film steht bei PastVision. Die Grafik
   (`.ag-camline`) ist immer zu sehen, im "i" steht nur der Text.
@@ -96,8 +105,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 
 ## Prüfen
 
-- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, `test_camera_order.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" "Kamerabilder ans Handy" und "Reihenfolge der Kameras" in `scripts/mutation_check.py`,
-  Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs` und `camlive-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
+- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, `test_camera_order.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" "Kamerabilder ans Handy", "Reihenfolge der Kameras" und "PastVision aller Kameras" in `scripts/mutation_check.py`,
+  Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs`, `camlive-e2e.mjs` und `campast-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
 - Nicht am echten Gerät geprüft (Stand 2.51.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf

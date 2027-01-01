@@ -1317,7 +1317,7 @@
     }
     const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
     // PastVision im Live-Fenster gehört zu keiner Anlage (die Kamera kann in mehreren stehen), der Videostream zu Home Assistant
-    if (/^(alarmageddon\/(hold|release)_camera|camera\/.+)$/.test(msg.type)) return CAMS.command(msg);
+    if (/^(alarmageddon\/(hold_cameras|release_camera)|camera\/.+)$/.test(msg.type)) return CAMS.command(msg);
     if (!sys) throw err("not_found");
     if (msg.type === "alarmageddon/wizard") {
       // Wie settings.async_set_wizard

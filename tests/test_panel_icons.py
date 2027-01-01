@@ -106,7 +106,7 @@ def test_pastvision_has_its_own_icon() -> None:
     """PastVision trägt überall dasselbe Zeichen (2.50.0, Wunsch des Nutzers 2027-01-01): eine Kamera mit Sanduhr, nie mehr die Uhr mit Pfeil (`history`), die im Panel "Verlauf" heisst."""
     common = (PANEL / "common.js").read_text(encoding="utf-8")
     assert re.search(r'^  pastVision: `<path fill="currentColor" fill-rule="evenodd" d="', common, re.M)
-    for name, count in (("cameras.js", 4), ("camfilm.js", 1)):
+    for name, count in (("cameras.js", 5), ("camfilm.js", 1)):
         text = (PANEL / name).read_text(encoding="utf-8")
         assert text.count('"pastVision"') == count, name
         assert '"history"' not in text, name

@@ -4010,7 +4010,6 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f2f2; --ag-text2: #b5b5b5; --ag-divider: rgba(255,255,255,.14); --ag-success: #7bc67e; --ag-error: #ff7a72; --ag-warning-text: #ffb74d; --ag-cam: #4fb3bf; background: #0c0c0c; color: #f2f2f2; }
 #ag-camlive .ag-tint-cams { --ag-tint: #4fb3bf; }
 :host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1180px, calc(100vw - 32px), calc((100dvh - 430px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); }
-#ag-camlive .ag-campill:not(.ok):not(.err):not(.warn) { background: rgba(255,255,255,.12); color: #e4e4e4; }
 /* PastVision im Live-Fenster (2.50.0): ein Knopf über die ganze Breite, danach an derselben Stelle der Film. Knöpfe unter dem Live-Bild */
 .ag-campast { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ag-divider); border-radius: 18px; padding: 14px; background: rgba(255,255,255,.05); color: var(--ag-text); }
 .ag-campast > .ag-film-h { margin-bottom: 12px; }
@@ -4035,6 +4034,12 @@ section.ag-campast { border: 0; border-radius: 0; padding: 4px 0 0; background: 
 :host(:not([narrow])) .ag-film.held .ag-film-ths { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .ag-camstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 :host([narrow]) .ag-camstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-camothers { display: grid; gap: 12px; scroll-margin-top: 32px; } .ag-camothers:empty { display: none; }
+/* Die kleinen Bilder laufen mit dem Film von PastVision mit: sein Zeichen und seine Farbe, damit sie niemand für das Bild von jetzt hält */
+.ag-camth .ag-cam-b.past { left: 6px; top: 6px; width: 26px; height: 26px; padding: 0; justify-content: center; background: #00727d; }
+.ag-cam.none { background: #1a1d20; } .ag-cam.none > img { visibility: hidden; } .ag-cam.none > .ag-cam-msg { color: #cfd8dc; }
+.ag-film-void { border: 1px solid var(--ag-divider); box-sizing: border-box; } .ag-film-void > .ag-cam-msg { padding: 0 24px; color: var(--ag-text2); line-height: 1.45; } .ag-film.held .ag-film-void + .ag-film-btns { margin: 12px 0 0; }
+.ag-campast-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-camth { padding: 0; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: transparent; cursor: pointer; display: block; min-width: 0; }
 .ag-camth.on { border-color: var(--ag-primary); }
 .ag-camth > .ag-cam { border-radius: 0; }

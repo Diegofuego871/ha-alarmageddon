@@ -87,9 +87,9 @@ for (const mobile of [false, true]) {
   const live = await s.sim("return window.__camFetches.filter((f) => f.query.startsWith('?after='))");
   check(`${tag}: das Live-Bild fragt nach jedem neuen (?after=), nur für diese Kamera`, live.length >= 3 && live.every((f) => f.id === "camera.eingang"), JSON.stringify(live.slice(0, 5)));
   check(`${tag}: dahinter ruhen die Kacheln der Übersicht`, (await s.ev("return [...r.host.cameras._seen().seen.keys()].length")) <= 4);
-  check(`${tag}: Zustand der zugehörigen Sensoren`, await s.ev("return [...r.querySelectorAll('#ag-camlive [data-cam-states] .ag-campill')].map((p) => p.textContent.trim()).join() === 'Haustür zu,Fenster Bad zu'"));
   await s.sim('window.__setState("binary_sensor.haustuer", "on")');
-  check(`${tag}: geht die Tür auf, wird ihre Pille rot`, await s.waitFor("const p=r.querySelector('#ag-camlive [data-cam-states] .ag-campill'); return p.classList.contains('err') && p.textContent.trim() === 'Haustür offen'"));
+  await s.page.waitForTimeout(900);
+  check(`${tag}: keine Pillen der Sensoren im Live-Fenster, auch nicht von einer offenen Tür (Wunsch des Nutzers 2027-01-01)`, await s.ev("const d=r.querySelector('#ag-camlive'); return !d.querySelector('.ag-campill, .ag-campills') && !d.textContent.includes('Haustür')"));
   await s.tap('#ag-camlive .ag-camth[data-id="camera.garten"]');
   check(`${tag}: eine andere Kamera im Streifen wählen`, await s.waitFor("const d=r.querySelector('#ag-camlive'); return d.querySelector('h3').textContent.trim() === 'Garten' && d.querySelector('.ag-camth.on').dataset.id === 'camera.garten' && d.querySelectorAll('.ag-camth').length === 4"));
   await s.ev("r.querySelector('#ag-camlive').close()");

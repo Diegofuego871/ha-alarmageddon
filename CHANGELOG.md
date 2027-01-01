@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.53.0] - 2027-01-01
+
+PastVision in the live image shows all cameras at once.
+
+### Added
+
+- **PastVision with all cameras:** a tap on "PastVision" in the live image now holds the last seconds of every camera PastVision runs for. The chosen camera plays large, and the small images under "All cameras" run along at the same moment while you play, step or drag the slider. Tap another one and the large image shows it at the same point and keeps playing. "Download image" and "Download film" always apply to the chosen camera.
+
+### Changed
+
+- **Small images with a sign:** while the film is open they carry the sign of PastVision. If a camera has no image at that moment, it says "No image", never one from another moment.
+
+### Removed
+
+- **State of the sensors in the live image:** the labels of the assigned sensors are no longer below the live image. You see and change which sensors belong to a camera under Configuration › Alarm system › Cameras and in the sensor view.
+
 ## [2.52.0] - 2027-01-01
 
 Sort your cameras, and tidier PastVision settings.
@@ -4967,6 +4983,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0
 [2.49.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.49.0

@@ -35,7 +35,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
-from homeassistant.util import dt as dt_util, slugify
+from homeassistant.util import slugify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -166,7 +166,7 @@ from .const import (
 )
 from . import battery_guard
 from .camera_hold import get_holds
-from .cameras import CameraError, camera_names, cameras_of, engine_of, only_sorted, settings_of as camera_settings_of
+from .cameras import CameraError, camera_names, cameras_of, only_sorted, past_films, settings_of as camera_settings_of
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
@@ -223,7 +223,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delete_recording_images)
     websocket_api.async_register_command(hass, ws_save_cameras)
     websocket_api.async_register_command(hass, ws_test_camera)
-    websocket_api.async_register_command(hass, ws_hold_camera)
+    websocket_api.async_register_command(hass, ws_hold_cameras)
     websocket_api.async_register_command(hass, ws_release_camera)
     websocket_api.async_register_command(hass, ws_alarm_seen)
     websocket_api.async_register_command(hass, ws_incident_seen)
@@ -1907,20 +1907,21 @@ async def ws_test_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -
     connection.send_result(msg["id"], {"ok": True, "targets": sent})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/hold_camera", vol.Required("camera"): vol.All(str, vol.Length(max=210))})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/hold_cameras"})
 @websocket_api.require_admin
-@callback
-def ws_hold_camera(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """PastVision im Live-Fenster (2.50.0): die Bilder, die es von dieser Kamera gerade hat, bleiben abrufbar, bis das Panel sie freigibt."""
-    if (engine := engine_of(hass, msg["camera"])) is None:
-        connection.send_error(msg["id"], "not_found", "No such camera")
-        return
-    if not (frames := engine.vision.since(msg["camera"], dt_util.utc_from_timestamp(0))):
+@websocket_api.async_response
+async def ws_hold_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """PastVision im Live-Fenster (2.50.0): was es gerade hat, von allen Kameras zugleich (2.53.0), bleibt abrufbar, bis das Panel es freigibt."""
+    if not (films := past_films(hass)):
         connection.send_error(msg["id"], "camera_empty", "No images yet")
         return
     holds = get_holds(hass)
-    hold = holds.hold(msg["camera"], frames)
-    connection.send_result(msg["id"], {"hold": hold.hold_id, "camera": hold.camera, "name": notify_name(hass, hold.camera), "end": frames[-1].when.isoformat(), "images": holds.listing(hold)})
+    hold = holds.hold(films)
+    cameras = []
+    for index, film in enumerate(hold.films):
+        cameras.append({"camera": film.camera, "name": notify_name(hass, film.camera), "images": holds.listing(hold, index)})
+        await asyncio.sleep(0)  # jede Adresse ist signiert, bei vielen Kameras Tausende: dazwischen kommt alles andere an die Reihe, auch ein Alarm
+    connection.send_result(msg["id"], {"hold": hold.hold_id, "end": hold.end.isoformat(), "cameras": cameras})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/release_camera", vol.Required("hold"): vol.All(str, vol.Length(max=64))})

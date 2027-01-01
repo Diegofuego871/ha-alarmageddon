@@ -5,8 +5,9 @@
 // Das Protokoll zeichnet sich während eines Alarms jede Sekunde neu. Der Film ist darum ein eigenes, bleibendes Element je Alarm: das Protokoll schreibt nur
 // eine leere Stelle (`slot`), `mount` hängt ihn danach wieder hinein. So läuft er weiter, und das Bild verschwindet nie.
 //
-// Derselbe Film zeigt, was PastVision im Live-Fenster geholt hat (`held`, 2.50.0): gezählt wird bis zum Moment des Holens, er beginnt ganz vorn. Das Fenster
-// gehört cameras.js; zum Herunterladen macht der Server daraus eine Videodatei.
+// Derselbe Film zeigt, was PastVision im Live-Fenster geholt hat (`held`, 2.50.0, alle Kameras zugleich seit 2.53.0): gezählt wird bis zum Moment des Holens, er
+// beginnt ganz vorn. Das Fenster gehört cameras.js: dort wählen die kleinen Bilder die Kamera und zeigen denselben Moment (`pastAt`). Zum Herunterladen macht der
+// Server aus der gewählten eine Videodatei.
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, errText, inOrder } = await import(`./common.js${V}`);
@@ -73,16 +74,24 @@ export class FilmUi {
     this.films.delete(id);
   }
 
-  // Was PastVision im Live-Fenster geholt hat; gibt sein Element zurück. Zuerst steht das älteste Bild da: so weit ist zurückgedreht
-  held(held) {
+  // Was PastVision im Live-Fenster geholt hat, mit der dort gewählten Kamera; gibt sein Element zurück. Zuerst steht das älteste Bild da: so weit ist zurückgedreht
+  held(held, camera) {
     const fresh = !this.films.has(held.hold);
-    const film = this._film({ id: held.hold, start: held.end, end: held.end, images: held.images.length, held: true });
+    const film = this._film({ id: held.hold, start: held.end, end: held.end, held: true });
     if (fresh) {
-      Object.assign(film, { cams: [{ camera: held.camera, name: held.name, images: held.images }], cam: held.camera, count: held.images.length, loaded: Date.now() });
+      Object.assign(film, { cams: held.cameras, cam: camera, loaded: Date.now(), ms: Math.min(...held.cameras.map((c) => c.images[0].ms)) });
       film.el.classList.add("held");
       this._render(film);
-    }
+    } else if (film.cam !== camera) this._switch(film, camera);
     return film.el;
+  }
+
+  // Eine andere Kamera zum selben Zeitpunkt; läuft der Film, läuft er dort weiter
+  _switch(film, camera) {
+    film.cam = camera;
+    film.i = this._near(film, film.ms);
+    this._render(film);
+    if (film.playing) this._step(film);
   }
 
   _film(record) {
@@ -90,7 +99,7 @@ export class FilmUi {
       const el = this.host.ownerDocument.createElement("section");
       el.className = "ag-film";
       el.dataset.film = record.id;
-      this.films.set(record.id, { record, phases: [], el, cams: null, cam: "", i: 0, loaded: 0, at: 0, count: -1, busy: false, error: "", touched: false, playing: false, timer: 0, ready: new Map() });
+      this.films.set(record.id, { record, phases: [], el, cams: null, cam: "", i: 0, ms: 0, loaded: 0, at: 0, count: -1, busy: false, error: "", touched: false, playing: false, timer: 0, ready: new Map(), saving: new Set() });
     }
     return this.films.get(record.id);
   }
@@ -203,6 +212,14 @@ export class FilmUi {
     const { held } = film.record;
     const title = held ? "" : `<div class="ag-film-h">${ic("imgs", 22)}<b>${esc(t("camImagesTitle"))}</b>${film.cams?.length ? this.host._segHtml(`film-${film.record.id}`, film.cams.map((c) => [c.camera, `${this.host.cameras.nameThen(c.camera, c.name)} · ${c.images.length}`, "cctv"]), film.cam, `data-film-act="cam" data-v`, "small ag-filmcams") : ""}</div>`;
     const shots = this._shots(film);
+    const btn = (act, icon, label, off = false) => `<button type="button" class="ag-btn" data-film-act="${act}" ${off ? "disabled" : ""}>${ic(icon, 18)}${esc(label)}</button>`;
+    const heldBtns = held ? btn("again", "refresh", t("camPastAgain")) + btn("close", "close", t("close")) : "";
+    if (!shots.length && held) {
+      // Diese Kamera hat keine Bilder (PastVision ist für sie aus), die anderen schon: der Ausschnitt bleibt, ein Tipp auf eine andere zeigt ihn wieder
+      film.el.innerHTML = `<div class="ag-cam ag-film-void"><span class="ag-cam-msg">${ic("cctvOff", 26)}<span>${esc(this.host.cameras.pastNone())}</span></span></div><div class="ag-btnrow ag-film-btns">${heldBtns}</div>`;
+      this.host.cameras.pastAt(film.ms);
+      return;
+    }
     if (!shots.length) {
       if (!film.cams && !film.error) loaderStart(this.host._root, this.host);
       film.el.innerHTML = `${title}<div class="ag-film-none">${film.error ? `<span class="ag-t2">${esc(t("camImagesError", { message: film.error }))}</span><button type="button" class="ag-btn" data-film-act="retry">${ic("refresh", 18)}${esc(t("camRetry"))}</button>`
@@ -212,8 +229,9 @@ export class FilmUi {
     const act = (name, icon, label, cls = "") => `<button type="button" class="ag-iconbtn ag-film-b ${cls}" data-film-act="${name}" title="${esc(label)}" aria-label="${esc(label)}">${ic(icon, name === "play" ? 26 : 22)}</button>`;
     const thumbs = this._thumbs(film).map((i) => `<button type="button" class="ag-film-th" data-film-act="go" data-i="${i}" data-phase="${this._phase(film, shots[i].ms)}" aria-label="${esc(this._off(shots[i].ms, held))}"><img src="${esc(shots[i].url)}" alt="" loading="lazy" decoding="async" draggable="false"><span>${esc(this._off(shots[i].ms, held))}</span></button>`).join("");
     // Im Live-Fenster stehen die Knöpfe gleich unter dem Schieber, im Protokoll unter den Vorschaubildern
-    const btns = `<div class="ag-btnrow ag-film-btns"><button type="button" class="ag-btn" data-film-act="load">${ic("download", 18)}${esc(t("camLoad"))}</button>${
-          held ? `<button type="button" class="ag-btn" data-film-act="film" ${shots.length < 2 || film.saving ? "disabled" : ""}>${ic("download", 18)}${esc(t(film.saving ? "camFilmBusy" : "camFilmLoad"))}</button><button type="button" class="ag-btn" data-film-act="again">${ic("refresh", 18)}${esc(t("camPastAgain"))}</button><button type="button" class="ag-btn" data-film-act="close">${ic("close", 18)}${esc(t("close"))}</button>` : film.record.end ? `<button type="button" class="ag-btn ag-inc-del" data-film-act="del">${ic("trash", 18)}${esc(t("camImagesDelete"))}</button>` : ""}</div>`;
+    const saving = film.saving.has(film.cam);
+    const btns = `<div class="ag-btnrow ag-film-btns">${btn("load", "download", t("camLoad"))}${
+          held ? btn("film", "download", t(saving ? "camFilmBusy" : "camFilmLoad"), shots.length < 2 || saving) + heldBtns : film.record.end ? `<button type="button" class="ag-btn ag-inc-del" data-film-act="del">${ic("trash", 18)}${esc(t("camImagesDelete"))}</button>` : ""}</div>`;
     const speeds = this.host._segHtml(`filmspeed-${film.record.id}`, SPEEDS.map((v) => [String(v), `${v}×`]), String(this.speed), 'data-film-act="speed" data-v', "small ag-filmspeed");
     film.el.innerHTML = `${title}<div class="ag-film-main"><div class="ag-film-l">
         <div class="ag-cam ag-film-img"><img alt="" draggable="false"><span class="ag-film-ph"></span><span class="ag-cam-b bl ag-film-at"></span>${fullBtn(t("camFull"), 'data-film-act="full"')}</div>
@@ -231,6 +249,7 @@ export class FilmUi {
     const el = film.el;
     const img = el.querySelector(".ag-film-img > img");
     if (!shot || !img) return;
+    film.ms = shot.ms;
     if (img.getAttribute("src") !== shot.url) {
       img.onerror = () => this._broken(film);
       img.src = shot.url;
@@ -253,6 +272,7 @@ export class FilmUi {
     for (const b of el.querySelectorAll(".ag-film-th")) b.classList.toggle("on", Number(b.dataset.i) === near);
     el.querySelector('[data-film-act="prev"]').disabled = film.i === 0;
     el.querySelector('[data-film-act="next"]').disabled = film.i === shots.length - 1;
+    if (film.record.held) this.host.cameras.pastAt(shot.ms);
   }
 
   _broken(film) {
@@ -371,14 +391,8 @@ export class FilmUi {
         if (f.playing) this._step(f);
       }
       this.host._placePills();
-    } else if (act === "cam") {
-      // Eine andere Kamera zum selben Zeitpunkt; läuft der Film, läuft er dort weiter
-      const ms = this._shots(film)[film.i]?.ms ?? 0;
-      film.cam = el.dataset.v;
-      film.i = this._near(film, ms);
-      this._render(film);
-      if (film.playing) this._step(film);
-    } else if (act === "retry") {
+    } else if (act === "cam") this._switch(film, el.dataset.v);
+    else if (act === "retry") {
       film.at = 0;
       film.error = "";
       film.count = -1;
@@ -431,22 +445,24 @@ export class FilmUi {
     return `${camera.slice(7)}-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
   }
 
-  // Die Videodatei zu PastVision im Live-Fenster: der Server erstellt sie erst jetzt, das dauert je nach Rechner und Länge
+  // Die Videodatei zu PastVision im Live-Fenster, von der gewählten Kamera: der Server erstellt sie erst jetzt, das dauert je nach Rechner und Länge. Wer
+  // inzwischen eine andere ansieht, bekommt trotzdem die, bei der er getippt hat
   async _saveFilm(film) {
-    if (film.saving) return;
-    film.saving = true;
+    const { cam } = film;
+    if (film.saving.has(cam)) return;
+    const first = new Date(new Date(film.record.start).getTime() + this._shots(film)[0].ms);
+    film.saving.add(cam);
     this._render(film);
     try {
-      const res = await this.host._hass.fetchWithAuth(`${HELD_URL}${film.record.id}/film.mp4`);
+      const res = await this.host._hass.fetchWithAuth(`${HELD_URL}${film.record.id}/${film.cams.findIndex((c) => c.camera === cam)}/film.mp4`);
       if (!res.ok) throw { code: (await res.json().catch(() => ({}))).error || "failed" };
-      const first = new Date(new Date(film.record.start).getTime() + this._shots(film)[0].ms);
-      this.host.log._download(`${this._file(film.cam, first)}.mp4`, await res.blob(), "video/mp4");
+      this.host.log._download(`${this._file(cam, first)}.mp4`, await res.blob(), "video/mp4");
     } catch (err) {
       if (err?.code === "gone") {
         if (this.films.get(film.record.id) === film) this.host.cameras.pastClose(true);
       } else this.host._toast(this._t("camFilmFail"));
     } finally {
-      film.saving = false;
+      film.saving.delete(cam);
       if (this.films.get(film.record.id) === film) this._render(film);
     }
   }

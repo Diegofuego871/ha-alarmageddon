@@ -181,6 +181,14 @@ class PastVision:
         wheel = self.wheels.get(entity_id)
         return [f for f in wheel.frames if f.when > after] if wheel is not None else []
 
+    def kept(self, entity_id: str, now: datetime) -> list[Frame]:
+        """
+        Was PastVision von dieser Kamera bereithält: nur solange ihr Rad zurückschaut (nicht bloss fürs Live-Bild), und nie das eine alte Bild, das von einer
+        längst ausgefallenen Kamera übrig ist.
+        """
+        wheel = self.wheels.get(entity_id)
+        return self.since(entity_id, now - timedelta(seconds=wheel.keep + 2 * wheel.every)) if wheel is not None and wheel.keep else []
+
     def gap(self, entity_id: str) -> float | None:
         """Der echte Takt: so viele Sekunden lagen zuletzt zwischen zwei Bildern. Er kann schlechter sein als eingestellt, wenn die Kamera nicht mehr liefert."""
         frames = list(self.wheels[entity_id].frames)[-GAP_FRAMES - 1:] if entity_id in self.wheels else []

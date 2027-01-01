@@ -694,10 +694,22 @@ class CameraEngine:
 
 
 @callback
+def _engines(hass: HomeAssistant) -> list[CameraEngine]:
+    return [e.runtime_data.cameras for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.runtime_data.cameras is not None]
+
+
+@callback
 def engine_of(hass: HomeAssistant, entity_id: str) -> CameraEngine | None:
     """Die erste geladene Anlage, zu der diese Kamera gehört; None: keine, dann gibt es auch kein Bild."""
-    engines = [e.runtime_data.cameras for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.runtime_data.cameras is not None]
-    return next((e for e in engines if any(c["entity_id"] == entity_id for c in e.cameras)), None)
+    return next((e for e in _engines(hass) if any(c["entity_id"] == entity_id for c in e.cameras)), None)
+
+
+@callback
+def past_films(hass: HomeAssistant) -> dict[str, list[Frame]]:
+    """Was PastVision in diesem Moment von jeder Kamera aller Anlagen bereithält (2.53.0). Ohne `await`: nur so zeigen alle denselben Zeitraum."""
+    now = dt_util.utcnow()
+    kept = {c["entity_id"]: engine.vision.kept(c["entity_id"], now) for engine in _engines(hass) for c in engine.cameras}
+    return {entity_id: frames for entity_id, frames in kept.items() if frames}
 
 
 async def async_live(hass: HomeAssistant, entity_id: str, after: datetime, once: bool) -> tuple[str, tuple[datetime, bytes] | None]:

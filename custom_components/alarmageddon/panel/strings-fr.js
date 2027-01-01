@@ -2956,6 +2956,7 @@ export const TEXTS = {
   camPipNone: "Cette caméra ne fournit pas de vidéo que ce navigateur puisse lire.",
   camPipLost: "La petite fenêtre s’est fermée : plus aucune image n’arrivait.",
   camPastText: "Remonter de {time} et le revoir ici sous forme de film. Le direct continue.",
+  camPastTextAll: "Remonter de {time} sur toutes les caméras à la fois et le revoir ici sous forme de film. Le direct continue.",
   camPastOff: "Ne retient rien de cette caméra en ce moment. À régler sous Configuration › Système d’alarme › Caméras.",
   camPastAgain: "Récupérer à nouveau",
   camPastGone: "Ce film n’est plus disponible. Récupérez-le à nouveau.",
