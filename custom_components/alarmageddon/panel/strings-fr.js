@@ -92,6 +92,8 @@ export const TEXTS = {
   mains: "Secteur",
   missing: "introuvable",
   entryHint: "Uniquement pour les capteurs d’une zone active",
+  entryHintMode: "Uniquement pour les capteurs de la zone « {mode} »",
+  entryHintAlways: "« Toujours actif » déclenche immédiatement, sans délai d’entrée",
   dragHint: "Faites glisser sur plusieurs cases pour les régler simultanément",
   noSensors: "Aucun capteur correspondant.",
   changes: "{count} {count|modification|modifications}",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 import os
 from typing import Any
@@ -9,6 +10,7 @@ import zlib
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 # Beim Sammeln importieren: später zeigt custom_components je nach Reihenfolge auf das Testpaket von HA (LEARNINGS).
@@ -115,6 +117,17 @@ def options(**overrides: Any) -> dict[str, Any]:
     )
     data.update(overrides)
     return data
+
+
+TODAY = dt_util.utcnow()  # einmal je Lauf: ein Test um Mitternacht rechnet immer mit demselben Tag
+
+
+def days_ago(days: int, clock: str = "00:00") -> str:
+    """
+    Zeitpunkt vor so vielen Tagen als Text (UTC). Für gespeicherte Aufzeichnungen und Vorfälle nie ein festes Datum: nach KEEP_DAYS (365 Tagen) räumt die
+    Integration sie weg, und der Test scheitert von einem Tag auf den anderen (so am 2027-01-01).
+    """
+    return f"{(TODAY - timedelta(days=days)).date().isoformat()}T{clock}:00+00:00"
 
 
 async def setup_alarm(hass: HomeAssistant, title: str = "Haus", **overrides: Any) -> MockConfigEntry:

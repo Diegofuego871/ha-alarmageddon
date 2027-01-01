@@ -96,6 +96,7 @@ from .const import (
     MODES,
     OPT_ALWAYS_OFF,
     OPT_BYPASS,
+    OPT_ENTRY,
     OPT_ENTRY_DELAY,
     OPEN_SENSOR_MODES,
     SCOPE_ALWAYS,
@@ -114,6 +115,9 @@ SENSOR_VALUES = vol.Schema({vol.Optional(vol.In(SENSOR_OPTIONS)): bool, vol.Opti
 # settings.fold_bypass). Vom Panel kommt es nie mehr (SENSOR_VALUES lehnt es ab)
 SENSOR_VALUES_BACKUP = vol.Schema({vol.Optional(vol.In((*SENSOR_OPTIONS, OPT_BYPASS))): bool, vol.Optional(OPT_ALWAYS_OFF): bool,
                                    vol.Optional(OPT_ENTRY_DELAY): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DELAY))})
+# Werte eines Sensors für einen Modus: dazu der Schalter "Eingangsverzögerung" (2.47.1; für alle Modi steht er in CONF_ENTRY_SENSORS)
+SENSOR_MODE_VALUES = SENSOR_VALUES.extend({vol.Optional(OPT_ENTRY): bool})
+SENSOR_MODE_VALUES_BACKUP = SENSOR_VALUES_BACKUP.extend({vol.Optional(OPT_ENTRY): bool})
 # Eigene Empfänger einer Meldung (statt der Alarm-Empfänger aus der Konfiguration): nur notify-Dienste, höchstens 20
 NOTIFY_TARGETS = vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+\Z"))], vol.Length(max=20))
 # Lautstärke je Medienplayer (1.16.0): eigene Werte für einzelne Lautsprecher; wer hier fehlt, bekommt "volume" des Schritts
@@ -748,7 +752,7 @@ SYSTEM_OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_SENSOR_OPTIONS): strict_map(cv.entity_id, SENSOR_VALUES_BACKUP),
         vol.Optional(CONF_PER_MODE_SENSORS): bool,
         vol.Optional(CONF_PER_MODE_SETTINGS): bool,
-        vol.Optional(CONF_SENSOR_MODES): strict_map(vol.In([*MODES, SCOPE_ALWAYS]), strict_map(cv.entity_id, SENSOR_VALUES_BACKUP)),
+        vol.Optional(CONF_SENSOR_MODES): strict_map(vol.In([*MODES, SCOPE_ALWAYS]), strict_map(cv.entity_id, SENSOR_MODE_VALUES_BACKUP)),
         vol.Optional(CONF_WORKFLOWS): strict_map(vol.In(WORKFLOW_TRIGGERS), step_list(valid_step)),
         vol.Optional(CONF_WORKFLOW_END): strict_map(vol.In(WORKFLOW_TRIGGERS), valid_end),
         vol.Optional(CONF_WORKFLOWS_AFTER): strict_map(vol.In(WORKFLOW_TRIGGERS), step_list(valid_after_step)),

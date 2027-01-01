@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.alarmageddon.const import DOMAIN, RECORDINGS_STORE_KEY
 
-from .conftest import ALARM, WINDOW, setup_alarm
+from .conftest import ALARM, WINDOW, days_ago, setup_alarm
 from .test_alarm import call
 from .test_sensor_options import open_sensor
 
@@ -60,15 +60,15 @@ async def test_only_the_alarm_and_older_ones_are_marked(hass: HomeAssistant, has
     client = await hass_ws_client(hass)
     recorder = entry.runtime_data.recorder
     recorder.recordings[:] = [
-        {"id": "2026-03-03T00:00:00+00:00", "start": "2026-03-03T00:00:00+00:00", "end": "2026-03-03T00:05:00+00:00", "entries": [], "seen": False},
-        {"id": "2026-02-02T00:00:00+00:00", "start": "2026-02-02T00:00:00+00:00", "end": "2026-02-02T00:05:00+00:00", "entries": [], "seen": False},
-        {"id": "2026-01-01T00:00:00+00:00", "start": "2026-01-01T00:00:00+00:00", "end": "2026-01-01T00:05:00+00:00", "entries": [], "seen": False},
+        {"id": days_ago(1), "start": days_ago(1), "end": days_ago(1, "00:05"), "entries": [], "seen": False},
+        {"id": days_ago(2), "start": days_ago(2), "end": days_ago(2, "00:05"), "entries": [], "seen": False},
+        {"id": days_ago(3), "start": days_ago(3), "end": days_ago(3, "00:05"), "entries": [], "seen": False},
     ]
     # Ein älterer Alarm von Hand geöffnet: der neueste bleibt ungesehen
-    assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording="2026-02-02T00:00:00+00:00"))["success"]
-    assert await _unseen(client) == {"id": "2026-03-03T00:00:00+00:00", "running": False}
+    assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording=days_ago(2)))["success"]
+    assert await _unseen(client) == {"id": days_ago(1), "running": False}
     assert [r["seen"] for r in recorder.recordings] == [False, True, True]
-    assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording="2026-03-03T00:00:00+00:00"))["success"]
+    assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording=days_ago(1)))["success"]
     assert await _unseen(client) is None
 
 
@@ -86,7 +86,7 @@ async def test_alarms_from_earlier_versions_count_as_seen_and_the_state_survives
 
     from .conftest import options
 
-    old = {"id": "2026-01-01T00:00:00+00:00", "start": "2026-01-01T00:00:00+00:00", "end": "2026-01-01T00:05:00+00:00", "ended_by": None, "entries": []}
+    old = {"id": days_ago(3), "start": days_ago(3), "end": days_ago(3, "00:05"), "ended_by": None, "entries": []}
     for entity in ("binary_sensor.haustuer", "binary_sensor.fenster_kueche", "binary_sensor.bewegung_flur"):
         hass.states.async_set(entity, "off")
     entry = MockConfigEntry(domain=D, title="Haus", data={"name": "Haus"}, options=options())
@@ -109,7 +109,7 @@ async def test_marking_an_alarm_unread_brings_the_circle_back_for_that_alarm_onl
     entry = await setup_alarm(hass)
     client = await hass_ws_client(hass)
     recorder = entry.runtime_data.recorder
-    ids = ["2026-03-03T00:00:00+00:00", "2026-02-02T00:00:00+00:00", "2026-01-01T00:00:00+00:00"]
+    ids = [days_ago(1), days_ago(2), days_ago(3)]
     recorder.recordings[:] = [{"id": i, "start": i, "end": i, "entries": [], "seen": True} for i in ids]
     assert await _unseen(client) is None
     assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording=ids[1], seen=False))["success"]

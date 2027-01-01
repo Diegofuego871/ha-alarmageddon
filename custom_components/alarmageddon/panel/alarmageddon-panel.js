@@ -1638,6 +1638,15 @@ class AlarmageddonPanel extends HTMLElement {
     return (this._data?.presets?.[this._sensor(id).type || "other"] || []).includes(key);
   }
 
+  // Modi, in denen der Sensor erst nach der Eingangsverzögerung auslöst, wie controller.is_entry_sensor (je Modus seit 2.47.1)
+  _entryModes(s, id) {
+    return (s.modes || []).filter((m) => {
+      if (!(s.zones?.[m] || []).includes(id)) return false;
+      const own = s.per_mode_sensors ? s.sensor_modes?.[m]?.[id]?.entry : undefined;
+      return typeof own === "boolean" ? own : (s.entry_sensors || []).includes(id);
+    });
+  }
+
   _sysCard(s) {
     const st = this._state(s.entity_id);
     const look = this._look(st);

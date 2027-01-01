@@ -745,11 +745,11 @@ export class WizardUi {
     if (!h.hasAttribute("narrow")) return "";
     const d = h.sensors.ensureDraft();
     if (!d) return "";
-    const ids = [...d.sensors].filter((id) => h._sensor(id).kind !== "value" && (!SAFETY.has(h._sensor(id).device_class) || d.entrySensors.has(id)))
+    const ids = [...d.sensors].filter((id) => h._sensor(id).kind !== "value" && (!SAFETY.has(h._sensor(id).device_class) || h.sensors.entryAny(id)))
       .sort((a, b) => Number(!OPENINGS.has(h._sensor(a).device_class)) - Number(!OPENINGS.has(h._sensor(b).device_class)) || h._name(a).localeCompare(h._name(b)));
     if (!ids.length) return "";
     const rows = ids.map((id) => {
-      const on = d.entrySensors.has(id);
+      const on = h.sensors.entryAny(id);
       const ok = h.sensors.inActive(id);
       const [icon, label] = DC[h._sensor(id).device_class] || ["sensor", "dcOther"];
       // Symbol der Sensorart zuerst (1.91.0, wie in der Sensortabelle), blau, wenn der Sensor der Eingang ist
@@ -1001,7 +1001,7 @@ export class WizardUi {
     }
     if (step === "zones") {
       const n = count;
-      const entry = (s.entry_sensors || []).map((id) => h._name(id)).join(", ") || this._t("wzSumNoEntry");
+      const entry = [...new Set([...(s.entry_sensors || []), ...Object.values(s.zones || {}).flat()])].filter((id) => h._entryModes(s, id).length).map((id) => h._name(id)).join(", ") || this._t("wzSumNoEntry");
       const ms = s.mode_settings || {};
       const first = modes.includes("away") ? "away" : modes[0];
       return this._t("wzSumSensors", { n, entry, exit: `${ms.away?.exit_delay ?? 0} s`, delay: `${ms[first]?.entry_delay ?? 0} s` });
@@ -1159,11 +1159,10 @@ export class WizardUi {
       this.render();
     } else if (act === "entry-sensor") {
       // Nicht "entry": so heisst das Feld der Zeit zum Deaktivieren (ein Klick hinein zeichnete sonst neu und nahm ihm den Fokus)
-      const d = h.sensors.ensureDraft();
+      h.sensors.ensureDraft();
       const id = el.dataset.ent;
-      if (d.entrySensors.has(id)) d.entrySensors.delete(id);
-      else if (h.sensors.inActive(id)) d.entrySensors.add(id);
-      h.sensors.saveState = null;
+      if (h.sensors.entryAny(id)) h.sensors.setEntryAll(id, false);
+      else if (h.sensors.inActive(id)) h.sensors.setEntryAll(id, true);
       this.render();
     } else if (act === "code-add") {
       const me = h._hass?.user;

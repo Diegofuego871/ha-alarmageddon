@@ -116,7 +116,8 @@ def test_the_points_of_a_long_incident_are_limited(hass: HomeAssistant) -> None:
     assert incident["high"] == INCIDENT_SAMPLES_MAX * 3 - 1 and incident["low"] == 0
 
 
-def test_seen_applies_to_the_incident_and_older_ones_and_unseen_to_one(hass: HomeAssistant) -> None:
+def test_seen_applies_to_the_incident_and_older_ones_and_unseen_to_one(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-12-03T12:00:00+00:00")  # sonst räumt die Aufbewahrung (KEEP_DAYS) die Vorfälle ab Dezember 2027 weg
     incidents = MonitorIncidents(hass, "x")
     for i in (1, 2, 3):
         incidents.begin({"id": f"m{i}", "name": "R"}, {}, f"2026-12-0{i}T10:00:00+00:00")
@@ -129,7 +130,8 @@ def test_seen_applies_to_the_incident_and_older_ones_and_unseen_to_one(hass: Hom
     assert incidents.async_mark_seen("nichts") == "not_found"
 
 
-def test_a_running_incident_cannot_be_deleted_and_the_number_is_limited(hass: HomeAssistant) -> None:
+def test_a_running_incident_cannot_be_deleted_and_the_number_is_limited(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-12-03T12:00:00+00:00")  # sonst räumt die Aufbewahrung (KEEP_DAYS) die Vorfälle ab Dezember 2027 weg
     incidents = MonitorIncidents(hass, "x")
     incidents.begin({"id": "m1", "name": "R"}, {}, "2026-12-03T10:00:00+00:00")
     running = incidents.incidents[0]["id"]

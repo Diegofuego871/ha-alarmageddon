@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.47.1] - 2027-01-01
+
+Die Eingangsverzögerung eines Sensors lässt sich jetzt wirklich pro Modus einstellen.
+
+### Behoben
+
+- **Eingangsverzögerung pro Modus:** Mit eingeschalteten "Einstellungen pro Modus" bei den Sensoren änderte der Schalter "Eingangsverzögerung" eines Sensors trotzdem alle Modi zugleich. Er gilt jetzt nur für den Modus des gewählten Reiters: Die Haustür kann in "Abwesend" eine Eingangsverzögerung haben und in "Nacht" sofort auslösen. Bestehende Einstellungen bleiben, wie sie sind, bis du sie änderst.
+- Im Reiter "Immer aktiv" ist der Schalter gesperrt, weil ein immer aktiver Sensor ohnehin sofort auslöst.
+- In den Einstellungen eines Sensors war die Zeile "Eigener Wert … zurück zum Grundwert" am Handy abgeschnitten.
+
 ## [2.47.0] - 2026-12-31
 
 Wann ein Sensor angesprochen hat, steht jetzt auch in der Grafik.
@@ -4845,6 +4855,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0

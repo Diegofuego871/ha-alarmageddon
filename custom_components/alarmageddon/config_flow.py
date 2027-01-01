@@ -30,6 +30,7 @@ from .const import (
     CONF_NAME,
     CONF_NIGHT_ENABLED,
     CONF_PLAN_CARD,
+    CONF_SENSOR_MODES,
     CONF_ZONE_PREFIX,
     DEFAULT_ENTRY_DELAY,
     DEFAULT_EXIT_DELAY,
@@ -38,6 +39,7 @@ from .const import (
     MODE_ENABLED_DEFAULT,
     MODE_ENABLED_KEY,
     MODES,
+    OPT_ENTRY,
 )
 
 SECTION_ZONES = "zones"
@@ -47,6 +49,18 @@ SECTION_BEHAVIOUR = "behaviour"
 _SECONDS = selector.NumberSelector(
     selector.NumberSelectorConfig(min=0, max=MAX_DELAY, step=1, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
 )
+
+
+def _without_entry(modes: dict[str, Any], sensors: set[str]) -> dict[str, Any]:
+    """Die Werte je Modus ohne den Schalter "Eingangsverzögerung" dieser Sensoren; alles übrige bleibt, leere Einträge fallen weg (wie save_zones)."""
+    out: dict[str, Any] = {}
+    for mode, per in modes.items():
+        if isinstance(per, dict):
+            per = {e: {k: v for k, v in o.items() if k != OPT_ENTRY} if e in sensors and isinstance(o, dict) else o for e, o in per.items()}
+            per = {e: o for e, o in per.items() if o}
+        if per:
+            out[mode] = per
+    return out
 
 
 def default_options() -> dict[str, Any]:
@@ -124,6 +138,10 @@ class AlarmageddonOptionsFlow(OptionsFlow):
                 if options[key] != current[key]:
                     for scope in MODES:
                         options[f"{key}_{scope}"] = options[key]
+            # Ebenso der Schalter je Sensor (2.47.1): wer hier Eingangssensor wird oder keiner mehr ist, verliert den eigenen Wert je Modus
+            changed = set(options[CONF_ENTRY_SENSORS]) ^ set(current[CONF_ENTRY_SENSORS])
+            if changed and isinstance(modes := options.get(CONF_SENSOR_MODES), dict):
+                options[CONF_SENSOR_MODES] = _without_entry(modes, changed)
             options[CONF_NIGHT_ENABLED] = bool(behaviour.get(CONF_NIGHT_ENABLED, False))
             options[CONF_CODE_ARM_REQUIRED] = bool(behaviour.get(CONF_CODE_ARM_REQUIRED, False))
             options[CONF_CODE_ACK_REQUIRED] = bool(behaviour.get(CONF_CODE_ACK_REQUIRED, False))

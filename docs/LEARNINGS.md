@@ -751,3 +751,8 @@ derselbe wie in der CI: fällt dort eine Suite wiederholt durch, die lokal beste
 
 Lokal nimmt der Browser Inter, auf GitHub eine breitere Schrift: vier französische und russische Texte waren nur dort zu lang. Welche Schrift ein Nutzer
 hat, ist ebenso offen. `FONT="DejaVu Sans" node run.mjs langs-e2e.mjs` stellt es lokal nach.
+
+## Ein festes Datum in einem Test läuft ab (2.47.1)
+
+Vier Tests speicherten Aufzeichnungen vom 2026-01-01; am 2027-01-01 räumte die Aufbewahrung (`KEEP_DAYS`, 365 Tage) sie weg, und die Tests scheiterten ohne jede Änderung am Code. Gespeicherte Zeitpunkte darum mit
+`conftest.days_ago` oder mit angehaltener Uhr (`freezer.move_to`). Prüfen lässt es sich mit einer Kopie des Repositorys und `KEEP_DAYS = 10`.

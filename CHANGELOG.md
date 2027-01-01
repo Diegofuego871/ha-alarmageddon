@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.47.1] - 2027-01-01
+
+The entry delay of a sensor can now really be set per mode.
+
+### Fixed
+
+- **Entry delay per mode:** with "Settings per mode" switched on for the sensors, the switch "Entry delay" of a sensor still changed all modes at once. It now applies only to the mode of the selected tab: the front door can have an entry delay in "Away" and trigger at once in "Night". Existing settings stay as they are until you change them.
+- In the "Always active" tab the switch is locked, because an always active sensor triggers at once anyway.
+- In the settings of a sensor, the line "Own value … back to the basic value" was cut off on the phone.
+
 ## [2.47.0] - 2026-12-31
 
 When a sensor responded is now in the chart, too.
@@ -4845,6 +4855,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.47.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.1
 [2.47.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.47.0
 [2.46.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.46.0
 [2.45.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.45.0

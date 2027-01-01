@@ -1049,10 +1049,13 @@ export class SensorView {
       const always = m.always;
       const watched = m.monitor;
       if (!zones.length && !always && !watched) return "";
+      // Gilt die Eingangsverzögerung nicht in jedem Modus des Sensors, nennt die Marke die Modi (je Modus seit 2.47.1)
+      const entry = this.host._entryModes(sys, this.id);
+      const entryIn = entry.length < zones.length ? `: ${entry.map((mode) => this._t(MODE_KEY[mode])).join(", ")}` : "";
       const chips = [...zones.map((mode) => `<span class="ag-sv-tag arm">${ic(MODE_ICON[mode], 12)}${esc(this._t(MODE_KEY[mode]))}</span>`),
         ...(always ? [`<span class="ag-sv-tag arm">${ic("flash", 12)}${esc(this._t("optAlways"))}</span>`] : []),
         ...(watched ? [`<span class="ag-sv-tag arm">${ic("eye", 12)}${esc(this._t("wfMonitor"))}</span>`] : []),
-        ...((sys.entry_sensors || []).includes(this.id) ? [`<span class="ag-sv-tag">${ic("timer", 12)}${esc(this._t("optEntryShort"))}</span>`] : [])].join("");
+        ...(entry.length ? [`<span class="ag-sv-tag" data-entry>${ic("timer", 12)}${esc(this._t("optEntryShort") + entryIn)}</span>`] : [])].join("");
       return `<div class="ag-sv-drow"><span class="ag-t2">${esc(m.title)}</span><span class="ag-sv-chips">${chips}</span></div>`;
     }).join("");
     return { fix: "", list: `<div class="ag-sv-device"><div class="ag-label">${esc(this._t("svDevDevice"))}</div><div class="ag-card ag-sv-dcard">${facts || `<div class="ag-sv-msg ag-t2">${esc(this._t("svDeviceNone"))}</div>`}</div>

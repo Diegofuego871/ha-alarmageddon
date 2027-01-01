@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.47.1 (2027-01-01, Tag `v2.47.0` offiziell gesetzt, **offizieller Release** auf Wunsch des Nutzers, Issue 5): **Schalter "Eingangsverzögerung" je Modus** (`OPT_ENTRY` in `sensor_modes`, `controller.is_entry_sensor`), Tests `test_sensor_entry_mode.py`, Suite `delay-e2e.mjs`; Regel in `docs/rules/sensoren.md`.
 - 2.47.0 (2026-12-31, Tag `v2.46.0` gesetzt, **offizieller Release** auf Wunsch des Nutzers): **Zeit am Balken** in der Alarmansicht (`log.js _chart`, `.ag-lg-bar b`); Suite `alarmphases-e2e.mjs`.
 - 2.46.0 (2026-12-31, Tag `v2.45.0` gesetzt): **Alarmansicht im Protokoll mit Phasen** (Mockup `docs/mockups/alarm-ansicht-v1`, der Nutzer wählte Variante A), dazu richtige Tonnamen (Voralarm hiess "Alarmton"); Regel "Alarmansicht im Protokoll" in `docs/rules/panel.md`, Suite `alarmphases-e2e.mjs`.
 - 2.45.0 (2026-12-29, Tag `v2.43.0` gesetzt, 2.44.0 übersprungen): **Blinken im Takt von 0.5 s**. Eine eigene Licht-Aktion ist nicht nötig (Nutzer, 2026-12-29): das Blinken stellt die Lampe schon zurück.

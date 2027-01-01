@@ -60,6 +60,7 @@ from .const import (
     MAX_DELAY,
     OPT_ALWAYS,
     OPT_ALWAYS_OFF,
+    OPT_ENTRY,
     OPT_ENTRY_DELAY,
     OPT_ARM_ON_CLOSE,
     OPT_OFFLINE_ALARM,
@@ -322,8 +323,7 @@ class AlarmController:
         Längste Eingangsverzögerung, die in diesem Modus laufen kann: die der Eingangssensoren seiner Zone (eigener Wert des
         Sensors oder der des Modus). 0: in diesem Modus läuft nie eine Eingangsverzögerung, die Aktionen dazu kämen nie zum Zug.
         """
-        entry_sensors = self.entry_sensors
-        return max((self.sensor_entry_delay(entity, mode) for entity in self.zone(mode) if entity in entry_sensors), default=0)
+        return max((self.sensor_entry_delay(entity, mode) for entity in self.zone(mode) if self.is_entry_sensor(entity, mode)), default=0)
 
     def delay_left(self) -> float | None:
         """Restzeit der Verzögerung, die gerade läuft (Ausgang oder Eingang), in Sekunden; sonst None."""
@@ -350,6 +350,19 @@ class AlarmController:
     @property
     def entry_sensors(self) -> set[str]:
         return set(self.options.get(CONF_ENTRY_SENSORS, []))
+
+    def is_entry_sensor(self, entity_id: str, mode: str | None) -> bool:
+        """
+        Löst der Sensor in diesem Modus erst nach der Eingangsverzögerung aus? Bei Einstellungen je Modus zählt zuerst der eigene Wert für diesen
+        Modus (2.47.1), sonst der Wert für alle Modi. Ein ungültiger Wert (beschädigte Ablage) gilt als nicht gesetzt.
+        """
+        if self.options.get(CONF_PER_MODE_SENSORS) and mode is not None:
+            per_scope = (self.options.get(CONF_SENSOR_MODES) or {}).get(mode)
+            own = per_scope.get(entity_id) if isinstance(per_scope, dict) else None
+            value = own.get(OPT_ENTRY) if isinstance(own, dict) else None
+            if isinstance(value, bool):
+                return value
+        return entity_id in self.entry_sensors
 
     @property
     def confirm_window(self) -> int:
@@ -917,7 +930,7 @@ class AlarmController:
         if self.state != AlarmControlPanelState.PENDING and not self._confirmed(entity):
             return
 
-        delay = self.sensor_entry_delay(entity, self.mode) if entity in self.entry_sensors else 0
+        delay = self.sensor_entry_delay(entity, self.mode) if self.is_entry_sensor(entity, self.mode) else 0
         delayed = delay > 0
         if self.state == AlarmControlPanelState.PENDING:
             if delayed:

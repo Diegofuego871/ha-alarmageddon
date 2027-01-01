@@ -1341,6 +1341,12 @@
       if (msg.sensor_options) sys.sensor_options = JSON.parse(JSON.stringify(msg.sensor_options));
       if (typeof msg.per_mode_sensors === "boolean") sys.per_mode_sensors = msg.per_mode_sensors;
       if (msg.sensor_modes) sys.sensor_modes = JSON.parse(JSON.stringify(msg.sensor_modes));
+      // Wie controller.longest_entry_delay: je Modus die Eingangssensoren seiner Zone, mit dem Schalter je Modus (2.47.1)
+      sys.entry_delay_max = Object.fromEntries((sys.modes || []).map((m) => [m, Math.max(0, ...(sys.zones[m] || []).map((id) => {
+        const own = sys.per_mode_sensors ? sys.sensor_modes?.[m]?.[id] : undefined;
+        if (!(own?.entry ?? sys.entry_sensors.includes(id))) return 0;
+        return own?.entry_delay ?? sys.sensor_options?.[id]?.entry_delay ?? sys.mode_settings?.[m]?.entry_delay ?? 30;
+      }))]));
       return { ok: true };
     }
     if (msg.type === "alarmageddon/save_monitors") {

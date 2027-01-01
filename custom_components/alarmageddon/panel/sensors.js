@@ -163,6 +163,8 @@ export class SensorsUi {
       const m = this.draft?.modeOpts[scopeOf(key, mode)]?.[id]?.[key];
       if (m !== undefined) return m;
     }
+    // Schalter "Eingangsverzögerung" (je Modus seit 2.47.1): der Wert für alle Modi steht in der Liste der Eingangssensoren, nie in den Optionen
+    if (key === "entry") return Boolean(this.draft?.entrySensors.has(id));
     const own = this.draft?.opts[id]?.[key];
     // "Scharf: nur der Modus zählt" ist ohne eigenen Wert an (wie der Server, controller.only_mode); alles andere folgt der Sensorart
     return own !== undefined ? own : key === "always_off" ? true : this.preset(id).includes(key);
@@ -235,6 +237,19 @@ export class SensorsUi {
       if (Object.keys(per).length) d.modeOpts[mode] = per;
       else delete d.modeOpts[mode];
     }
+    this.saveState = null;
+  }
+
+  // Assistent: dort gibt es keine Reiter der Modi, der Schalter gilt für alle; eigene Werte je Modus fallen weg, sonst bliebe er ohne Wirkung
+  entryAny(id) {
+    return this.draft?.perMode ? this.modes().some((m) => this.entryOn(id, m)) : this.eff(id, "entry");
+  }
+
+  setEntryAll(id, value) {
+    const d = this.ensureDraft();
+    if (value) d.entrySensors.add(id);
+    else d.entrySensors.delete(id);
+    if (d.perMode) for (const m of ALL_MODES) this.resetModeOption(m, id, "entry");
     this.saveState = null;
   }
 
@@ -367,7 +382,7 @@ export class SensorsUi {
     // Im Reiter eines Modus zeigt die Zeile die dort wirksamen Werte (wie das Blatt), sonst die Werte für alle Modi
     const mode = this.activeMode();
     const active = [
-      ...(this.draft.entrySensors.has(r.id) ? [this._t("optEntryShort")] : []),
+      ...(this.entryOn(r.id, mode) ? [this._t("optEntryShort")] : []),
       ...OPTIONS.filter((o) => o.short && this.eff(r.id, o.key, mode) && optionShown(o, r.info.type, (k) => this.eff(r.id, k, mode))).map((o) => this._t(o.short)),
     ];
     const sub = r.info.missing ? this._t("missing") : [this._t(label), ...active].join(" · ");
@@ -428,10 +443,22 @@ export class SensorsUi {
     return `<button class="ag-box ${on ? "on" : ""} ${own ? "own" : ""}" data-sen="${mode ? "mopt" : "opt"}" ${mode ? `data-mode="${mode}"` : ""} data-key="always" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc(`${r.name}: ${this._t("optAlways")}`)}" title="${esc(this._t("optAlwaysHint"))}">${on ? ic("check", 18) : ""}</button>`;
   }
 
-  _entryToggle(r, extra = "") {
-    const d = this.draft;
-    const on = d.entrySensors.has(r.id);
-    return `<button class="ag-toggle ${on ? "on" : ""}" data-sen="entry" data-ent="${esc(r.id)}" role="switch" aria-checked="${on}" aria-label="${esc(`${r.name}: ${this._t("colEntry")}`)}" ${this.inActive(r.id) ? "" : `disabled title="${esc(this._t("entryHint"))}"`} ${extra}></button>`;
+  // Eingangsverzögerung im gewählten Reiter (ohne Reiter: für alle Modi): im Modus nur, wenn der Sensor in dessen Zone steht; "Immer aktiv" löst sofort aus
+  entryCan(id, mode = null) {
+    return mode === "always" ? false : mode ? Boolean(this.draft?.zones[mode]?.has(id)) : this.inActive(id);
+  }
+
+  entryOn(id, mode = null) {
+    return mode ? this.entryCan(id, mode) && this.eff(id, "entry", mode) : this.eff(id, "entry");
+  }
+
+  _entryHint(id, mode) {
+    return this._t(mode === "always" ? "entryHintAlways" : mode ? "entryHintMode" : "entryHint", mode ? { mode: this._t(MODE_KEY[mode] || "wfAlways") } : undefined);
+  }
+
+  _entryToggle(r, mode = this.activeMode()) {
+    const on = this.entryOn(r.id, mode);
+    return `<button class="ag-toggle ${on ? "on" : ""}" data-sen="entry" ${mode ? `data-mode="${mode}"` : ""} data-ent="${esc(r.id)}" role="switch" aria-checked="${on}" aria-label="${esc(`${r.name}: ${this._t("colEntry")}`)}" ${this.entryCan(r.id, mode) ? "" : `disabled title="${esc(this._entryHint(r.id, mode))}"`}></button>`;
   }
 
   // Rahmen "Diese Einstellungen gelten …": sagt für diesen Sensor genau, wann die gezeigten Einstellungen greifen.
@@ -524,10 +551,15 @@ export class SensorsUi {
           <div class="ag-t2 ag-small" style="margin-top:8px">${esc(this._t("measureSheetHint"))}</div>
           <button class="ag-btn ag-senremove" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
     }
-    const entryRow = `<div class="ag-orow"><span class="ag-oav ${d.entrySensors.has(id) ? "on" : ""}">${ic("timer", 20)}</span><div class="ag-otx"><b>${esc(this._t("colEntry"))}</b><small>${txt(this._t("optEntryHint"))}</small></div>${this._entryToggle(r)}</div>`;
     const mode = this.sheetMode(id);
-    const delayRow = d.entrySensors.has(id) && mode !== "always" ? this._delayRow(id, mode) : "";
     const modeName = mode === "always" ? this._t("wfAlways") : mode ? this._t(MODE_KEY[mode]) : "";
+    // Im Reiter eines Modus gilt der Schalter nur dort (2.47.1, Issue 5: bis 2.47.0 änderte er alle Modi), mit Herkunft wie die übrigen Zeilen
+    const entryOn = this.entryOn(id, mode);
+    const entryOrigin = !mode || !this.entryCan(id, mode) ? "" : this.own(id, "entry", mode)
+      ? `<button class="ag-origin own" data-sen="reset-mopt" data-mode="${mode}" data-ent="${esc(id)}" data-key="entry">${ic("undo", 14)} ${esc(this._t("originModeOwn", { mode: modeName }))} · ${esc(this._t("resetToAll"))}</button>`
+      : `<span class="ag-origin">${esc(this._t("originModeAll"))}</span>`;
+    const entryRow = `<div class="ag-orow"><span class="ag-oav ${entryOn ? "on" : ""}">${ic("timer", 20)}</span><div class="ag-otx"><b>${esc(this._t("colEntry"))}</b><small>${txt(mode && !this.entryCan(id, mode) ? this._entryHint(id, mode) : this._t("optEntryHint"))}</small>${entryOrigin}</div>${this._entryToggle(r, mode)}</div>`;
+    const delayRow = entryOn ? this._delayRow(id, mode) : "";
     // In den Reitern der Modi gibt es "Immer aktiv" nicht (es gilt unabhängig vom Modus und steht im Reiter "Immer aktiv")
     const alwaysOn = this.alwaysOn && this.eff(id, "always", mode);
     const showOff = alwaysOn && mode !== "always" && (mode ? d.zones[mode]?.has(id) : this.inActive(id));
@@ -971,7 +1003,7 @@ export class SensorsUi {
   // "Immer aktiv" bleiben
   _dropOwn(s, id) {
     if (!s) return;
-    const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry_delay" || k === "always_off" || k === "always"));
+    const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry" || k === "entry_delay" || k === "always_off" || k === "always"));
     const tidy = (map) => {
       if (!map?.[id]) return;
       const rest = keep(map[id]);
@@ -1270,6 +1302,9 @@ export class SensorsUi {
       const mode = el.dataset.mode;
       const value = !rows.every((r) => this.draft.zones[mode].has(r.id));
       rows.forEach((r) => this.setZone(r.id, mode, value));
+      this.render();
+    } else if (act === "entry" && el.dataset.mode) {
+      this.setModeOption(el.dataset.mode, id, "entry", !this.eff(id, "entry", el.dataset.mode));
       this.render();
     } else if (act === "entry") {
       const d = this.ensureDraft();

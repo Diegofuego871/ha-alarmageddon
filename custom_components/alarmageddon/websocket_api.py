@@ -150,6 +150,7 @@ from .const import (
     SENSOR_CLASSES,
     OPT_ALWAYS,
     OPT_ALWAYS_OFF,
+    OPT_ENTRY,
     OPT_ENTRY_DELAY,
     SENSOR_OPTIONS,
     SENSOR_TYPES,
@@ -162,7 +163,7 @@ from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
 from .testrun import phases_fit, valid_phases
-from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
+from .schemas import active_steps, step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_MODE_VALUES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
@@ -641,7 +642,7 @@ def _entity_ids_ok(ids: set[str]) -> bool:
         vol.Optional("sensor_options"): {str: SENSOR_VALUES},
         # Einstellungen je Modus: Schalter und eigene Werte je Modus (nur Abweichungen von den Werten für alle Modi)
         vol.Optional("per_mode_sensors"): bool,
-        vol.Optional("sensor_modes"): {vol.In([*MODES, "always"]): {str: SENSOR_VALUES}},
+        vol.Optional("sensor_modes"): {vol.In([*MODES, "always"]): {str: SENSOR_MODE_VALUES}},
     }
 )
 @websocket_api.require_admin
@@ -1056,10 +1057,10 @@ async def ws_save_presets(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             if drop:
                 reset += len(drop)
                 # Auch die eigenen Werte je Modus fallen weg: der Sensor folgt danach wieder der Voreinstellung
-                # Eigene Eingangsverzögerung, "Immer aktiv ignorieren" und ein eigenes "Immer aktiv" gehören nicht zu den Voreinstellungen und bleiben
+                # Eigene Eingangsverzögerung (Schalter je Modus und Zeit), "Immer aktiv ignorieren" und ein eigenes "Immer aktiv" gehören nicht zu den Voreinstellungen und bleiben
                 # stehen ("Immer aktiv" ist seit 1.93.0 ein Modus, gewählt beim Sensor; Review 2026-12-14, PVIEW-12: "Anwenden" schaltete ihn sonst ab)
                 def keep(o: dict[str, Any]) -> dict[str, Any]:
-                    return {k: v for k, v in o.items() if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF, OPT_ALWAYS)} if isinstance(o, dict) else {}
+                    return {k: v for k, v in o.items() if k in (OPT_ENTRY, OPT_ENTRY_DELAY, OPT_ALWAYS_OFF, OPT_ALWAYS)} if isinstance(o, dict) else {}
 
                 new_modes = {m: {e: (keep(o) if e in drop else o) for e, o in v.items() if e not in drop or keep(o)} for m, v in per_mode.items()}
                 kept_own = {e: (keep(o) if e in drop else o) for e, o in own.items() if e not in drop or keep(o)}

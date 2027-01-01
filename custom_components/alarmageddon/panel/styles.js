@@ -1478,7 +1478,8 @@ dialog.ag-sheetdlg .ag-side-head { padding-right: 58px; }
 dialog.ag-sheetdlg .ag-side-head [data-sen="close-detail"] { display: none; }
 dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-origin { display: block; margin-top: 2px; color: var(--ag-text2); font-size: 12px; }
-.ag-origin.own { color: var(--ag-primary); }
+.ag-origin.own { color: var(--ag-primary); text-align: start; }
+.ag-origin.own > svg { display: inline-block; vertical-align: -2px; }
 /* Kapitel im Dialog: kleinerer Titel, Karte mit Innenabstand */
 .ag-chap-s { margin-top: 18px; }
 .ag-chap-s:first-of-type { margin-top: 6px; }

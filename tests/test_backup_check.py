@@ -18,11 +18,11 @@ from homeassistant.core import HomeAssistant
 from custom_components.alarmageddon import backup, plans as pl
 from custom_components.alarmageddon.const import CONF_HOME_ENABLED, DATA_PLANS
 
-from .conftest import WINDOW, setup_alarm
+from .conftest import WINDOW, days_ago, setup_alarm
 from .test_plans import _HASS, _with_plan, floor
 from .test_replay import FLOORS
 
-NOW = "2026-01-01T00:00:00+00:00"
+NOW = days_ago(3)
 HEAVY = ("valid_backup_events", "valid_backup_recordings", "valid_backup_incidents", "valid_backup_plans", "valid_backup_sounds")
 
 
@@ -40,8 +40,8 @@ async def _full(hass: HomeAssistant) -> dict[str, Any]:
     system = data["systems"][0]
     system["log"] = {
         "events": [{"t": NOW, "kind": "armed", "mode": "home"}],
-        "recordings": [{"id": NOW, "start": NOW, "end": "2026-01-01T00:01:00+00:00", "entries": [{"t": NOW, "kind": "state", "state": "triggered", "sensor": WINDOW}], "plan": {"floors": FLOORS}}],
-        "incidents": [{"id": "v1", "start": NOW, "end": "2026-01-01T00:01:00+00:00", "samples": [[NOW, 1.0]]}],
+        "recordings": [{"id": NOW, "start": NOW, "end": days_ago(3, "00:01"), "entries": [{"t": NOW, "kind": "state", "state": "triggered", "sensor": WINDOW}], "plan": {"floors": FLOORS}}],
+        "incidents": [{"id": "v1", "start": NOW, "end": days_ago(3, "00:01"), "samples": [[NOW, 1.0]]}],
     }
     data["settings"]["custom_sounds"] = [{"id": "custom_aaaaaaaaaaaa", "name": "Gong", "wav": base64.b64encode(b"RIFF").decode()}]
     return data

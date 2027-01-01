@@ -91,6 +91,8 @@ export const TEXTS = {
   mains: "Corriente",
   missing: "no encontrado",
   entryHint: "Solo para sensores de una zona activa",
+  entryHintMode: "Solo para sensores de la zona \"{mode}\"",
+  entryHintAlways: "\"Siempre activo\" se dispara al instante, sin retardo de entrada",
   dragHint: "Arrastra sobre varias casillas para marcarlas todas a la vez",
   noSensors: "Ningún sensor coincide.",
   changes: "{count} cambios",

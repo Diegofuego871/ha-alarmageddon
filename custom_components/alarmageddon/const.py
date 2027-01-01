@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 623  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 624  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -225,6 +225,9 @@ SENSOR_HANDOVER_MAX_AGE: Final = 120
 # Eigene Eingangsverzögerung eines Sensors in Sekunden (1.1.0): ein Wert, kein Schalter, darum nicht in SENSOR_OPTIONS.
 # Fehlt er, gilt die Eingangsverzögerung der Anlage für den Modus.
 OPT_ENTRY_DELAY: Final = "entry_delay"
+# Schalter "Eingangsverzögerung" je Modus (2.47.1, Issue 5): nur in CONF_SENSOR_MODES, geht dort CONF_ENTRY_SENSORS (dem Wert für alle Modi) vor. Kein
+# Teil von SENSOR_OPTIONS: er hat keine Voreinstellung der Sensorart.
+OPT_ENTRY: Final = "entry"
 # "Scharf in <Modus>: nur <Modus> zählt" (1.4.0 als "Immer aktiv ignorieren", Standard aus; seit 1.7.0 Standard an): ein Schalter,
 # aber keine Voreinstellung der Sensorart, darum nicht in SENSOR_OPTIONS. Wirkt nur in Modi, in deren Zone ein immer aktiver Sensor
 # steht. An: dort gelten allein Regel und Aktionen des Modus. Aus: "Immer aktiv" gilt zusätzlich (sofort Alarm, beide Abläufe).

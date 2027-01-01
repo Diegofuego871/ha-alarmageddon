@@ -1,5 +1,5 @@
 // 1.1.0: Eigene Eingangsverzögerung pro Sensor im Seitenblatt. Je Sprache, Desktop und Handy.
-import { check, done, launch, open } from "../lib.mjs";
+import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const DOOR = "binary_sensor.haustuer";
 const browser = await launch();
@@ -60,6 +60,42 @@ for (const lang of ["de", "en"]) {
     const pm = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_zones').at(-1)");
     const modes = Object.keys(pm?.sensor_modes || {});
     check(`${tag}: Wert steht nur im Modus-Bereich`, modes.length === 1 && pm.sensor_modes[modes[0]][DOOR]?.entry_delay === 12 && pm.sensor_options?.[DOOR]?.entry_delay === undefined, JSON.stringify(pm));
+
+    // Schalter "Eingangsverzögerung" je Modus (2.47.1, Issue 5): im Reiter "Anwesend" aus, in "Abwesend" bleibt er an, auch nach dem Speichern
+    const entrySel = `${sheet} [data-sen="entry"]`;
+    const on = () => s.ev(`return r.querySelector('${entrySel}').getAttribute('aria-checked')`);
+    const openSheet = async () => { if (mobile) await s.tap(`[data-sen="detail"][data-ent="${DOOR}"]`); await s.waitFor(`return !!r.querySelector('${entrySel}')`); };
+    const closeSheet = async () => { if (mobile) await s.tap('#ag-sheet .ag-dlg-btns [data-sen="close-detail"]'); };
+    const tabTo = async (m) => { await closeSheet(); await s.tap(`[data-sen="mt:${m}"]`); await openSheet(); };
+    await openSheet();
+    await tabTo("home");
+    const origin = () => s.ev(`const o = r.querySelector('${entrySel}').closest('.ag-orow').querySelector('.ag-origin'); return o ? [o.tagName, o.innerText.trim()] : null`);
+    check(`${tag}: Schalter in "Anwesend" an, Herkunft "Grundwert"`, (await on()) === "true" && (await origin())?.[0] === "SPAN", JSON.stringify(await origin()));
+    await s.tap(entrySel);
+    check(`${tag}: in "Anwesend" aus, eigener Wert mit Zurücksetzen, kein Feld der Zeit`, (await on()) === "false" && (await origin())?.[0] === "BUTTON" && await s.ev(`return !r.querySelector('${delaySel}')`), JSON.stringify(await origin()));
+    await tabTo("away");
+    check(`${tag}: in "Abwesend" weiter an`, (await on()) === "true" && (await origin())?.[0] === "SPAN");
+    await closeSheet();
+    await s.tap('[data-sen="save"]');
+    await s.waitFor(`return r.querySelector('.ag-foot').innerText.includes('${saved}')`);
+    const sw = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_zones').at(-1)");
+    check(`${tag}: nur der Modus gespeichert, der Wert für alle bleibt`, sw.sensor_modes.home?.[DOOR]?.entry === false && sw.sensor_modes.away?.[DOOR]?.entry === undefined && sw.entry_sensors.includes(DOOR), JSON.stringify(sw.sensor_modes));
+    await s.page.waitForTimeout(1500); // Anlage lädt neu
+    await openSheet();
+    await tabTo("home");
+    check(`${tag}: nach dem Neuladen in "Anwesend" aus`, (await on()) === "false");
+    await tabTo("away");
+    check(`${tag}: nach dem Neuladen in "Abwesend" an`, (await on()) === "true");
+    if (!mobile) {
+      const cell = (m) => s.ev(`r.querySelector('[data-sen="mt:${m}"]').click(); const t = r.querySelector('tr[data-row="${DOOR}"] [data-sen="entry"]'); return [t.getAttribute('aria-checked'), t.disabled]`);
+      check(`${tag}: Spalte der Tabelle folgt dem Reiter, in "Immer aktiv" gesperrt`, JSON.stringify([await cell("home"), await cell("away"), await cell("always")]) === '[["false",false],["true",false],["false",true]]');
+      await s.ev(`r.querySelector('[data-sen="mt:home"]').click(); return 1`);
+    } else await tabTo("home");
+    await s.tap(`${sheet} [data-sen="reset-mopt"][data-key="entry"]`);
+    check(`${tag}: zurück zum Grundwert: wieder an`, (await on()) === "true" && (await origin())?.[0] === "SPAN");
+    await s.tap(entrySel);
+    await s.page.screenshot({ path: `${outDir}entrymode-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    await closeSheet();
     check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }

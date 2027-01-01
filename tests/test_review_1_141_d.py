@@ -39,7 +39,7 @@ from custom_components.alarmageddon.const import (
 )
 from custom_components.alarmageddon.monitor_incidents import SAVE_DELAY, MonitorIncidents
 
-from .conftest import MOTION, WINDOW, setup_alarm
+from .conftest import MOTION, WINDOW, days_ago, setup_alarm
 from .test_alarm import advance, call, open_sensor, settle, state
 from .test_monitor import _rule, _setup, _value, set_temp
 from .test_replay import FLOORS
@@ -70,7 +70,7 @@ async def test_during_an_alarm_only_the_running_alarm_is_written_and_both_are_ri
     entry = await setup_alarm(hass)
     main, running = _keys(entry.entry_id)
     recorder = entry.runtime_data.recorder
-    old = {"id": "2026-01-01T00:00:00+00:00", "start": "2026-01-01T00:00:00+00:00", "end": "2026-01-01T00:01:00+00:00", "ended_by": None, "mode": "home",
+    old = {"id": days_ago(3), "start": days_ago(3), "end": days_ago(3, "00:01"), "ended_by": None, "mode": "home",
            "sensor": WINDOW, "entries": [], "seen": True}
     recorder.recordings.append(old)
     await _trigger(hass, freezer)
@@ -125,7 +125,7 @@ async def test_the_data_handed_to_the_store_never_changes_afterwards(hass: HomeA
 async def test_a_restart_continues_the_running_alarm_from_its_own_store(hass: HomeAssistant, hass_storage) -> None:
     now = dt_util.utcnow().isoformat()
     main, running = _keys("rec1141")
-    finished = {"id": "2026-01-01T00:00:00+00:00", "start": "2026-01-01T00:00:00+00:00", "end": "2026-01-01T00:01:00+00:00", "entries": [], "seen": True}
+    finished = {"id": days_ago(3), "start": days_ago(3), "end": days_ago(3, "00:01"), "entries": [], "seen": True}
     hass_storage[main] = {"version": 1, "minor_version": 1, "key": main, "data": [finished]}
     open_record = {"id": now, "start": now, "end": None, "ended_by": None, "mode": "home", "sensor": WINDOW, "seen": False,
                    "entries": [{"t": now, "kind": "state", "state": "triggered", "sensor": WINDOW}]}

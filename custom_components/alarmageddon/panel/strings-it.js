@@ -91,6 +91,8 @@ export const TEXTS = {
   mains: "Rete",
   missing: "non trovato",
   entryHint: "Solo per sensori in una zona attiva",
+  entryHintMode: "Solo per sensori nella zona \"{mode}\"",
+  entryHintAlways: "\"Sempre attivo\" scatta subito, senza ritardo d'ingresso",
   dragHint: "Trascina su più caselle per impostarle tutte insieme",
   noSensors: "Nessun sensore corrispondente.",
   changes: "{count} {count|modifica|modifiche}",
