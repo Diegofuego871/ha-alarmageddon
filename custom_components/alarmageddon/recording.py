@@ -118,6 +118,8 @@ class AlarmRecorder:
         # Aufzeichnung selbst: nach dem Wiederherstellen eines Backups gibt es keine); `on_removed`: der Alarm ist gelöscht, seine Bilder gehen mit.
         # `loaded`: das Protokoll ist wirklich gelesen; sonst hielte das Aufräumen alle Bilder für verwaist
         self.image_count: Callable[[str], int] = lambda _record_id: 0
+        # Video (2.59.0): eine Zahl, die sich mit dem Film eines Alarms ändert; daran sieht das Panel, dass er fertig ist
+        self.film_mark: Callable[[str], int] = lambda _record_id: 0
         self.on_removed: Callable[[str], Any] = lambda _record_id: None
         self.loaded = False
 
@@ -169,10 +171,10 @@ class AlarmRecorder:
 
     def _public_of(self, record: dict[str, Any]) -> dict[str, Any]:
         try:
-            images = self.image_count(str(record.get("id")))
+            images, films = self.image_count(str(record.get("id"))), self.film_mark(str(record.get("id")))
         except Exception:  # noqa: BLE001 - die Bilder sind Zusatz
-            images = 0
-        return {**_public_record(record), "images": images}
+            images = films = 0
+        return {**_public_record(record), "images": images, "films": films}
 
     @callback
     def images_changed(self) -> None:

@@ -87,10 +87,11 @@ CAMERA_CHOICES: Final = {
 }
 # "past": PastVision speichert jeden Alarm (bis 2.49.0 mit eigenem Schalter "save"). "keep_entry" (2.57.0, Wunsch und Entscheid des Nutzers 2027-01-02): der Film
 # bleibt auch, wenn während der Eingangsverzögerung rechtzeitig deaktiviert wird; Standard aus, weil so jedes Heimkommen gespeichert wird
-CAMERA_SWITCHES: Final = ("from_entry", "keep_entry", "check", "past", "past_always")
+# "video" (2.59.0, Entscheid des Nutzers 2027-01-02): der Film ist ein echtes Video, unverändert mitgeschnitten; aus: Einzelbilder wie bis 2.58.0
+CAMERA_SWITCHES: Final = ("from_entry", "keep_entry", "check", "past", "past_always", "video")
 DEFAULT_CAMERA_SETTINGS: Final = {
     "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True, "keep_entry": False,
-    "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30,
+    "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30, "video": True,
 }
 # Aktion "Kamerabilder ans Handy" (2.51.0, Vorgabe des Nutzers 2027-01-01; bis 2.50.0 eine Einstellung der Kameras): Schritt `camera` in jeder Liste der
 # Aktionen. Auch hier feste Stufen; 10 Bilder alle 30 Sekunden sind das Ende, danach ist der Schritt fertig
@@ -98,6 +99,7 @@ CAMERA_STEP_IMAGES: Final = (1, 3, 5, 10)
 CAMERA_STEP_GAPS: Final = (3, 5, 10, 30)  # Sekunden zwischen zwei Bildern
 DATA_CAMERA_HOLDS: Final = f"{DOMAIN}_camera_holds"  # festgehaltene Ausschnitte des Live-Bilds (camera_hold.py)
 DATA_CAMERA_FFMPEG: Final = f"{DOMAIN}_camera_ffmpeg"  # je ffmpeg: kann es jedem Bild seine Zeit mitgeben (camera_fetch.py)
+DATA_CAMERA_JOBS: Final = f"{DOMAIN}_camera_jobs"  # Bilder, die gerade aus einem Film gerechnet werden (camera_tape.FilmJobs)
 DATA_CAMERA_IMAGES: Final = f"{DOMAIN}_camera_images"  # die Bilder aller Anlagen (camera_store.py)
 DATA_CAMERA_STATUS: Final = f"{DOMAIN}_camera_status"  # Stand der Prüfung je Anlage, übersteht das Neuladen
 CAMERAS_STORE_KEY: Final = f"{DOMAIN}.cameras"  # + ".<entry_id>": derselbe Stand, übersteht den Neustart
@@ -107,6 +109,7 @@ CAMERA_LAST_URL: Final = "/api/alarmageddon/camera_last"
 CAMERA_PUSH_URL: Final = "/api/alarmageddon/camera_push"
 CAMERA_LIVE_URL: Final = "/api/alarmageddon/camera_live"
 CAMERA_HELD_URL: Final = "/api/alarmageddon/camera_held"
+CAMERA_FILM_URL: Final = "/api/alarmageddon/camera_film"  # der Film eines Alarms als Videodatei (camera_store.CameraFilmView)
 CAMERA_HELD_KEEP: Final = 600  # Sekunden ohne Zugriff, nach denen festgehaltene Bilder wegfallen (camera_hold.py)
 CAMERA_HELD_MAX: Final = 3  # so viele festgehaltene Ausschnitte zugleich
 CAMERA_CLIP_TIMEOUT: Final = 180  # Sekunden, die das Umwandeln in einen Film höchstens braucht
@@ -133,6 +136,17 @@ CAMERA_FILM_WIDTH: Final = 1920  # breiter legt der Film kein Bild ab
 CAMERA_FILM_QUALITY: Final = (5, 14)  # Kompression der Bilder (ffmpeg `-q:v`): so gut wie möglich, so stark wie nötig, damit der eingestellte Takt in den Speicher passt
 CAMERA_FILM_BETTER: Final = 600  # Sekunden, die mindestens vergehen, bevor ein Film für bessere Bilder neu beginnt (das kostet einen Moment)
 CAMERA_FILM_RETRY: Final = 600  # Sekunden ohne Film, wenn er mehrmals kein Bild brachte
+# Mitschnitt (2.59.0, camera_tape.py): das Video der Kamera unverändert, ohne Dekodieren
+CAMERA_TAPE_RETRY: Final = 6 * 3600  # Sekunden ohne Mitschnitt, wenn er für diese Kamera nicht geht (kein Vollbild, ein Format, das kein Browser abspielt)
+CAMERA_TAPE_GOP: Final = 8.0  # Sekunden: kommen die Vollbilder seltener, bleibt es beim bisherigen Weg (Kacheln, Prüfung und Meldung leben von ihnen)
+CAMERA_TAPE_GOP_BYTES: Final = 48 * 1024 * 1024  # grösser ist keine Bildgruppe einer Kamera
+CAMERA_TAPE_KEY_EVERY: Final = 0.9  # Sekunden: öfter wird aus einem Vollbild kein JPEG
+# ... und solange nur PastVision bereitsteht, genügt eines alle so viele Sekunden: niemand sieht die Bilder, und jedes kostet Rechenzeit (gemessen bei 2K in
+# H.265: rund 150 ms). Im Alarm, fürs Live-Bild und wenn jemand auf ein Bild wartet (bis CAMERA_TAPE_KEY_HURRY Sekunden danach), aus jedem Vollbild
+CAMERA_TAPE_KEY_IDLE: Final = 10.0
+CAMERA_TAPE_KEY_HURRY: Final = 15.0
+CAMERA_TAPE_KEY_FAILS: Final = 5  # so viele Vollbilder hintereinander ohne JPEG: der Mitschnitt taugt für diese Kamera nicht
+CAMERA_TAPE_SEGMENT: Final = 20  # Sekunden Video, ab denen während der Aufnahme schon ein Stück des Films fertig gemacht wird
 CAMERA_VIEW_EVERY: Final = 1.0  # Takt des offenen Live-Bilds
 CAMERA_LIVE_AGE: Final = 3  # Sekunden: älter zeigt das Panel kein Bild als neu an
 CAMERA_VIEW_KEEP: Final = 12  # Sekunden nach der letzten Anfrage, die das Rad für das Live-Bild noch dreht
@@ -187,7 +201,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 636  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 637  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

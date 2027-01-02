@@ -7,7 +7,31 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.59.0] - 2027-01-02
+
+The film is now a real video: Alarmageddon records the video stream of the camera unchanged instead of picking single images from it.
+
+### Added
+
+- **Film as video:** if a camera has a video stream, PastVision records it unchanged, without decoding it. The film of an alarm and the one of PastVision in the live window are then the video of the camera, with every frame. In the panel it plays as a video, with slider, phases, thumbnails, speed and full screen as before.
+- **Hardly any load:** only one keyframe of the camera every few seconds is still decoded. Measured with a rebuilt camera at 2304 × 1296 pixels, H.265 and 20 frames per second, that is about 3 percent of a processor core instead of about 20. With an eighth of a core, where so far only half of the images arrived and up to 25 seconds late, the video has no gaps.
+- **Devices that cannot play the video format** get images instead: the panel asks the browser, and if a video fails anyway, the film falls back to the images by itself. The server then computes denser images from the video on request (at most half a second apart) and shows how far it is. This happens once per film and takes a while on a small computer.
+- **Download film:** in the log, "Download film" downloads the video of an alarm, in the live window the one of PastVision: the file of the camera at its full frame rate, also on devices that cannot play it.
+- **Switch "Record as video"** in the camera settings, under PastVision (on by default). Switched off, PastVision records single images at the set interval as up to 2.58.0.
+- **Already during the alarm** the first part of the film is there as a video, with the time before it; at the end it becomes one single file.
+
+### Changed
+
+- **Images next to the video:** with video, Alarmageddon stores one image per keyframe of the camera (mostly one every 2 to 4 seconds) instead of one at the set interval; while only PastVision is standing by, one every 10 seconds. They serve as thumbnails, for tiles, monitoring and notifications. "One image every" still applies to cameras without a video stream and to the images a device gets instead of the video.
+- **Live image:** while someone is watching, Alarmageddon decodes the same recording for one image per second, without a second connection to the camera. If the computer is too slow for that, the live image shows a new image per keyframe of the camera and says so; the film is not affected.
+- **Storage space:** a video takes as much space as the camera sends. The settings estimate it from the films that already exist; before that they assume 300 KB per second, which with 2 minutes and 30 seconds before is about 44 MB per camera and alarm. Check whether the storage space you set is enough for your cameras.
+- **Network:** for the video, a video connection stays open all the time to every camera PastVision runs for, also to cameras that so far delivered single still images. If you do not want that, switch "Record as video" off.
+- **No sound:** the recording only takes the picture, never the sound.
+- **When it stays with single images:** for cameras without a video stream, for a format other than H.264 or H.265, and when the camera sends a keyframe less often than every 8 seconds.
+
 ## [2.58.0] - 2027-01-02
+
+Not released; included in 2.59.0.
 
 Four images per second, and a clear word when the computer cannot keep up.
 
@@ -5061,7 +5085,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.58.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.58.0
+[2.59.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.59.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0

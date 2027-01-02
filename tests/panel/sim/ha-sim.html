@@ -741,7 +741,10 @@
       const filmed = CAMS.record();
       const list = [...(open ? [running] : []), ...(filmed ? [filmed] : []), closed, ...(params.get("replay") ? [replayed] : []), ...(window.__moreRecordings || [])].filter((r) => !gone.includes(r.id));
       for (const r of list) r.replay = r.replay || { plan: false, pre: false };
-      for (const r of list) r.images = CAMS.count(r.id);
+      for (const r of list) {
+        r.images = CAMS.count(r.id);
+        r.films = r.images ? CAMS.mark() : 0;
+      }
       // "Gelesen" (1.82.0): vom Test gesetzt (alarm_seen); mit ?alarmunseen ist der neueste Alarm zunächst ungelesen
       const seenMap = window.__seenMap || {};
       list.forEach((r, i) => { r.seen = r.id in seenMap ? seenMap[r.id] : !(params.get("alarmunseen") && i === 0 && !(window.__alarmSeen || []).length); });
@@ -1318,7 +1321,7 @@
     }
     const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
     // PastVision im Live-Fenster gehört zu keiner Anlage (die Kamera kann in mehreren stehen), der Videostream zu Home Assistant
-    if (/^(alarmageddon\/(hold_cameras|release_camera)|camera\/.+)$/.test(msg.type)) return CAMS.command(msg);
+    if (/^(alarmageddon\/(hold_cameras|release_camera)|camera\/.+)$/.test(msg.type) || (msg.type === "alarmageddon/film_images" && msg.hold)) return CAMS.command(msg);
     if (!sys) throw err("not_found");
     if (msg.type === "alarmageddon/wizard") {
       // Wie websocket_api._entry: eine Anlage, die gerade neu lädt, gibt es für den Server nicht

@@ -3,6 +3,9 @@
 // window.__camError = { "camera.x": "timeout" }, window.__camStatus = { "camera.x": { ... } } und window.__camStore (Bilder je Alarm).
 // Videostream (2.50.0, Bild in Bild): eine echte WebRTC-Verbindung zu einem gemalten Bild. window.__camStream = { delay: ms bis zur Antwort, fail: kein Stream },
 // window.__camRtc hält die Verbindungen ({ pc, done }), window.__camRtc.at(-1).end() bricht das Bild ab. "camera.einfahrt" hat keinen Stream.
+// Film als Video (2.59.0): window.__camVideo = { rec: { "camera.x": [{ ms, len, kind }] }, held: { … } } gibt einer Kamera Stücke Video im Film eines Alarms
+// oder in PastVision im Live-Fenster. `kind`: "ok" (ein echtes kleines Video, film.webm, 10 Sekunden), "noplay" (ein Format, das kein Browser abspielt),
+// "broken" (abspielbar gemeldet, die Datei fehlt). window.__camDense = { steps, fail }: so oft antwortet `film_images` mit "running", oder es scheitert.
 const fig=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-58" r="9"/><path d="M-13-46q13-7 26 0l5 28-7 2-4-16v17l5 33h-9l-5-28-5 28h-9l5-33v-17l-4 16-7-2z"/></g>`;
 const SC={
 eingang:`<rect width="320" height="180" fill="#8c8f8a"/><path d="M0 0h320v118H0z" fill="#c9bfae"/><path d="M0 24h320M0 50h320M0 76h320M0 102h320" stroke="#b5aa97" stroke-width="2"/><rect x="128" y="22" width="62" height="98" rx="2" fill="#5b3a26"/><rect x="137" y="32" width="18" height="36" fill="#8fb0bf"/><rect x="163" y="32" width="18" height="36" fill="#8fb0bf"/><circle cx="182" cy="76" r="3" fill="#ddd"/><path d="M118 120h82l34 60H84z" fill="#a9a49a"/><rect x="222" y="40" width="54" height="42" fill="#7d9fb0" stroke="#eee" stroke-width="4"/><path d="M40 118q-24-46 10-74 32 28 8 74z" fill="#4c7a45"/><rect x="38" y="112" width="22" height="18" fill="#a5542f"/><path d="M206 30l10 0-2 12h-6z" fill="#ffe9a8"/>`,
@@ -33,7 +36,10 @@ window.__camSim = ({ params, states, iso, now }) => {
       registry[id] = { entity_id: id, area_id: AREAS[id] };
     }
   }
-  const DEFAULTS = { every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, keep_entry: false, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
+  const DEFAULTS = { every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, keep_entry: false, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30, video: true };
+  const VIDEO = { ok: ['video/webm; codecs="vp8"', "film.webm"], noplay: ['video/mp4; codecs="nope.1"', "film.webm"], broken: ['video/webm; codecs="vp8"', "gibt-es-nicht.webm"] };
+  const videos = (where, camera) => (window.__camVideo?.[where]?.[camera] || []).map(({ ms, len, kind = "ok" }) => ({ ms, len, mime: VIDEO[kind][0], url: `${VIDEO[kind][1]}?ms=${ms}` }));
+  const dense = {};
   for (const sys of window.__systems) {
     sys.camera_settings = { ...DEFAULTS, ...(sys.camera_settings || {}) };
     sys.cameras = sys.entry_id === "e_haus" && on === "1" ? [
@@ -53,6 +59,8 @@ window.__camSim = ({ params, states, iso, now }) => {
   const err = (code) => ({ code, message: code });
   return {
     registry, status, count,
+    // Ändert sich mit dem Video eines Alarms (recording.film_mark)
+    mark: () => Object.values(window.__camVideo?.rec || {}).flat().reduce((n, v) => n + v.len + 1, 0),
     // Wie der Server: `name` mit "Anzeigenamen verwenden" der Anzeigename
     names: () => {
       const aliases = window.__aliases || {};
@@ -60,7 +68,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       return Object.fromEntries([...ids].map((id) => [id, { name: (window.__useAliases !== false && aliases[id]) || NAMES[id] || id, real: NAMES[id] || id, alias: aliases[id] || null }]));
     },
     used: () => (on === "1" ? 24 * 1048576 : 0),
-    usage: () => ({ average: 200 * 1024, memory: 256 * 1048576, ring: 192 * 1048576 }),
+    usage: () => ({ average: 200 * 1024, memory: 256 * 1048576, ring: 192 * 1048576, video: window.__camRate ?? 0 }),
     // Wer im Alarm das Bild bekommt (2.49.0); window.__camTargets überschreibt es
     targets: () => window.__camTargets || ["notify.mobile_app_leo", "notify.mobile_app_partnerin"],
     // Ein Alarm mit Eingangsverzögerung und Bildern zweier Kameras; PastVision liefert die 30 Sekunden davor
@@ -92,8 +100,27 @@ window.__camSim = ({ params, states, iso, now }) => {
       if (msg.type === "camera/capabilities") return { frontend_stream_types: states[msg.entity_id]?.attributes.supported_features & 2 ? ["web_rtc"] : [] };
       if (msg.type === "camera/webrtc/get_client_config") return { configuration: {} };
       if (msg.type === "camera/webrtc/candidate") return void (await window.__camRtc.find((x) => x.id === msg.session_id)?.pc.addIceCandidate(msg.candidate).catch(() => {}));
-      if (!/^alarmageddon\/(save_cameras|test_camera|hold_cameras|release_camera|recording_images|delete_recording_images)$/.test(msg.type)) return undefined;
+      if (!/^alarmageddon\/(save_cameras|test_camera|hold_cameras|release_camera|recording_images|delete_recording_images|film_images)$/.test(msg.type)) return undefined;
       window.__camCalls.push(JSON.parse(JSON.stringify(msg)));
+      // Bilder aus dem Video, für ein Gerät, das es nicht abspielt: erst "running" mit dem Stand, dann "done"; danach gibt es alle 0,5 s ein Bild
+      if (msg.type === "alarmageddon/film_images") {
+        const { steps = 2, fail = false } = window.__camDense || {};
+        const key = `${msg.recording || msg.hold}|${msg.camera}`;
+        if (fail) return { state: "failed", percent: 0 };
+        dense[key] = (dense[key] || 0) + 1;
+        if (dense[key] <= steps) return { state: "running", percent: Math.round((100 * dense[key]) / (steps + 1)) };
+        const fill = (from, to) => Array.from({ length: Math.floor((to - from) / 500) + 1 }, (_x, i) => from + i * 500);
+        if (msg.hold) {
+          const { end, cameras } = window.__camHeldNow;
+          const id = cameras[msg.camera];
+          const span = (window.__camVideo?.held?.[id] || []).reduce((a, v) => [Math.min(a[0], v.ms), Math.max(a[1], v.ms + v.len)], [0, -Infinity]);
+          return { state: "done", percent: 100, images: fill(span[0], span[1]).map((ms) => ({ ms, url: url(draw(KIND[id], end + ms, false)) })) };
+        }
+        const list = window.__camStore[msg.recording]?.[msg.camera];
+        if (!list) throw err("not_found");
+        window.__camStore[msg.recording][msg.camera] = fill(list[0], list.at(-1));
+        return { state: "done", percent: 100 };
+      }
       // PastVision im Live-Fenster: von jeder Kamera, für die es läuft, die Bilder der eingestellten Zeit im eingestellten Takt, das letzte zuletzt.
       // window.__camLate: diese Kamera lief erst so viele Sekunden vor dem Ende
       if (msg.type === "alarmageddon/hold_cameras") {
@@ -102,9 +129,12 @@ window.__camSim = ({ params, states, iso, now }) => {
         const cameras = window.__systems.flatMap((x) => x.cameras.map((c) => ({ id: c.entity_id, on: c.past !== false && window.__camStatus[c.entity_id]?.past !== false, ...x.camera_settings }))).filter((c, i, all) => c.on && all.findIndex((x) => x.id === c.id) === i);
         const hold = `hold${(window.__camHolds = (window.__camHolds || 0) + 1)}`;
         window.__camHeld = hold;
+        window.__camHeldNow = { end, cameras: cameras.map((c) => c.id) };
         return { hold, end: new Date(end).toISOString(), cameras: cameras.map(({ id, past_seconds, every }) => {
-          const count = Math.round(Math.min(past_seconds, window.__camLate?.[id] ?? Infinity) / every) + 1;
-          return { camera: id, name: NAMES[id], images: Array.from({ length: count }, (_x, i) => (i + 1 - count) * every * 1000).map((ms) => ({ ms, url: url(draw(KIND[id], end + ms, false)) })) };
+          // Mit Video sind die Bilder die Vollbilder der Kamera: eines alle 3 Sekunden
+          const step = window.__camVideo?.held?.[id] ? 3 : every;
+          const count = Math.round(Math.min(past_seconds, window.__camLate?.[id] ?? Infinity) / step) + 1;
+          return { camera: id, name: NAMES[id], images: Array.from({ length: count }, (_x, i) => (i + 1 - count) * step * 1000).map((ms) => ({ ms, url: url(draw(KIND[id], end + ms, false)) })), videos: videos("held", id) };
         }) };
       }
       if (msg.type === "alarmageddon/release_camera") {
@@ -136,7 +166,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       if (msg.type === "alarmageddon/recording_images") {
         if (window.__camImagesFail) throw err("unknown_error");
         const start = new Date(msg.recording).getTime();
-        return { cameras: Object.entries(window.__camStore[msg.recording] || {}).map(([camera, list]) => ({ camera, name: NAMES[camera] || camera, images: list.map((ms) => ({ ms, url: url(draw(KIND[camera] || "flur", start + ms, true)) })) })) };
+        return { cameras: Object.entries(window.__camStore[msg.recording] || {}).map(([camera, list]) => ({ camera, name: NAMES[camera] || camera, images: list.map((ms) => ({ ms, url: url(draw(KIND[camera] || "flur", start + ms, true)) })), videos: videos("rec", camera) })) };
       }
       if (window.__camRunning === msg.recording) throw err("alarm_running");
       (window.__camDeleted = window.__camDeleted || new Set()).add(msg.recording);

@@ -158,8 +158,9 @@ export class FullUi {
     const fs = this.dlg?.querySelector(".ag-fs");
     if (!fs) return;
     const img = fs.querySelector(".ag-fs-pic .ag-cam > img");
+    const vid = fs.querySelector(".ag-fs-pic .ag-cam > video"); // ein Film als Video (2.59.0): dann gilt sein Seitenverhältnis
     const size = [fs.offsetWidth, fs.offsetHeight];
-    const ratio = img?.naturalWidth ? img.naturalWidth / img.naturalHeight : 16 / 9;
+    const ratio = vid?.videoWidth ? vid.videoWidth / vid.videoHeight : img?.naturalWidth ? img.naturalWidth / img.naturalHeight : 16 / 9;
     const pic = [Math.min(size[0], size[1] * ratio), Math.min(size[1], size[0] / ratio)]; // `object-fit: contain`
     const hold = (v, i) => {
       const gap = (size[i] - pic[i]) / 2;
@@ -174,6 +175,11 @@ export class FullUi {
     fs.classList.toggle("zoomed", this.z.k > 1);
     const pill = fs.querySelector(".ag-fs-zoom > span");
     if (pill) pill.textContent = `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(this.z.k)}×`;
+  }
+
+  // Das Video eines Films kennt jetzt seine Grösse: der Zoom rechnet damit neu
+  sized() {
+    if (this.open) this._zoom(this.z);
   }
 
   close() {
@@ -215,7 +221,10 @@ export class FullUi {
       fs.classList.toggle("film", Boolean(id));
       this._zoom(this.z);
     }
-    if (el && el.parentElement !== fs.firstElementChild) fs.firstElementChild.appendChild(el);
+    if (el && el.parentElement !== fs.firstElementChild) {
+      fs.firstElementChild.appendChild(el);
+      films.moved(id);
+    }
     cameras.kick();
   }
 }

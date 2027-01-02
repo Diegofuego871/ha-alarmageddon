@@ -227,7 +227,7 @@ for (const mobile of [false, true]) {
   await s.tap(`${L} [data-cam="tab"][data-v="set"]`);
   // Kapitel mit Titel und Strich (2.50.0, Vorgabe des Nutzers 2027-01-01): alles zum Film eines Alarms gehört zu PastVision, mit einem einzigen Schalter
   check(`${tag}: drei Kapitel mit Strich davor, zuerst der Tab der Übersicht (2.54.0), dann PastVision; "Bild aufs Handy" ist seit 2.51.0 eine Aktion`, await s.waitFor("const c=[...r.querySelectorAll('#ag-camlist .ag-chap-t')]; return c.map((x) => x.textContent.trim()).join() === 'Übersicht,PastVision,Überwachung' && c.every((x) => getComputedStyle(x, '::before').width === '4px')"));
-  check(`${tag}: fünf Schalter, alle an ausser "Film behalten …" (seit 2.57.0), keiner zum Speichern im Alarm`, await s.ev("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'show_tab,past,from_entry,keep_entry,check' && t.every((x) => x.getAttribute('aria-checked') === String(x.dataset.key !== 'keep_entry'))"));
+  check(`${tag}: sechs Schalter, alle an ausser "Film behalten …" (seit 2.57.0), keiner zum Speichern im Alarm`, await s.ev("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'show_tab,past,video,from_entry,keep_entry,check' && t.every((x) => x.getAttribute('aria-checked') === String(x.dataset.key !== 'keep_entry'))"));
   // "Film behalten, wenn rechtzeitig deaktiviert wird" (2.57.0, Wunsch und Entscheide des Nutzers 2027-01-02): Standard aus, gleich unter "Schon ab der
   // Eingangsverzögerung", nur solange von dort an Bilder kommen
   const row = (key) => s.ev(`const x=r.querySelector('#ag-camlist [data-cam-row="${key}"]'); return x ? [x.querySelector('b').textContent, x.querySelector('small').textContent, x.querySelector('[data-cam="tog"]').getAttribute('aria-checked')].join('|') : ''`);
@@ -248,16 +248,30 @@ for (const mobile of [false, true]) {
   const look = await s.ev(`${inPast} const box=(x) => { const b=x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); }; const l=p.querySelector('.ag-camline'); const [a, b]=[...l.querySelectorAll('select')].map(box); const c=box(l); return { a, b, c, n: p.querySelectorAll('[data-key="past_seconds"], [data-key="seconds"]').length, cut: [...l.querySelectorAll('small')].some((x) => x.scrollWidth > x.clientWidth || x.offsetHeight > 24) }`);
   check(`${tag}: beide Auswahlfelder stehen unter dem Strich, auf gleicher Höhe, gleich breit, 8 Pixel Abstand, und nur dort`, look.n === 2 && look.a[1] === look.b[1] && look.a[3] === look.b[3] && Math.abs(look.a[2] - look.b[2]) <= 1 && Math.abs(look.b[0] - look.a[0] - look.a[2] - 8) <= 1 && look.a[0] === look.c[0] && Math.abs(look.b[0] + look.b[2] - look.c[0] - look.c[2]) <= 1 && look.a[1] - look.c[1] < 60 && !look.cut, JSON.stringify(look));
   const block = await s.ev(`${inPast} const body=p.querySelector('.ag-settx'); const all=[...body.querySelectorAll('*')]; return { last: body.lastElementChild.className, lines: all.filter((x) => !x.matches('select, button, .ag-seg, .ag-seg *') && ['Top', 'Bottom'].some((e) => parseFloat(getComputedStyle(x)['border' + e + 'Width']) > 0)).map((x) => x.className), titles: [...body.querySelectorAll('b')].filter((x) => !x.closest('.ag-camfilm')).map((x) => x.textContent) }`);
-  check(`${tag}: alles zu PastVision ist ein Block ohne Trennstrich und Zwischentitel, "Wie lang wird der Film?" steht zuletzt`, block.last.includes("ag-camfilm") && !block.lines.length && block.titles.join() === "Ein Film von jedem Alarm,Schon ab der Eingangsverzögerung,Film behalten, wenn rechtzeitig deaktiviert wird", JSON.stringify(block));
+  check(`${tag}: alles zu PastVision ist ein Block ohne Trennstrich und Zwischentitel, "Wie lang wird der Film?" steht zuletzt`, block.last.includes("ag-camfilm") && !block.lines.length && block.titles.join() === "Ein Film von jedem Alarm,Als Video aufnehmen,Schon ab der Eingangsverzögerung,Film behalten, wenn rechtzeitig deaktiviert wird", JSON.stringify(block));
   const tint = await s.ev(`${inPast} const css=(v) => { const i=document.createElement('i'); i.style.color='var(' + v + ')'; p.append(i); const c=getComputedStyle(i).color; i.remove(); return c; }; const g=css('--ag-success'), e=css('--ag-error'); return [...p.querySelectorAll('[data-key="past_always"]')].map((b) => [...b.querySelectorAll('svg')].map((x) => ({ [g]: 'grün', [e]: 'rot' })[getComputedStyle(x).color] || getComputedStyle(x).color).join('+')).join()`);
   check(`${tag}: "Immer" hat das grüne und das rote Schild, "Nur scharf" nur das rote`, tint === "grün+rot,rot", tint);
   check(`${tag}: PastVision reicht bis 5 Minuten zurück, oder beginnt erst mit dem Alarm`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"past_seconds\"]').options].map((o) => o.textContent).join() === 'nichts,10 Sekunden,30 Sekunden,1 Minute,2 Minuten,3 Minuten,5 Minuten'"));
   check(`${tag}: der Speicherplatz ist wählbar, 250 MB bis 10 GB`, await s.ev("return [...r.querySelector('#ag-camlist select[data-key=\"max_mb\"]').options].map((o) => o.textContent).join() === '250 MB,500 MB,1 GB,2 GB,5 GB,10 GB'"));
   const notes = () => s.ev(`${inPast} return [...p.querySelectorAll('.ag-camnote')].map((x) => x.innerText.trim())`);
   const note = async (i) => (await notes())[i] || "";
+  check(`${tag}: nichts geändert: Speichern ist gesperrt, kein Punkt am Reiter`, await s.ev("return r.querySelector('[data-cam=\"set-save\"]').disabled && !r.querySelector('#ag-camlist .has-edit')"));
+  // "Als Video aufnehmen" (2.59.0, Entscheid des Nutzers 2027-01-02): Standard ein, zuoberst im Block von PastVision. Der Platz zählt dann nach dem, was die
+  // Kamera sendet (hier noch nichts gemessen: 300 KB je Sekunde), nicht nach Bildern
+  {
+    const PAST = "const p=r.querySelector('#ag-camlist [data-cam-row=\"past\"]');";
+    const notes = () => s.ev(`${PAST} return [...p.querySelectorAll('.ag-camnote')].map((x) => x.innerText.trim())`);
+    check(`${tag}: "Als Video aufnehmen" steht über "Schon ab der Eingangsverzögerung" und sagt, was es heisst und was Geräte ohne das Format bekommen`, await s.ev(`${PAST} const rows=[...p.querySelectorAll('.ag-camsub')]; const row=p.querySelector('[data-cam-row="video"]'); return rows[0] === row && row.querySelector('b').textContent === 'Als Video aufnehmen' && /unverändert mitgeschnitten/.test(row.innerText) && /bekommen stattdessen Bilder/.test(row.innerText) && /Kameras ohne Videostrom/.test(row.innerText)`));
+    check(`${tag}: mit Video nennt die Notiz den Platz für das Video, und der Arbeitsspeicher rechnet damit`, (await notes())[0] === "Rund 44 MB Video je Kamera und Alarm. Belegt: 24 MB von höchstens 500 MB." && (await notes())[1].startsWith("Braucht höchstens 9 MB Arbeitsspeicher je Kamera."), (await notes()).join(" | "));
+    await s.sim("window.__camRate = 600 * 1024; return 1");
+    await s.ev("r.host._fetch(); return 1");
+    check(`${tag}: hat der Server gemessen, was die Kameras senden, zählt das`, await s.waitFor(`${PAST} return p.querySelector('.ag-camnote')?.innerText.trim().startsWith('Rund 88 MB Video')`), (await notes()).join(" | "));
+    await s.sim("window.__camRate = 0; return 1");
+    await s.tap(`${L} [data-cam="tog"][data-key="video"]`);
+    check(`${tag}: ausgeschaltet: einzelne Bilder wie bis 2.58.0, alles Weitere rechnet wieder mit Bildern`, await s.waitFor(`${PAST} return p.querySelector('[data-cam="tog"][data-key="video"]').getAttribute('aria-checked') === 'false' && p.querySelector('.ag-camnote').innerText.trim().startsWith('Rund 150 Bilder')`), (await notes()).join(" | "));
+  }
   check(`${tag}: die Notiz rechnet mit dem Takt und der Zeit davor (150 Bilder) und nennt den belegten Platz`, (await note(0)) === "Rund 150 Bilder oder 29 MB je Kamera und Alarm. Belegt: 24 MB von höchstens 500 MB.", await note(0));
   check(`${tag}: der Arbeitsspeicher steht darunter`, (await note(1)).startsWith("Braucht höchstens 10 MB Arbeitsspeicher je Kamera."), await note(1));
-  check(`${tag}: nichts geändert: Speichern ist gesperrt, kein Punkt am Reiter`, await s.ev("return r.querySelector('[data-cam=\"set-save\"]').disabled && !r.querySelector('#ag-camlist .has-edit')"));
   // Info zum Aufklappen: nur der Text
   check(`${tag}: die Erklärung "Wie lang wird der Film?" ist zugeklappt`, await s.ev("return !r.querySelector('#ag-camlist .ag-camfilm').open"));
   await s.tap(`${L} [data-cam="film-about"]`);
@@ -293,7 +307,7 @@ for (const mobile of [false, true]) {
   await s.ev("window.__saves = []; const h=r.host._hass; const c=h.callWS.bind(h); h.callWS = (m) => { if (m.type === 'alarmageddon/save_system') window.__saves.push(Object.keys(m).sort().join()); return c(m); }; return 1");
   await s.tap(`${L} [data-cam="set-save"]`);
   check(`${tag}: gespeichert, das Fenster schliesst`, await closed(s, "ag-camlist"));
-  check(`${tag}: alle Werte sind angekommen`, await s.waitFor("const c=r.host._system('e_haus')?.camera_settings; return c?.every === 0.5 && c.check === false && c.past === true && c.past_seconds === 300 && c.seconds === 600 && c.max_mb === 2048 && c.from_entry === true && c.keep_entry === true && !('save' in c)", 8000));
+  check(`${tag}: alle Werte sind angekommen`, await s.waitFor("const c=r.host._system('e_haus')?.camera_settings; return c?.every === 0.5 && c.check === false && c.past === true && c.past_seconds === 300 && c.seconds === 600 && c.max_mb === 2048 && c.from_entry === true && c.keep_entry === true && c.video === false && !('save' in c)", 8000));
   check(`${tag}: geschickt wurden nur die Einstellungen der Kameras, nichts von der Seite dahinter`, JSON.stringify(await s.ev("return window.__saves")) === '["camera_settings,entry_id,type"]', JSON.stringify(await s.ev("return window.__saves")));
   await s.waitFor("return !r.querySelector('.ag-root').classList.contains('ag-ldwrap')", 8000);
 

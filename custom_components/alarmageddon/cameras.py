@@ -44,6 +44,7 @@ from .const import (
     CAMERA_RE,
     CAMERA_STEP_GAPS,
     CAMERA_STEP_IMAGES,
+    CAMERA_TAPE_SEGMENT,
     CAMERA_SWITCHES,
     CAMERA_TIMEOUT,
     CAMERAS_STORE_KEY,
@@ -57,6 +58,7 @@ from .const import (
 )
 from .camera_fetch import CameraError, async_still, is_off
 from .camera_hold import get_holds
+from .camera_tape import Gop, async_finish, get_jobs
 from .camera_store import CameraImages, record_key
 from .devices import display_name, notify_name
 from .past_vision import Frame, get_past_vision
@@ -76,6 +78,7 @@ PUSH_LATE = timedelta(minutes=10)
 TEST_WAIT = 8  # Sekunden, die eine Kamera in einem Test Zeit hat: weniger als ein Schritt im Testlauf (testrun.TEST_STEP_MAX), damit der Grund stimmt
 # Was von einer Aktion "Kamerabilder ans Handy" zählt, mit dem Standard; so steht es auch in der Aufzeichnung (workflow._record)
 ORDER = {"cameras": [], "images": 3, "gap": 3, "keep": False, "targets": []}
+FILM_IMAGES_EVERY = 0.5  # Sekunden: weiter liegen die Bilder nie auseinander, die ein Gerät anstelle des Videos bekommt
 SENSOR_PHASES = ("pending", "report")  # Phasen neben dem Alarm, die ein Sensor ausgelöst hat: nur seine Kameras, sonst alle der Anlage
 
 
@@ -135,6 +138,14 @@ class _Camera:
     joined: datetime  # seit wann sie mitmacht; mit PastVision beginnen ihre Bilder kurz davor
 
 
+@dataclass
+class _Taped:
+    """Wie weit das Video einer Kamera in einem Lauf schon abgelegt ist."""
+
+    after: datetime
+    reaching: bool  # noch nichts abgelegt: die erste Bildgruppe darf vor `after` beginnen
+
+
 class _Life:
     """Wie lange die Bilder einer Aktion noch gelten: bis `over`."""
 
@@ -169,6 +180,7 @@ class _Run(_Life):
         self.again: list[dict[str, Any]] = []
         self.begun = asyncio.get_running_loop().time()
         self.sent: set[tuple[int, str]] = set()  # (Aktion, Kamera), zu der schon ein Bild hinausging
+        self.unloading = False  # die Anlage entlädt: der Lauf geht nach dem Neuladen weiter, sein Film wird noch nicht fertig gemacht
 
 
 def order_of(step: dict[str, Any]) -> dict[str, Any]:
@@ -249,12 +261,14 @@ class CameraEngine:
         entry_id = self.entry.entry_id
         if self._recorder is not None:
             self._recorder.image_count = lambda record_id: self.images.count(entry_id, record_id)
+            self._recorder.film_mark = lambda record_id: self.images.film_mark(entry_id, record_id)
             self._recorder.on_removed = lambda record_id: self.images.async_drop_recording(entry_id, record_id)
             self.images.on_change[entry_id] = self._recorder.images_changed
             self.prune()
             self._mark_entry_only()
         running = self._ctl.state in _RUNNING and self._recorder is not None and self._recorder.current
         self.images.async_drop_memory(entry_id, record_key(running.get("id")) if running else None)
+        self._spawn(partial(self._finish_left, record_key(running.get("id")) if running else None), "completing films")
         if not self.cameras:
             return
         self._last_state = str(self._ctl.state)
@@ -314,6 +328,16 @@ class CameraEngine:
             if record.get("end") is not None and not triggered and (key := record_key(record.get("id"))):
                 self.images.entry_only.add((self.entry.entry_id, key))
 
+    async def _finish_left(self, running: str | None) -> None:
+        """
+        Bildgruppen, aus denen noch kein Film wurde (Home Assistant wurde während eines Alarms beendet): jetzt. Nie die des laufenden Alarms, er macht es selbst.
+        """
+        for key, cameras in list(self.images.clips.get(self.entry.entry_id, {}).items()):
+            if key != running and (self.entry.entry_id, key) not in self.images.running and any(c.ext == "ts" for clips in cameras.values() for c in clips):
+                record = next((r for r in (self._recorder.recordings if self._recorder is not None else []) if record_key(r.get("id")) == key), None)
+                if record is not None:
+                    await async_finish(self.hass, self.images, self.entry.entry_id, record["id"])
+
     # ----- PastVision -----
 
     def _looks_back(self, config: dict[str, Any]) -> bool:
@@ -325,7 +349,7 @@ class CameraEngine:
         """Das Rad jeder Kamera an- oder abmelden, je nach Einstellung und Zustand der Anlage."""
         for config in self.cameras:
             if self._looks_back(config):
-                self.vision.want(self.entry.entry_id, config["entity_id"], self.settings["every"], self.settings["past_seconds"])
+                self.vision.want(self.entry.entry_id, config["entity_id"], self.settings["every"], self.settings["past_seconds"], video=self.settings["video"])
             else:
                 self.vision.release(self.entry.entry_id, config["entity_id"])
 
@@ -442,6 +466,7 @@ class CameraEngine:
         run, self._run = self._run, None
         if run is None:
             return
+        run.unloading = unloading
         run.over.set()
         key = record_key(run.record.get("id")) if run.record is not None else None
         if key is None or unloading:
@@ -463,6 +488,7 @@ class CameraEngine:
         """
         try:
             await self.images.async_flush(self.entry.entry_id, run.record["id"])
+            await async_finish(self.hass, self.images, self.entry.entry_id, run.record["id"])
         finally:
             self.images.running.discard((self.entry.entry_id, key))
             if self._recorder is not None:
@@ -487,27 +513,57 @@ class CameraEngine:
         """
         Bilder fürs Protokoll, bis die Zeit um ist oder der Alarm endet. Mit PastVision beginnen sie `back` Sekunden, bevor die Kamera dazukam; nach einem
         Neuladen mitten im Alarm geht es dort weiter, wo die Bilder aufhörten.
+
+        Mit Video (2.59.0) kommt daneben der Mitschnitt des Rads in die Ablage, Bildgruppe um Bildgruppe; am Ende wird daraus der Film. Die Bilder sind dann
+        die Vollbilder der Kamera: Vorschau, und was ein Gerät zeigt, bis es das Video hat.
         """
-        every, limit = self.settings["every"], timedelta(seconds=self.settings["seconds"])
-        stored = self.images.listing(self.entry.entry_id, run.record["id"]).get(camera.entity_id.removeprefix("camera."))
+        every, limit, video = self.settings["every"], timedelta(seconds=self.settings["seconds"]), self.settings["video"]
+        entry_id, record_id, name = self.entry.entry_id, run.record["id"], camera.entity_id.removeprefix("camera.")
+        stored = self.images.listing(entry_id, record_id).get(name)
         seen = run.start + timedelta(milliseconds=stored[-1].ms) if stored else camera.joined - timedelta(seconds=back)
+        clips = self.images.clip_listing(entry_id, record_id).get(name)
+        # Nach einem Neuladen dort weiter, wo das Video aufhörte (ein fertiger Film endet eine Bildgruppe nach seinem letzten Vollbild)
+        taped = (_Taped(run.start + timedelta(milliseconds=clips[-1].ms + max(0, clips[-1].length - 500)), False) if clips
+                 else _Taped(camera.joined - timedelta(seconds=back), True))
         kept: datetime | None = None
         # Drei Takte zurück: schreibt der Datenträger langsam, geht kein Bild verloren
-        with self.vision.wanted(camera.entity_id, every, max(back, 3 * every)):
+        with self.vision.wanted(camera.entity_id, every, max(back, 3 * every), video):
             while not run.stopped:
                 for frame in self.vision.since(camera.entity_id, seen):
                     if run.stopped:
-                        return
+                        break
                     seen = frame.when
                     if kept is not None and (frame.when - kept).total_seconds() < every * 0.8:
                         continue  # das Rad dreht für jemand anderen schneller
                     if frame.when - camera.since < limit:
                         await self._keep(run, camera, *frame)
                         kept = frame.when
-                if run.triggered is not None and dt_util.utcnow() - camera.since >= limit:
-                    return  # seit dem Auslösen genug; in der Eingangsverzögerung wartet sie auf das Auslösen, dann beginnt ihre Zeit neu
+                if video:
+                    await self._keep_tape(run, camera, taped, limit)
+                if run.stopped or (run.triggered is not None and dt_util.utcnow() - camera.since >= limit):
+                    break  # seit dem Auslösen genug; in der Eingangsverzögerung wartet sie auf das Auslösen, dann beginnt ihre Zeit neu
                 if await self._next(run, camera.entity_id, seen, CAMERA_TIMEOUT) is None:
                     await run.pause(min(1, every))  # nie ohne Pause fragen, auch wenn das Rad steht (Home Assistant beendet sich)
+            if video and run.triggered is not None and not run.unloading:
+                # Das Ende: auch die laufende Bildgruppe, so weit sie da ist. Dann wird aus allem der Film. Wer rechtzeitig deaktiviert hat, hinterlässt hier
+                # nichts mehr (`_end_run` löscht oder legt ab, was da ist)
+                await self._keep_tape(run, camera, taped, limit, last=True)
+                await async_finish(self.hass, self.images, entry_id, record_id, camera.entity_id)
+
+    async def _keep_tape(self, run: _Run, camera: _Camera, taped: _Taped, limit: timedelta, last: bool = False) -> None:
+        """Die Bildgruppen, die seit dem letzten Mal fertig wurden, zum Alarm legen. Liegt genug da, wird daraus schon ein Stück Film."""
+        entry_id, record_id, name = self.entry.entry_id, run.record["id"], camera.entity_id.removeprefix("camera.")
+        for gop in self.vision.tape(camera.entity_id, taped.after, with_open=last, reaching=taped.reaching):
+            memory = run.triggered is None
+            if (memory and run.stopped) or (not memory and gop.when - camera.since >= limit):
+                return
+            if not memory:
+                await run.flushed.wait()
+            await self.images.async_add_clip(entry_id, record_id, camera.entity_id, round((gop.when - run.start).total_seconds() * 1000), gop.data, memory)
+            taped.after, taped.reaching = gop.when, False
+        parts = [c for c in self.images.clip_list(entry_id, record_key(record_id) or "", name) if c.ext == "ts" and c.data is None]
+        if not last and len(parts) > 1 and parts[-1].ms - parts[0].ms >= CAMERA_TAPE_SEGMENT * 1000:
+            await async_finish(self.hass, self.images, entry_id, record_id, camera.entity_id, final=False)
 
     async def _next(self, life: _Life, entity_id: str, after: datetime, seconds: float) -> Frame | None:
         """Das nächste Bild der Kamera; None: es kam keines, oder es gilt nicht mehr (dann gleich, auch wenn die Kamera hängt)."""
@@ -618,6 +674,31 @@ class CameraEngine:
         """Wie die Meldungen: der Anzeigename der Kamera (2.49.0), sonst ihr Name in Home Assistant."""
         return notify_name(self.hass, entity_id)
 
+    # ----- Bilder aus dem Film -----
+
+    @callback
+    def async_film_images(self, record_id: str, camera: str) -> dict[str, Any]:
+        """
+        Ein Gerät kann das Video eines Alarms nicht abspielen: aus dem Film werden Bilder, dicht genug für einen Film aus Bildern (höchstens eine halbe
+        Sekunde Abstand). Einmal gerechnet, bleiben sie beim Alarm. Zurück kommt der Stand: none (kein Video), running, done oder failed.
+        """
+        entry_id, key, name = self.entry.entry_id, record_key(record_id) or "", camera.removeprefix("camera.")
+        films = [c for c in self.images.clip_list(entry_id, key, name) if c.ext == "mp4" and c.length > 0]
+        if not films:
+            return {"state": "none", "percent": 0}
+        every = min(self.settings["every"], FILM_IMAGES_EVERY)
+        job_key = (entry_id, key, name, *(c.name for c in films))
+        jobs = get_jobs(self.hass)
+        shots = self.images.listing(entry_id, record_id).get(name, [])
+        # Schon gerechnet, auch vor einem Neustart? Dann liegen in jedem Film fast so viele Bilder, wie der Takt verlangt
+        if job_key not in jobs.jobs and all(sum(c.ms <= s.ms <= c.ms + c.length for s in shots) >= 0.7 * c.length / 1000 / every for c in films):
+            return {"state": "done", "percent": 100}
+
+        async def keep(ms: int, data: bytes) -> bool:
+            return await self.images.async_add(entry_id, record_id, camera, ms, data)
+
+        return jobs.start(job_key, [(self.images.folder(entry_id, key, name) / c.name, c.ms, c.length) for c in films], every, keep).public()
+
     # ----- Ein Bild holen -----
 
     async def async_fetch(self, entity_id: str) -> bytes:
@@ -661,7 +742,8 @@ class CameraEngine:
             entity_id = config["entity_id"]
             last = self.images.last(entity_id)
             out[entity_id] = {**self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
-                              "past": self.vision.turning(entity_id) and self._looks_back(config), "gap": self.vision.gap(entity_id), "behind": self.vision.behind(entity_id), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
+                              "past": self.vision.turning(entity_id) and self._looks_back(config), "gap": self.vision.gap(entity_id), "behind": self.vision.behind(entity_id),
+                              "video": self.vision.taping(entity_id), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
         return out
 
     @callback
@@ -744,6 +826,14 @@ def past_films(hass: HomeAssistant) -> dict[str, list[Frame]]:
     now = dt_util.utcnow()
     kept = {c["entity_id"]: engine.vision.kept(c["entity_id"], now) for engine in _engines(hass) for c in engine.cameras}
     return {entity_id: frames for entity_id, frames in kept.items() if frames}
+
+
+@callback
+def past_tapes(hass: HomeAssistant) -> dict[str, list[Gop]]:
+    """Der Mitschnitt derselben Zeit je Kamera (2.59.0), soweit ihr Rad mitschneidet. Im selben Atemzug wie `past_films` aufrufen."""
+    now = dt_util.utcnow()
+    tapes = {c["entity_id"]: engine.vision.tape_kept(c["entity_id"], now) for engine in _engines(hass) for c in engine.cameras}
+    return {entity_id: gops for entity_id, gops in tapes.items() if gops}
 
 
 async def async_live(hass: HomeAssistant, entity_id: str, after: datetime, once: bool) -> tuple[str, tuple[datetime, bytes] | None]:

@@ -30,7 +30,7 @@
 - **🧙 In Minuten eingerichtet.** Ein Assistent fragt, welche Sensoren wachen, was bei einem Alarm passiert und wer es erfährt. "Später" macht morgen genau dort weiter, wo du aufgehört hast.
 - **🗺️ Ein Plan, der aufleuchtet.** Grundriss hochladen, Räume erkennen lassen oder zeichnen, Sensoren antippen und platzieren. Offene Türen und Bewegung leuchten, ein Alarm wird rot. Auf Wunsch wird der Plan ein 3D-Modell, in dem Türen aufgehen und Fenster kippen.
 - **🎬 Jeder Alarm zum Nachschauen.** Jeder Alarm wird aufgezeichnet, mit den Minuten davor, und läuft auf dem Plan ab: wer sich wo bewegt hat, in welcher Reihenfolge.
-- **📷 Kameras mit PastVision.** Bei einem Alarm kommen Bilder aufs Handy, und das Protokoll zeigt alle Bilder als Film. PastVision behält die letzten Sekunden im Arbeitsspeicher: Du siehst auch, was vor dem Alarm geschah.
+- **📷 Kameras mit PastVision.** Bei einem Alarm kommen Bilder aufs Handy, und das Protokoll zeigt den Alarm als Film, bei Kameras mit Videostrom als echtes Video. PastVision behält die letzten Sekunden im Arbeitsspeicher: Du siehst auch, was vor dem Alarm geschah.
 - **🚨 Alarmaktionen als Ablauf.** Push-Meldung, Sirene, Ton, Licht in deiner Farbe oder blinkend, Szenen, Gruppen, die sich wiederholen. Teste jeden Schritt einzeln oder den ganzen Ablauf, mit einem Ergebnis für jeden Schritt.
 - **📱 Push-Meldungen inklusive.** Alarm, scharf, deaktiviert, Batterie schwach, Sensor nicht erreichbar. Auf Wunsch kritisch, mit Knöpfen zum Quittieren oder Deaktivieren.
 - **🛡️ Wacht über sich selbst.** Ein Selbsttest prüft, ob Sirenen, Lautsprecher und Handys noch antworten. HealthCheck-Dienste ausserhalb melden, wenn Home Assistant selbst verstummt.

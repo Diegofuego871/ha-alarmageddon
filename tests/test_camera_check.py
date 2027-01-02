@@ -369,7 +369,7 @@ async def test_backup_carries_the_choice_never_the_images(hass: HomeAssistant) -
 
 # Ein Wert je Einstellung, der nicht der Standard ist: eine neue Einstellung fehlt hier und lässt den Test scheitern
 OTHER_SETTINGS = {"every": 5, "seconds": 300, "keep_days": 90, "max_mb": 2048, "from_entry": False, "keep_entry": True, "check": False, "check_minutes": 180, "fails": 5,
-                  "past": False, "past_always": False, "past_seconds": 120}
+                  "past": False, "past_always": False, "past_seconds": 120, "video": False}
 
 
 async def test_everything_set_up_for_cameras_is_part_of_the_backup(hass: HomeAssistant) -> None:

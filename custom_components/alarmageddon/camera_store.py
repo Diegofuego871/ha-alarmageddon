@@ -5,6 +5,10 @@ Ablage: `alarmageddon_cameras/<Anlage>/<Alarm>/<Kamera>/<Millisekunden seit Begi
 Ein eigenes Verzeichnis der Bilder gibt es nicht: beim Start wird der Ordner gelesen, so passen Liste und Dateien immer zusammen. Der Ordner liegt wie
 Pläne und Töne in der Konfiguration, er ist also im Backup von Home Assistant; das Backup im Panel trägt nie Bilder (Entscheid des Nutzers).
 
+Video (2.59.0, camera_tape.py): neben den Bildern liegt der Film als Video (`Clip`). Solange die Aufnahme läuft, je Bildgruppe eine Datei
+`<Millisekunden>.ts`; daraus wird `<Millisekunden>_<Länge>.<Format>.mp4`. Beginn, Länge und Format stehen im Namen: so braucht es auch dafür kein Verzeichnis.
+Für Platz, Aufbewahrung und Löschen zählt das Video wie die Bilder.
+
 Eingangsverzögerung: diese Bilder bleiben nur im Speicher und kommen erst auf den Datenträger, wenn der Alarm auslöst (`async_flush`). Wer rechtzeitig
 deaktiviert, hinterlässt so nichts, auch nicht nach einem Absturz.
 
@@ -38,6 +42,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import (
+    CAMERA_FILM_URL,
     CAMERA_FREE_MIN,
     CAMERA_IMAGE_MAX,
     CAMERA_IMAGE_URL,
@@ -51,6 +56,7 @@ from .const import (
     CAMERA_PUSH_VALID,
     CAMERA_RING_MAX,
     CAMERA_RING_TOTAL,
+    CAMERA_TAPE_GOP_BYTES,
     CAMERA_URL_VALID,
     DATA_CAMERA_IMAGES,
     DEFAULT_CAMERA_SETTINGS,
@@ -64,7 +70,9 @@ _ENTRY = re.compile(r"\A[A-Za-z0-9]{1,64}\Z")
 _RECORD = re.compile(r"\A[0-9]{12,30}\Z")
 _CAMERA = re.compile(r"\A[a-z0-9_]{1,200}\Z")
 _FILE = re.compile(r"\A(-?[0-9]{1,9})\.(jpg|png|webp|gif)\Z")  # mit Minus: vor dem Alarm (PastVision)
+_CLIP = re.compile(r"\A(-?[0-9]{1,9})(?:_([0-9]{1,9})\.(avc|hevc)\.mp4|\.ts)\Z")  # ein Stück Video: Bildgruppe oder fertiger Film
 _TIME = re.compile(r"\A[0-9]{1,13}\Z")  # Millisekunden
+_TMP = "tmp.mp4"  # hier schreibt ffmpeg einen Film, bevor er seinen Namen bekommt
 # Nie ausführbar, nie geraten (auch wenn jemand die Adresse direkt öffnet), wie die Planbilder
 HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"}
 
@@ -80,6 +88,24 @@ class Shot(NamedTuple):
     @property
     def name(self) -> str:
         return f"{self.ms}.{self.ext}"
+
+
+class Clip(NamedTuple):
+    """
+    Ein Stück Video: Beginn in Millisekunden seit Beginn des Alarms (negativ: davor), `ext` "ts" (eine Bildgruppe, solange die Aufnahme läuft) oder "mp4" (der
+    fertige Film mit `length` Millisekunden und dem Format `codec`), Grösse; `data` nur, solange es nicht auf dem Datenträger steht.
+    """
+
+    ms: int
+    ext: str
+    size: int
+    data: bytes | None = None
+    length: int = 0
+    codec: str = ""
+
+    @property
+    def name(self) -> str:
+        return f"{self.ms}_{self.length}.{self.codec}.mp4" if self.ext == "mp4" else f"{self.ms}.ts"
 
 
 def image_ext(data: Any) -> str | None:
@@ -133,6 +159,8 @@ class CameraImages:
         self.dir = Path(hass.config.path(CAMERA_IMAGES_DIR))
         # Anlage -> Alarm (Ziffern) -> Kamera (ohne "camera.") -> Bilder, aufsteigend
         self.index: dict[str, dict[str, dict[str, list[Shot]]]] = {}
+        self.clips: dict[str, dict[str, dict[str, list[Clip]]]] = {}  # dasselbe für das Video (2.59.0)
+        self.finishing = asyncio.Lock()  # ein Film nach dem anderen wird fertig gemacht (camera_tape.async_finish)
         # Wer wissen will, dass sich die Zahl der Bilder einer Anlage ausserhalb eines laufenden Alarms geändert hat (Protokoll im Panel)
         self.on_change: dict[str, Callable[[], None]] = {}
         self.limits: dict[str, int] = {}  # Obergrenze je Anlage in Bytes (Einstellung "max_mb"); ohne Eintrag der Standard
@@ -151,16 +179,17 @@ class CameraImages:
 
     async def async_load(self) -> None:
         try:
-            self.index = await self.hass.async_add_executor_job(self._scan)
+            self.index, self.clips = await self.hass.async_add_executor_job(self._scan)
         finally:
             self._ready.set()
 
     async def async_ready(self) -> None:
         await self._ready.wait()
 
-    def _scan(self) -> dict[str, dict[str, dict[str, list[Shot]]]]:
+    def _scan(self) -> tuple[dict[str, dict[str, dict[str, list[Shot]]]], dict[str, dict[str, dict[str, list[Clip]]]]]:
         """Nur was genau in die Form der Ablage passt; alles andere im Ordner bleibt unberührt und unsichtbar (auch Verknüpfungen)."""
         out: dict[str, dict[str, dict[str, list[Shot]]]] = {}
+        films: dict[str, dict[str, dict[str, list[Clip]]]] = {}
 
         def folders(path: Path, form: re.Pattern[str]) -> list[Path]:
             try:
@@ -171,29 +200,53 @@ class CameraImages:
         for entry in folders(self.dir, _ENTRY):
             for record in folders(entry, _RECORD):
                 for camera in folders(record, _CAMERA):
-                    shots = []
+                    shots, clips = [], []
                     try:
                         for file in camera.iterdir():
-                            match = _FILE.match(file.name)
-                            if match and file.is_file() and not file.is_symlink() and (size := file.stat().st_size):
+                            match, clip = _FILE.match(file.name), _CLIP.match(file.name)
+                            if not (match or clip) or not file.is_file() or file.is_symlink() or not (size := file.stat().st_size):
+                                continue
+                            if match:
                                 shots.append(Shot(int(match[1]), match[2], size))
+                            elif clip[3]:
+                                clips.append(Clip(int(clip[1]), "mp4", size, None, int(clip[2]), clip[3]))
+                            else:
+                                clips.append(Clip(int(clip[1]), "ts", size))
                     except OSError:
                         continue
                     if shots:
                         out.setdefault(entry.name, {}).setdefault(record.name, {})[camera.name] = sorted(shots)
-        return out
+                    if clips:
+                        films.setdefault(entry.name, {}).setdefault(record.name, {})[camera.name] = sorted(clips, key=lambda c: c.ms)
+        return out, films
 
     def _shots(self) -> list[Shot]:
         return [s for records in self.index.values() for cameras in records.values() for shots in cameras.values() for s in shots]
 
+    def _clips(self, entry_id: str | None = None) -> list[Clip]:
+        """Alle Stücke Video, oder die einer Anlage."""
+        return [c for entry, records in self.clips.items() if entry_id in (None, entry) for cameras in records.values() for clips in cameras.values() for c in clips]
+
+    def _records(self, entry_id: str) -> list[str]:
+        """Die Alarme einer Anlage, von denen etwas abgelegt ist (Bilder oder Video)."""
+        return sorted({*self.index.get(entry_id, {}), *self.clips.get(entry_id, {})})
+
+    def _size(self, entry_id: str, key: str) -> int:
+        """Was ein Alarm auf dem Datenträger belegt."""
+        return (sum(s.size for shots in self.index.get(entry_id, {}).get(key, {}).values() for s in shots if s.data is None)
+                + sum(c.size for clips in self.clips.get(entry_id, {}).get(key, {}).values() for c in clips if c.data is None))
+
     def usage(self) -> dict[str, int]:
         """Für die Schätzung im Panel: die mittlere Grösse eines Bilds und der Arbeitsspeicher, den PastVision höchstens nimmt (für alle Kameras, je Kamera)."""
         sizes = [s.size for s in self._shots() if s.data is None]
-        return {"average": round(sum(sizes) / len(sizes)) if sizes else 0, "memory": ring_total(), "ring": CAMERA_RING_MAX}
+        films = [c for c in self._clips() if c.ext == "mp4" and c.length > 0]
+        # `video`: Bytes je Sekunde der Filme, die es schon gibt (0: noch keiner); daraus schätzt das Panel den Platz für einen Alarm
+        return {"average": round(sum(sizes) / len(sizes)) if sizes else 0, "memory": ring_total(), "ring": CAMERA_RING_MAX,
+                "video": round(sum(c.size for c in films) * 1000 / sum(c.length for c in films)) if films else 0}
 
     def used(self, entry_id: str) -> int:
         """Belegter Platz einer Anlage auf dem Datenträger."""
-        return sum(s.size for cameras in self.index.get(entry_id, {}).values() for shots in cameras.values() for s in shots if s.data is None)
+        return sum(self._size(entry_id, key) for key in self._records(entry_id))
 
     def count(self, entry_id: str, record_id: Any) -> int:
         key = record_key(record_id)
@@ -201,6 +254,18 @@ class CameraImages:
 
     def listing(self, entry_id: str, record_id: Any) -> dict[str, list[Shot]]:
         return self.index.get(entry_id, {}).get(record_key(record_id) or "", {})
+
+    def clip_listing(self, entry_id: str, record_id: Any) -> dict[str, list[Clip]]:
+        """Das Video eines Alarms je Kamera."""
+        return self.clips.get(entry_id, {}).get(record_key(record_id) or "", {})
+
+    def clip_list(self, entry_id: str, key: str, name: str) -> list[Clip]:
+        return list(self.clips.get(entry_id, {}).get(key, {}).get(name, []))
+
+    def film_mark(self, entry_id: str, record_id: Any) -> int:
+        """Eine Zahl, die sich ändert, sobald sich am Video eines Alarms etwas ändert: daran sieht das Panel, dass es neu fragen muss."""
+        clips = [c for listed in self.clip_listing(entry_id, record_id).values() for c in listed]
+        return sum(c.length for c in clips) + len(clips)
 
     @callback
     def _changed(self, entry_id: str) -> None:
@@ -220,7 +285,7 @@ class CameraImages:
         if (entry_id, key) in self._dropped:
             return False
         if memory:
-            if sum(s.size for s in self._shots() if s.data is not None) + len(data) > ring_total() + CAMERA_MEMORY_MAX:
+            if self._in_memory() + len(data) > ring_total() + CAMERA_MEMORY_MAX:
                 return False
             self._insert(entry_id, key, name, Shot(ms, ext, len(data), bytes(data)))
             return True
@@ -228,6 +293,32 @@ class CameraImages:
             return False
         self._insert(entry_id, key, name, Shot(ms, ext, len(data)))
         return True
+
+    def _in_memory(self) -> int:
+        """Was von Eingangsverzögerungen im Arbeitsspeicher liegt, Bilder und Video."""
+        return sum(s.size for s in self._shots() if s.data is not None) + sum(c.size for c in self._clips() if c.data is not None)
+
+    async def async_add_clip(self, entry_id: str, record_id: str, camera: str, ms: int, data: bytes, memory: bool = False) -> bool:
+        """Eine Bildgruppe zum Alarm legen, wie ein Bild (`async_add`). Was darin steht, prüft erst, wer den Film daraus macht (camera_tape.py)."""
+        key, name = record_key(record_id), camera.removeprefix("camera.")
+        if key is None or not _ENTRY.match(entry_id) or not _CAMERA.match(name) or not -(10**6) < ms < 10**9 or not 188 <= len(data) <= CAMERA_TAPE_GOP_BYTES:
+            return False
+        if (entry_id, key) in self._dropped:
+            return False
+        if memory:
+            if self._in_memory() + len(data) > ring_total() + CAMERA_MEMORY_MAX:
+                return False
+            self._insert_clip(entry_id, key, name, Clip(ms, "ts", len(data), bytes(data)))
+            return True
+        if not await self._store(entry_id, key, name, f"{ms}.ts", data) or (entry_id, key) in self._dropped:
+            return False
+        self._insert_clip(entry_id, key, name, Clip(ms, "ts", len(data)))
+        return True
+
+    @callback
+    def _insert_clip(self, entry_id: str, key: str, name: str, clip: Clip) -> None:
+        clips = self.clips.setdefault(entry_id, {}).setdefault(key, {}).setdefault(name, [])
+        clips[:] = sorted([*(c for c in clips if c.name != clip.name), clip], key=lambda c: (c.ms, c.ext))
 
     @callback
     def _insert(self, entry_id: str, key: str, name: str, shot: Shot) -> None:
@@ -262,9 +353,8 @@ class CameraImages:
         Die Alarme einer Anlage mit ihrer Grösse, in der Reihenfolge, in der sie Platz machen: zuerst die Eingangsverzögerungen, die nie auslösten (2.57.0,
         Entscheid des Nutzers: häufiges Heimkommen verdrängt nie den Film eines echten Alarms), dann die Alarme; je der älteste zuerst, nie ein laufender.
         """
-        records = self.index.get(entry_id, {})
-        keys = sorted(records, key=lambda key: ((entry_id, key) not in self.entry_only, key))
-        return [(key, sum(s.size for shots in records[key].values() for s in shots if s.data is None)) for key in keys if (entry_id, key) not in self.running]
+        keys = sorted(self._records(entry_id), key=lambda key: ((entry_id, key) not in self.entry_only, key))
+        return [(key, self._size(entry_id, key)) for key in keys if (entry_id, key) not in self.running]
 
     def _write(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> int:
         """0: geschrieben, -1: nicht (gelöscht oder ein Fehler), sonst so viele Bytes fehlen auf dem Datenträger."""
@@ -308,6 +398,12 @@ class CameraImages:
                 if (entry_id, key) in self._dropped:
                     return
                 shots[:] = [s._replace(data=None) if s is shot else s for s in shots if s is not shot or stored]
+        for name, clips in list(self.clips.get(entry_id, {}).get(key or "", {}).items()):
+            for clip in [c for c in clips if c.data is not None]:
+                stored = await self._store(entry_id, key, name, clip.name, clip.data)
+                if (entry_id, key) in self._dropped:
+                    return
+                clips[:] = [c._replace(data=None) if c is clip else c for c in clips if c is not clip or stored]
 
     # ----- Löschen -----
 
@@ -322,6 +418,9 @@ class CameraImages:
         cameras = self.index.get(entry_id, {}).pop(key, None)
         if not self.index.get(entry_id):
             self.index.pop(entry_id, None)
+        cameras = self.clips.get(entry_id, {}).pop(key, None) or cameras
+        if not self.clips.get(entry_id):
+            self.clips.pop(entry_id, None)
         # Auch ohne Eintrag im Verzeichnis: ein Bild, das gerade geschrieben wird, steht noch nicht darin
         removed = self.hass.async_add_executor_job(self._remove, self.dir / entry_id / key)
         if cameras:
@@ -340,7 +439,7 @@ class CameraImages:
     def async_drop_recording(self, entry_id: str, record_id: Any) -> bool:
         """Die Bilder eines Alarms löschen; False, wenn es keine gab."""
         key = record_key(record_id)
-        if key is None or key not in self.index.get(entry_id, {}):
+        if key is None or key not in self._records(entry_id):
             return False
         self.async_drop(entry_id, key)
         return True
@@ -349,8 +448,9 @@ class CameraImages:
     def async_drop_memory(self, entry_id: str, keep: str | None) -> None:
         """Bilder einer Eingangsverzögerung, die es nicht mehr gibt (die Anlage lud neu und lief nicht weiter); `keep`: der laufende Alarm."""
         self.running = {(e, k) for e, k in self.running if e != entry_id or k == keep}
-        for key, cameras in list(self.index.get(entry_id, {}).items()):
-            if key != keep and any(s.data is not None for shots in cameras.values() for s in shots):
+        for key in self._records(entry_id):
+            held = [*self.index.get(entry_id, {}).get(key, {}).values(), *self.clips.get(entry_id, {}).get(key, {}).values()]
+            if key != keep and any(item.data is not None for items in held for item in items):
                 self.async_drop(entry_id, key)
 
     @callback
@@ -358,7 +458,7 @@ class CameraImages:
         """Aufbewahrung: Bilder von Alarmen, die es im Protokoll nicht mehr gibt (`known`: ihre Kennungen), und von zu alten. Nie ein laufender."""
         keys = {record_key(r) for r in known}
         limit = now - timedelta(days=keep_days)
-        for key in list(self.index.get(entry_id, {})):
+        for key in self._records(entry_id):
             if (entry_id, key) in self.running:
                 continue
             when = _key_time(key)
@@ -370,15 +470,81 @@ class CameraImages:
         """Alle Bilder einer Anlage löschen (Anlage gelöscht oder ihr Protokoll zurückgesetzt)."""
         if not _ENTRY.match(entry_id):
             return
-        for key in list(self.index.get(entry_id, {})):
+        for key in self._records(entry_id):
             self.async_drop(entry_id, key)
         self.limits.pop(entry_id, None)
         await self.hass.async_add_executor_job(self._remove, self.dir / entry_id)
 
     async def async_cleanup(self, known: set[str]) -> None:
         """Bilder von Anlagen, die es nicht mehr gibt (Aufräumen der Reste, einmal am Tag)."""
-        for entry_id in [e for e in self.index if e not in known]:
+        for entry_id in [e for e in {*self.index, *self.clips} if e not in known]:
             await self.async_remove_entry(entry_id)
+
+    # ----- Video: aus Bildgruppen wird der Film (camera_tape.async_finish) -----
+
+    def folder(self, entry_id: str, key: str, name: str) -> Path:
+        """Ordner einer Kamera in einem Alarm. Nur mit Teilen aus dem Verzeichnis aufrufen: sie sind dort schon geprüft."""
+        return self.dir / entry_id / key / name
+
+    async def async_clip_bytes(self, entry_id: str, key: str, name: str, clip: Clip) -> bytes | None:
+        """Eine Bildgruppe, wie sie auf dem Datenträger steht."""
+        if clip not in self.clips.get(entry_id, {}).get(key, {}).get(name, []) or clip.ext != "ts":
+            return None
+        if clip.data is not None:
+            return clip.data
+        try:
+            return await self.hass.async_add_executor_job((self.folder(entry_id, key, name) / clip.name).read_bytes)
+        except OSError:
+            return None
+
+    async def async_swap(self, entry_id: str, key: str, name: str, gone: list[Clip], new: Clip | None, tmp: Path | None) -> bool:
+        """
+        Der Film ist geschrieben (`tmp`): er bekommt seinen Namen, und die Stücke, aus denen er entstand (`gone`), verschwinden. Ohne `new` nur das. Ist der
+        Alarm inzwischen gelöscht, bleibt nichts zurück.
+        """
+        size = await self.hass.async_add_executor_job(self._swap, entry_id, key, name, [c.name for c in gone], new.name if new else None, tmp)
+        clips = self.clips.get(entry_id, {}).get(key, {}).get(name)
+        if clips is None:
+            return False  # der Alarm ist inzwischen gelöscht: sein Eintrag ist weg, und die Datei hat `_swap` gar nicht erst umbenannt
+        names = {c.name for c in gone}
+        clips[:] = [c for c in clips if c.name not in names]
+        if new is not None and size > 0:
+            self._insert_clip(entry_id, key, name, new._replace(size=size, data=None))
+        elif not clips:
+            self.clips[entry_id][key].pop(name, None)
+        self._changed(entry_id)
+        return new is None or size > 0
+
+    def _swap(self, entry_id: str, key: str, name: str, gone: list[str], new: str | None, tmp: Path | None) -> int:
+        """Grösse des neuen Films; 0: es gibt keinen (nicht verlangt, Alarm gelöscht oder ein Fehler)."""
+        with self._mutex:
+            folder = self.dir / entry_id / key / name
+            size = 0
+            try:
+                if (entry_id, key) not in self._dropped and new is not None and tmp is not None:
+                    size = tmp.stat().st_size
+                    tmp.replace(folder / new)
+                for file in gone if size or new is None else []:
+                    (folder / file).unlink(missing_ok=True)
+            except OSError as err:
+                self._warn(type(err).__name__)
+                size = 0
+            if tmp is not None:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return size
+
+    def clip_file(self, entry_id: str, key: str, camera: str, name: str) -> Path | None:
+        """Die Datei eines fertigen Films. Gesucht wird im Verzeichnis: was dort nicht steht, gibt es nicht."""
+        clip = next((c for c in self.clips.get(entry_id, {}).get(key, {}).get(camera, []) if c.name == name and c.ext == "mp4" and c.data is None), None)
+        return self.dir / entry_id / key / camera / clip.name if clip is not None else None
+
+    @callback
+    def signed_clip(self, entry_id: str, record_id: str, camera: str, clip: Clip) -> str:
+        """Adresse eines Films für das Panel, signiert wie die eines Bilds."""
+        return async_sign_path(self.hass, f"{CAMERA_FILM_URL}/{entry_id}/{record_key(record_id)}/{camera}/{clip.name}", timedelta(seconds=CAMERA_URL_VALID))
 
     # ----- Lesen -----
 
@@ -469,6 +635,26 @@ class CameraImageView(HomeAssistantView):
         return web.Response(body=found[0], content_type=found[1], headers={**HEADERS, "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
 
 
+class CameraFilmView(HomeAssistantView):
+    """
+    Der Film eines Alarms als Videodatei, nur für Administratoren. `FileResponse` liefert auch Teile (Range): ohne sie spielt Safari kein Video, und niemand
+    könnte darin springen. Der Pfad entsteht aus dem Verzeichnis, nie aus der Adresse.
+    """
+
+    url = CAMERA_FILM_URL + "/{entry_id}/{recording}/{camera}/{name}"
+    name = "api:alarmageddon:camera_film"
+    requires_auth = True
+
+    async def get(self, request: web.Request, entry_id: str, recording: str, camera: str, name: str) -> web.StreamResponse:
+        if not is_admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        images = _images(request)
+        file = images.clip_file(entry_id, recording, camera, name) if images is not None else None
+        if file is None or not await request.app[KEY_HASS].async_add_executor_job(file.is_file):
+            return web.Response(status=404)
+        return web.FileResponse(file, headers={**HEADERS, "Content-Type": "video/mp4", "Cache-Control": f"private, max-age={CAMERA_URL_VALID}"})
+
+
 class CameraLastView(HomeAssistantView):
     """Das letzte Bild einer Kamera der Anlagen, nur für Administratoren (abgedunkelt hinter "Kein Bild")."""
 
@@ -531,7 +717,7 @@ async def async_get_images(hass: HomeAssistant) -> CameraImages:
     """Die eine Instanz. Zuerst eingetragen, dann gelesen: laden mehrere Anlagen zugleich, entsteht nie eine zweite, und jede wartet, bis gelesen ist."""
     if (images := hass.data.get(DATA_CAMERA_IMAGES)) is None:
         images = hass.data[DATA_CAMERA_IMAGES] = CameraImages(hass)
-        for view in (CameraImageView, CameraLastView, CameraLiveView, CameraPushView):
+        for view in (CameraImageView, CameraFilmView, CameraLastView, CameraLiveView, CameraPushView):
             hass.http.register_view(view())
         await images.async_load()
     await images.async_ready()

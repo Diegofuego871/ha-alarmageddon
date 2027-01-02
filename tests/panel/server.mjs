@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const panelDir = join(here, "..", "..", "custom_components", "alarmageddon", "panel");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".wav": "audio/wav" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".wav": "audio/wav", ".webm": "video/webm" };
 const PREFIX = "/alarmageddon_panel/";
 const SOUNDS = "/alarmageddon_sounds/";
 const soundsDir = join(here, "..", "..", "custom_components", "alarmageddon", "sounds");
@@ -28,7 +28,16 @@ export function startServer(port = 8960) {
     try {
       if (!file) throw new Error("ungültiger Pfad");
       const body = await readFile(file);
-      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      const type = { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" };
+      // Teile einer Datei (Range), wie der Server von Home Assistant sie liefert: nur so lässt sich in einem Video springen
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+      if (range && Number(range[1]) < body.length) {
+        const from = Number(range[1]);
+        const to = Math.min(body.length - 1, range[2] ? Number(range[2]) : body.length - 1);
+        res.writeHead(206, { ...type, "accept-ranges": "bytes", "content-range": `bytes ${from}-${to}/${body.length}`, "content-length": to - from + 1 });
+        return res.end(body.subarray(from, to + 1));
+      }
+      res.writeHead(200, { ...type, "accept-ranges": "bytes", "content-length": body.length });
       res.end(body);
     } catch {
       res.writeHead(404);

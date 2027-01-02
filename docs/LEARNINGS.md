@@ -798,6 +798,20 @@ wer nach der Zeit im Strom wählt, bekommt nach einem Stocken alle Bilder nach. 
 dort nehmen, wo sie entsteht (bei der Kamera), nicht wo sie ankommt; ein Raster statt eines Abstands, wenn sich nichts summieren darf. Der Aufbau liegt nicht im Repository (er braucht einen RTSP-Server); neu
 gebaut ist er in einer Stunde: mediamtx, `ffmpeg -re -f lavfi -i testsrc2 … -f rtsp`, ein asyncio-Proxy, und ein Leser mit Pillow. ffmpeg gibt die Zeit je Bild im Format smjpeg mit (12 Byte Kopf je Bild).
 
+## Kopieren statt dekodieren, und was ffmpeg dabei verschweigt (2.59.0)
+
+Der Mitschnitt (`camera_tape.py`) kam aus einer Messung, nicht aus einer Idee: alles dekodieren rund 20 % eines Kerns, unverändert kopieren fast nichts. Was sich erst am Messaufbau zeigte: (1) **Ein dauernder
+Dekoder mit `-skip_frame nokey` gibt ein Vollbild erst heraus, wenn das nächste kommt** (eine ganze Bildgruppe später, 2 bis 4 Sekunden): seine Ausgabe hängt an der Umordnung der Bilder. Ein kurzes ffmpeg je
+Vollbild (60 bis 170 ms samt Start) liefert sofort, weil das Ende der Eingabe alles herausgibt. (2) **`-fflags nobuffer` verwirft, was ffmpeg beim Untersuchen des Stroms gelesen hat:** aus einer Pipe fehlte
+damit die erste Bildgruppe. Für den Film ist das gewollt (kein alter Puffer), für Mitschnitt und Dekoder aus dem Mitschnitt falsch. (3) **Das Format smjpeg endet mit der Marke `DONE`:** ein Leser, der jedes
+unvollständige Stück als Abbruch wertet, meldet jedes saubere Ende als Fehler. Das fand erst der Test mit dem echten ffmpeg; nachgebaute Ausgaben enden, wie ihr Autor es sich vorstellt. (4) **Die Länge eines
+Bilds steht im MPEG-TS nicht:** fertig ist es erst, wenn das nächste beginnt, und das letzte eines abgerissenen Stroms ist nie sicher ganz. (5) **Ein Parser in Python darf nicht je Paket laufen:** 2700 Pakete
+pro Sekunde und Kamera in der Ereignisschleife; gesucht wird mit Bytefolgen (`bytes.translate`, `find`) nur, womit etwas beginnt. (6) **Das Chromium der Tests spielt weder H.264 noch H.265:** das Panel fragt
+darum den Browser mit dem Format, das der Server nennt, und die Suite liefert WebM. (7) **Ein Bild je Vollbild kostet auch:** rund 150 ms Rechenzeit je Bild bei 2K in H.265; solange nur PastVision
+bereitsteht, genügt eines alle 10 Sekunden. Lehren: vor einem Umbau die Mechanik einzeln am Aufbau prüfen (jede dieser Fragen war in Minuten beantwortet); zu jedem nachgebauten ffmpeg gehört mindestens ein
+Test mit dem echten; und die Last gehört mit wenig Rechenleistung gemessen (`taskset` und Endlosschleifen): mit einem Achtel eines Kerns lieferte der Mitschnitt 32 Sekunden lückenlos, wo der Film die Hälfte der
+Bilder verlor.
+
 ## Der Messaufbau war stärker als der Rechner des Nutzers (2.58.0)
 
 Nach 2.56.0 meldete der Nutzer, es springe "immer noch 3 Sekunden". Der Messaufbau zeigte saubere Zahlen, weil er auf einem schnellen Rechner lief und kleine Testströme in H.264 nahm. Erst die Rückfrage brachte

@@ -44,10 +44,12 @@ from .code import hash_code, match_code
 from .systems import async_create_system, new_system_name, own_sensors, without_own
 from .const import (
     CAMERA_LAST_URL,
+    CAMERA_RE,
     CAMERA_URL_VALID,
     CONF_CAMERA_SETTINGS,
     CONF_CAMERAS,
     DATA_CAMERA_IMAGES,
+    DATA_PAST_VISION,
     BACKUP_UPLOAD_CHUNK_MAX,
     CONF_REALARM_COUNT,
     CONF_REALARM_ENABLED,
@@ -61,6 +63,7 @@ from .const import (
     AUTO_BACKUP_DAYS,
     AUTO_BACKUP_KEEP_MAX,
     MAX_BACKUPS,
+    MAX_CAMERAS,
     OFFLINE_MINUTES_RANGE,
     SELFTEST_HOURS_KEYS,
     SELFTEST_MINUTES_RANGE,
@@ -166,7 +169,8 @@ from .const import (
 )
 from . import battery_guard
 from .camera_hold import get_holds
-from .cameras import CameraError, camera_names, cameras_of, only_sorted, past_films, settings_of as camera_settings_of
+from .camera_tape import MIME as VIDEO_MIME
+from .cameras import FILM_IMAGES_EVERY, CameraError, camera_names, cameras_of, engine_of, only_sorted, past_films, past_tapes, settings_of as camera_settings_of
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
@@ -220,6 +224,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delete_recording)
     websocket_api.async_register_command(hass, ws_recording_replay)
     websocket_api.async_register_command(hass, ws_recording_images)
+    websocket_api.async_register_command(hass, ws_film_images)
     websocket_api.async_register_command(hass, ws_delete_recording_images)
     websocket_api.async_register_command(hass, ws_save_cameras)
     websocket_api.async_register_command(hass, ws_test_camera)
@@ -657,7 +662,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         # Namen der Kameras (2.49.0), mit ihrem Anzeigenamen
         "camera_names": camera_names(hass, {c["entity_id"] for s in systems for c in s["cameras"]}, settings.display_names),
         # Kamerabilder (2.48.0): mittlere Grösse eines Bilds und der Arbeitsspeicher von PastVision
-        "camera_usage": images.usage() if (images := hass.data.get(DATA_CAMERA_IMAGES)) is not None else None,
+        "camera_usage": _camera_usage(hass),
         # Plan der Übersicht (1.112.0): Stockwerke, Symbole, Räume und Grenzen; ohne Plan leer
         "plans": _plans_payload(hass, msg.get("plan_revs"), msg.get("plan_tag")),
         "custom_sound_limits": {"max": MAX_CUSTOM_SOUNDS, "seconds": MAX_CUSTOM_SECONDS, "bytes": MAX_UPLOAD_BYTES, "total": MAX_CUSTOM_TOTAL_BYTES, "ffmpeg": custom_sounds.converter_available(hass)},
@@ -1818,6 +1823,18 @@ async def ws_recording_replay(hass: HomeAssistant, connection, msg: dict[str, An
     connection.send_result(msg["id"], result)
 
 
+def _camera_usage(hass: HomeAssistant) -> dict[str, int] | None:
+    """
+    Woraus das Panel den Platz schätzt. `video`: Bytes je Sekunde Video, aus den Filmen, die es schon gibt; sonst von den Kameras, die gerade mitschneiden
+    (0: noch nichts bekannt).
+    """
+    if (images := hass.data.get(DATA_CAMERA_IMAGES)) is None:
+        return None
+    usage = images.usage()
+    vision = hass.data.get(DATA_PAST_VISION)
+    return {**usage, "video": usage["video"] or (round(vision.video_rate()) if vision is not None else 0)}
+
+
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/recording_images", vol.Required("entry_id"): str, vol.Required("recording"): vol.All(str, vol.Length(min=1, max=64))}
 )
@@ -1835,11 +1852,54 @@ async def ws_recording_images(hass: HomeAssistant, connection, msg: dict[str, An
         connection.send_error(msg["id"], "not_found", "No such alarm")
         return
     listing = images.listing(entry.entry_id, msg["recording"])
+    clips = images.clip_listing(entry.entry_id, msg["recording"])
+    # Video (2.59.0): je Kamera die fertigen Stücke des Films, mit Beginn und Länge; `mime` ist die Frage an den Browser, ob er es abspielt
     connection.send_result(msg["id"], {"cameras": [
         {"camera": f"camera.{camera}", "name": notify_name(hass, f"camera.{camera}"),
-         "images": [{"ms": shot.ms, "url": images.signed(entry.entry_id, msg["recording"], camera, shot)} for shot in shots]}
+         "images": [{"ms": shot.ms, "url": images.signed(entry.entry_id, msg["recording"], camera, shot)} for shot in shots],
+         "videos": [{"ms": clip.ms, "len": clip.length, "mime": VIDEO_MIME[clip.codec], "url": images.signed_clip(entry.entry_id, msg["recording"], camera, clip)}
+                    for clip in clips.get(camera, []) if clip.ext == "mp4" and clip.data is None and clip.codec in VIDEO_MIME]}
         for camera, shots in sorted(listing.items(), key=lambda kv: kv[1][0].ms)
     ]})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/film_images",
+        vol.Exclusive("recording", "film"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Exclusive("hold", "film"): vol.All(str, vol.Length(max=64)),
+        vol.Optional("entry_id"): str,
+        vol.Required("camera"): vol.Any(vol.All(str, vol.Match(CAMERA_RE)), vol.All(int, vol.Range(min=0, max=MAX_CAMERAS))),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_film_images(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Ein Gerät kann das Video eines Films nicht abspielen (2.59.0): der Server rechnet Bilder daraus. Der Befehl stösst das an und nennt den Stand; das Panel
+    fragt wieder, bis sie fertig sind. Für den Film eines Alarms (`recording`, Kamera als Entität) oder für PastVision im Live-Fenster (`hold`, Kamera als
+    Nummer). Einen Pfad nimmt der Befehl nie an.
+    """
+    if "hold" in msg:
+        holds = get_holds(hass)
+        hold = holds.get(msg["hold"])
+        if hold is None or not isinstance(msg["camera"], int) or msg["camera"] >= len(hold.films):
+            connection.send_error(msg["id"], "not_found", "No such film")
+            return
+        engine = engine_of(hass, hold.films[msg["camera"]].camera)
+        every = min(engine.settings["every"], FILM_IMAGES_EVERY) if engine is not None else FILM_IMAGES_EVERY
+        connection.send_result(msg["id"], holds.async_dense(hold, msg["camera"], every))
+        return
+    if "recording" not in msg or "entry_id" not in msg or not isinstance(msg["camera"], str):
+        connection.send_error(msg["id"], "not_found", "No such film")
+        return
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    recorder, cameras = entry.runtime_data.recorder, entry.runtime_data.cameras
+    if recorder is None or cameras is None or not any(r.get("id") == msg["recording"] for r in recorder.recordings):
+        connection.send_error(msg["id"], "not_found", "No such alarm")
+        return
+    connection.send_result(msg["id"], cameras.async_film_images(msg["recording"], msg["camera"]))
 
 
 @websocket_api.websocket_command(
@@ -1919,10 +1979,11 @@ async def ws_hold_cameras(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         connection.send_error(msg["id"], "camera_empty", "No images yet")
         return
     holds = get_holds(hass)
-    hold = holds.hold(films)
+    hold = holds.hold(films, past_tapes(hass))  # im selben Atemzug wie die Bilder: beide zeigen denselben Zeitraum
+    await holds.async_videos(hold)
     cameras = []
     for index, film in enumerate(hold.films):
-        cameras.append({"camera": film.camera, "name": notify_name(hass, film.camera), "images": holds.listing(hold, index)})
+        cameras.append({"camera": film.camera, "name": notify_name(hass, film.camera), "images": holds.listing(hold, index), "videos": holds.videos(hold, index)})
         await asyncio.sleep(0)  # jede Adresse ist signiert, bei vielen Kameras Tausende: dazwischen kommt alles andere an die Reihe, auch ein Alarm
     connection.send_result(msg["id"], {"hold": hold.hold_id, "end": hold.end.isoformat(), "cameras": cameras})
 

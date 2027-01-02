@@ -25,6 +25,7 @@ const SLEEPY_MS = 60000; // Kamera ohne Überwachung und ohne PastVision (Batter
 const TILES_AT_ONCE = 2; // so viele kleine Bilder von PastVision laden zugleich
 const SRC_KEEP_MS = 4000; // so lange bleibt das vorige Bild abrufbar, bis das neue gezeichnet ist
 const AVERAGE = 90 * 1024; // mittleres Bild, solange noch keines gespeichert ist (gemessen: 1080p)
+const VIDEO_RATE = 300 * 1024; // Bytes je Sekunde Video, solange der Server noch keines gemessen hat (rund 2,4 Mbit/s)
 const MAX_CAMERAS = 20;
 const RING = 192 * 1048576; // Arbeitsspeicher von PastVision je Kamera (CAMERA_RING_MAX)
 const LARGE = 350 * 1024, SMALL = 55 * 1024; // grösstes und kleinstes Bild (gemessen: 1080p nachts mit viel Rauschen, mit schwächster und stärkster Kompression)
@@ -433,23 +434,29 @@ export class CamerasUi {
     const mb = (bytes) => (bytes < 1073741824 ? `${Math.max(1, Math.round(bytes / 1048576))} MB` : `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: 1 }).format(bytes / 1073741824)} GB`);
     const count = Math.round((c.seconds + c.past_seconds) / c.every);
     const max = (c.max_mb || 500) * 1048576;
-    const films = Math.floor(max / (count * size)); // so viele Filme einer Kamera haben Platz
+    // Mit Video (2.59.0) zählt, was die Kamera sendet: gemessen an den Filmen, die es gibt, sonst an den laufenden Mitschnitten
+    const rate = usage.video || VIDEO_RATE;
+    const film = c.video ? (c.seconds + c.past_seconds) * rate : count * size;
+    const films = Math.floor(max / film); // so viele Filme einer Kamera haben Platz
     const used = this.host._system(this.set?.entry)?.camera_used || 0;
     // Arbeitsspeicher: höchstens, was die Zeit mit grossen Bildern braucht, und nie mehr, als der Server je Kamera und für alle zusammen nimmt. Wird es knapp,
     // komprimiert er die Bilder stärker (past_vision._tune), erst wenn auch das nicht reicht, fehlen von früher welche
     const images = c.past_seconds / c.every;
     const room = Math.min(usage.ring || RING, (usage.memory || RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
-    const tight = images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
+    const tight = c.video ? (c.past_seconds * rate > room ? "camPastShort" : "") : images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
+    const memory = c.video ? Math.min(c.past_seconds * rate, room) : Math.min(images * LARGE, room);
     // Alles zu PastVision ist ein Block ohne Striche und Zwischentitel, die Erklärung zuletzt (2.52.0, Wunsch des Nutzers 2027-01-01: "all diese
     // Einstellungen gehören zusammen"; 2.50.0 und 2.51.0 waren es zwei Teile, "Aufnahme" und "Speicher")
     const past = this._lineHtml(c, select) + opts(seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
       c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), ["shieldOff", "shield"]], [false, t("camPastArmed"), "shield"]]))
+      // Echtes Video (2.59.0, Entscheid des Nutzers 2027-01-02, Standard ein): der Film ist der unveränderte Mitschnitt der Kamera
+      + `<div class="ag-camsub" data-cam-row="video">${tog("video", t("camVideo"))}<div><b>${esc(t("camVideo"))}</b><small>${txt(t("camVideoHint"))}</small></div></div>`
       + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(`${t("camEntryHint")}${c.keep_entry ? "" : ` ${t("camEntryGone")}`}`)}</small></div></div>`
       // Auch behalten, wenn rechtzeitig deaktiviert wird (2.57.0, Wunsch und Entscheid des Nutzers 2027-01-02, Standard aus): nur mit Bildern ab der Eingangsverzögerung
       + (c.from_entry ? `<div class="ag-camsub" data-cam-row="keep_entry">${tog("keep_entry", t("camKeepEntry"))}<div><b>${esc(t("camKeepEntry"))}</b><small>${txt(t("camKeepEntryHint"))}</small></div></div>` : "")
       + opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
-      + note(films < 1 ? "alert" : "disk", `${t("camNote", { count, size: mb(count * size), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
-      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : "")
+      + note(films < 1 ? "alert" : "disk", `${t(c.video ? "camNoteVideo" : "camNote", { count, size: mb(film), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
+      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(memory) })}${tight ? ` ${t(tight)}` : ""}`) : "")
       + this._filmHtml(c, films, mb(max));
     const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
     // Zuoberst der Tab der Übersicht (2.54.0, Wunsch des Nutzers 2027-01-02). Ohne Kamera steht nur er da: alles andere hätte noch keine Wirkung
@@ -1067,7 +1074,8 @@ export class CamerasUi {
   // Liefert die Kamera selbst langsamer als eingestellt, steht es hier mit dem echten Abstand: daran kann Alarmageddon nichts ändern
   _slowText() {
     // Kommt der Rechner mit dem Videostrom nicht nach (2.58.0), ist das der Grund für späte Bilder und Lücken: das steht zuerst da
-    if (this._status(this.live).behind) return this._t("camBehind");
+    // Mit dem Mitschnitt (2.59.0) trifft es nur das Live-Bild: der Film ist vollständig
+    if (this._status(this.live).behind) return this._t(this._status(this.live).video ? "camBehindLive" : "camBehind");
     const gap = this._status(this.live).gap;
     const every = Math.min(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.every || 1));
     if (!gap || gap < every * 1.5 + 0.3) return "";

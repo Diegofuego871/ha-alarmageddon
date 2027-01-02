@@ -7,7 +7,31 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.59.0] - 2027-01-02
+
+Der Film ist jetzt ein echtes Video: Alarmageddon schneidet den Videostrom der Kamera unverändert mit, statt einzelne Bilder daraus zu greifen.
+
+### Hinzugefügt
+
+- **Film als Video:** Hat eine Kamera einen Videostrom, schneidet PastVision ihn unverändert mit, ohne ihn zu dekodieren. Der Film eines Alarms und der von PastVision im Live-Fenster sind damit das Video der Kamera, mit jedem Bild. Im Panel läuft es als Video, mit Schieber, Phasen, Vorschaubildern, Tempo und Vollbild wie bisher.
+- **Kaum Rechenlast:** Dekodiert wird nur noch ein Vollbild der Kamera alle paar Sekunden. Gemessen an einer nachgebauten Kamera mit 2304 × 1296 Pixeln, H.265 und 20 Bildern pro Sekunde sind es rund 3 Prozent eines Prozessorkerns statt rund 20. Mit einem Achtel eines Kerns, wo bisher nur die Hälfte der Bilder ankam und bis 25 Sekunden zu spät, ist das Video lückenlos.
+- **Geräte, die das Videoformat nicht abspielen,** bekommen stattdessen Bilder: Das Panel fragt den Browser, und scheitert ein Video trotzdem, fällt der Film von selbst auf die Bilder zurück. Der Server rechnet dann auf Anfrage dichtere Bilder aus dem Video (höchstens eine halbe Sekunde Abstand) und zeigt, wie weit er ist. Das geschieht einmal je Film und dauert auf einem kleinen Rechner.
+- **Film herunterladen:** Im Protokoll lädt "Film herunterladen" das Video eines Alarms, im Live-Fenster das von PastVision: die Datei der Kamera in voller Bildrate, auch auf Geräten, die sie nicht abspielen.
+- **Schalter "Als Video aufnehmen"** in den Einstellungen der Kameras, bei PastVision (Standard ein). Ausgeschaltet nimmt PastVision einzelne Bilder im Takt auf wie bis 2.58.0.
+- **Schon während des Alarms** ist der erste Teil des Films als Video da, mit der Zeit davor; am Ende wird daraus eine einzige Datei.
+
+### Geändert
+
+- **Bilder neben dem Video:** Mit Video legt Alarmageddon je Vollbild der Kamera ein Bild ab (meist eines alle 2 bis 4 Sekunden) statt eines im eingestellten Takt; solange nur PastVision bereitsteht, eines alle 10 Sekunden. Sie dienen als Vorschau, für Kacheln, Überwachung und Meldungen. "Ein Bild alle" gilt weiter für Kameras ohne Videostrom und für die Bilder, die ein Gerät anstelle des Videos bekommt.
+- **Live-Bild:** Sieht jemand zu, dekodiert Alarmageddon denselben Mitschnitt für ein Bild pro Sekunde, ohne zweite Verbindung zur Kamera. Ist der Rechner dafür zu langsam, zeigt das Live-Bild ein neues Bild je Vollbild der Kamera und sagt es; der Film ist davon nicht betroffen.
+- **Speicherplatz:** Ein Video braucht so viel Platz, wie die Kamera sendet. Die Einstellungen schätzen es aus den Filmen, die es schon gibt; vorher rechnen sie mit 300 KB je Sekunde, das sind bei 2 Minuten und 30 Sekunden davor rund 44 MB je Kamera und Alarm. Prüfe, ob der eingestellte Speicherplatz für deine Kameras reicht.
+- **Netz:** Für das Video bleibt zu jeder Kamera, für die PastVision läuft, dauernd eine Videoverbindung offen, auch zu Kameras, die bisher einzelne Standbilder lieferten. Wer das nicht möchte, schaltet "Als Video aufnehmen" aus.
+- **Ohne Ton:** Der Mitschnitt nimmt nur das Bild auf, nie den Ton.
+- **Wann es bei einzelnen Bildern bleibt:** bei Kameras ohne Videostrom, bei einem anderen Format als H.264 oder H.265 und wenn die Kamera seltener als alle 8 Sekunden ein Vollbild sendet.
+
 ## [2.58.0] - 2027-01-02
+
+Nicht veröffentlicht; enthalten in 2.59.0.
 
 Vier Bilder pro Sekunde, und ein klares Wort, wenn der Rechner nicht nachkommt.
 
@@ -5061,7 +5085,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.58.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.58.0
+[2.59.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.59.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0

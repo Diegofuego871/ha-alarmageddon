@@ -150,15 +150,24 @@ def film_command(binary: str, source: str, transport: Any, every: float, quality
     höchstens so breit wie CAMERA_FILM_WIDTH. Das Raster liegt auf der Zeit im Videostrom (`t`), also auf der Uhr der Kamera; mit `wallclock` auf der Zeit der
     Ankunft bei ffmpeg. Läuft `t` einmal zurück, geht es sofort weiter (sonst käme bis dahin kein Bild). `timed`: jedes Bild trägt seine Zeit (smjpeg).
     """
-    rtsp = source.lower().startswith("rtsp")
-    head = ["-rtsp_transport", transport if transport in _TRANSPORTS else "tcp", "-allowed_media_types", "video"] if rtsp else []
     clock = ["-use_wallclock_as_timestamps", "1"] if wallclock else []
+    return [binary, "-nostdin", "-hide_banner", "-loglevel", "quiet", *source_head(source, transport), "-fflags", "nobuffer", "-analyzeduration", "1000000",
+            "-probesize", "1000000", *clock, "-i", source, "-an", "-sn", "-dn", "-vf", select_filter(every), "-fps_mode", "passthrough", "-c:v", "mjpeg",
+            "-q:v", str(quality), "-threads", "1", "-flush_packets", "1", "-f", "smjpeg" if timed else "mpjpeg", "-"]
+
+
+def source_head(source: str, transport: Any) -> list[str]:
+    """Die Angaben vor der Adresse: über RTSP nur das Video (ohne Ton gibt es keine Sprünge der Zeit) und der Transport, den Home Assistant für die Kamera kennt."""
+    if not source.lower().startswith("rtsp"):
+        return []
+    return ["-rtsp_transport", transport if transport in _TRANSPORTS else "tcp", "-allowed_media_types", "video"]
+
+
+def select_filter(every: float) -> str:
+    """Je Rasterfeld von `every` Sekunden das erste Bild, höchstens CAMERA_FILM_WIDTH breit, als JPEG-taugliches Format."""
     cell = f"floor(t/{every:.3f})"
-    select = (f"select='isnan(prev_selected_t)+gt({cell},{cell.replace('(t/', '(prev_selected_t/')})+lt(t,prev_selected_t)',"
-              f"scale=w='min({CAMERA_FILM_WIDTH},iw)':h=-2,format=yuvj420p")
-    return [binary, "-nostdin", "-hide_banner", "-loglevel", "quiet", *head, "-fflags", "nobuffer", "-analyzeduration", "1000000", "-probesize", "1000000",
-            *clock, "-i", source, "-an", "-sn", "-dn", "-vf", select, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-q:v", str(quality),
-            "-threads", "1", "-flush_packets", "1", "-f", "smjpeg" if timed else "mpjpeg", "-"]
+    return (f"select='isnan(prev_selected_t)+gt({cell},{cell.replace('(t/', '(prev_selected_t/')})+lt(t,prev_selected_t)',"
+            f"scale=w='min({CAMERA_FILM_WIDTH},iw)':h=-2,format=yuvj420p")
 
 
 async def _stop(process: asyncio.subprocess.Process) -> None:
@@ -231,10 +240,13 @@ class _Reader:
         return Shot(data, (self.turns * _TURN + stamp) / 1000)
 
 
-async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality: int = CAMERA_FILM_QUALITY[0], wallclock: bool = False) -> AsyncGenerator[Shot]:
-    """
-    Die Bilder des Videostroms, eines je `every` Sekunden, bis der Strom endet oder stockt (CameraError) oder niemand mehr liest: dann endet auch ffmpeg.
-    """
+def ffmpeg_binary(hass: HomeAssistant) -> str:
+    """Das ffmpeg von Home Assistant."""
+    return getattr(hass.data.get("ffmpeg"), "binary", None) or "ffmpeg"
+
+
+async def stream_of(hass: HomeAssistant, entity_id: str) -> tuple[str, dict[str, Any], str]:
+    """Adresse des Videostroms, die Angaben von Home Assistant dazu und ffmpeg. CameraError: keine Kamera, keine Antwort oder kein Strom für ffmpeg (`no_film`)."""
     entity = ready(hass, entity_id)
     try:
         async with asyncio.timeout(CAMERA_TIMEOUT):
@@ -244,12 +256,21 @@ async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality:
     if not isinstance(source, str) or not _SOURCE.match(source):
         raise CameraError("no_film")
     options = getattr(entity, "stream_options", None)
-    options = options if isinstance(options, dict) else {}
-    binary = getattr(hass.data.get("ffmpeg"), "binary", None) or "ffmpeg"
+    return source, options if isinstance(options, dict) else {}, ffmpeg_binary(hass)
+
+
+def own_clock(source: str, options: dict[str, Any], wallclock: bool) -> bool:
+    """Zählt die Ankunft bei ffmpeg statt der Uhr der Kamera? Home Assistant kennt dieselbe Einstellung ("Zeitstempel der Wanduhr verwenden")."""
+    return wallclock or bool(options.get("use_wallclock_as_timestamps")) or not source.lower().startswith(_OWN_CLOCK)
+
+
+async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality: int = CAMERA_FILM_QUALITY[0], wallclock: bool = False) -> AsyncGenerator[Shot]:
+    """
+    Die Bilder des Videostroms, eines je `every` Sekunden, bis der Strom endet oder stockt (CameraError) oder niemand mehr liest: dann endet auch ffmpeg.
+    """
+    source, options, binary = await stream_of(hass, entity_id)
     timed = await film_timed(hass, binary)
-    # Home Assistant kennt dieselbe Einstellung für Kameras mit unbrauchbarer Uhr ("Zeitstempel der Wanduhr verwenden")
-    wallclock = wallclock or bool(options.get("use_wallclock_as_timestamps")) or not source.lower().startswith(_OWN_CLOCK)
-    command = film_command(binary, source, options.get("rtsp_transport"), every, quality, wallclock=wallclock, timed=timed)
+    command = film_command(binary, source, options.get("rtsp_transport"), every, quality, wallclock=own_clock(source, options, wallclock), timed=timed)
     try:
         process = await asyncio.create_subprocess_exec(
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=CAMERA_IMAGE_MAX

@@ -89,6 +89,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "recording_replay": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},
     "recording_images": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},
     "delete_recording_images": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},
+    "film_images": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00", "camera": "camera.flur"},
     "save_cameras": {"entry_id": "ENTRY", "cameras": []},
     "test_camera": {"entry_id": "ENTRY", "camera": "camera.eingang"},
     "hold_cameras": {},

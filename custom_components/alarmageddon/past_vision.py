@@ -26,6 +26,12 @@ Sauberer Takt (2.56.0, Meldung des Nutzers 2027-01-02: "Irgendwie werden nicht s
 - Einzelne Bilder sind auf einem festen Raster fällig (`_still`), nicht "einen Takt nach dem letzten": keine Verspätung summiert sich.
 - Halten einzelne Bilder den Takt nicht sauber (`_ragged`), übernimmt der Film, auch wenn keines zweimal hintereinander zu langsam war. Bis er sein erstes
   Bild bringt, kommen weiter einzelne (`_bridge`).
+
+Mitschnitt (2.59.0, Entscheid des Nutzers 2027-01-02, camera_tape.py): ein dritter Weg, und der erste, sobald jemand Video verlangt (`Want.video`: PastVision
+und die Aufnahme eines Alarms, wenn die Einstellung "Video" an ist). Das Rad kopiert dann den Videostrom, ohne ihn zu dekodieren, und hält ihn als Ring aus
+Bildgruppen (`gops`): daraus wird der Film. Bilder gibt es weiter, eines je Vollbild der Kamera (für Kacheln, Prüfung, Meldungen und als Vorschau im Film);
+nur während jemand das Live-Bild ansieht, dekodiert ein zweites ffmpeg denselben Mitschnitt dichter (`Viewer`). Geht der Mitschnitt für eine Kamera nicht
+(kein Videostrom, ein Format, das kein Browser abspielt, keine oder zu seltene Vollbilder), bleibt es beim bisherigen Weg.
 """
 
 from __future__ import annotations
@@ -46,8 +52,9 @@ from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .camera_clock import StreamClock
-from .camera_fetch import CameraError, Shot, async_film, async_still, is_off, ready, stills_from_stream
+from .camera_fetch import CameraError, Shot, async_film, async_still, ffmpeg_binary, is_off, ready, stills_from_stream
 from .camera_store import CameraImages, ring_total
+from .camera_tape import Gop, Splitter, Unit, Viewer, async_key_image, async_tape, near
 from .const import (
     CAMERA_FILM_BETTER,
     CAMERA_FILM_HEALTHY,
@@ -58,6 +65,13 @@ from .const import (
     CAMERA_RETRY_MAX,
     CAMERA_RING_MAX,
     CAMERA_SWAP_RETRY,
+    CAMERA_TAPE_GOP,
+    CAMERA_TAPE_GOP_BYTES,
+    CAMERA_TAPE_KEY_EVERY,
+    CAMERA_TAPE_KEY_FAILS,
+    CAMERA_TAPE_KEY_HURRY,
+    CAMERA_TAPE_KEY_IDLE,
+    CAMERA_TAPE_RETRY,
     CAMERA_TIMEOUT,
     CAMERA_VIEW_EVERY,
     CAMERA_VIEW_KEEP,
@@ -75,6 +89,10 @@ STILL_OFF = 3  # so viele davon dürfen nicht danebenliegen
 STILL_SLACK = 0.15  # Sekunden, die ein Abstand immer abweichen darf (darunter sieht es niemand)
 STILL_LATE = 0.05  # Sekunden, die der mittlere Abstand immer über dem Takt liegen darf
 STILL_RAGGED_FOR = 30.0  # Sekunden, die einzelne Bilder am Stück unregelmässig sein müssen, bevor der Film übernimmt (er kostet Rechenzeit)
+TAPE_LOOK = 1.0  # Sekunden: so oft sieht der Mitschnitt nach, ob ihn noch jemand braucht (nicht bei jedem der vielen Stücke von ffmpeg)
+TAPE_MIN = 2  # so viele Bildgruppen bleiben immer: wer den Film eines Alarms schreibt, holt sie erst nach dem nächsten Vollbild ab
+VIEW_AGAIN = 30.0  # Sekunden, bis ein beendeter Dekoder des Live-Bilds wieder beginnt
+VIEW_REST = 300.0  # ... und so lange, wenn der Rechner für ihn zu langsam ist
 OLDER_MAX = timedelta(seconds=5)  # ein Bild des Films, das bis so viel älter ist als das letzte, fällt weg; mehr heisst: die Uhr des Rechners wurde zurückgestellt
 
 
@@ -86,11 +104,15 @@ class Frame(NamedTuple):
 
 
 class Want(NamedTuple):
-    """Wer Bilder braucht: im Takt `every`, `keep` Sekunden zurück, `urgent` im Alarm (auch nach einem Fehler im Takt weiter)."""
+    """
+    Wer Bilder braucht: im Takt `every`, `keep` Sekunden zurück, `urgent` im Alarm (auch nach einem Fehler im Takt weiter). `video`: ein Film daraus soll ein
+    echtes Video sein, dafür genügt der Mitschnitt und ein Bild je Vollbild.
+    """
 
     every: float
     keep: float
     urgent: bool
+    video: bool = False
 
 
 @dataclass(eq=False)
@@ -132,6 +154,22 @@ class _Wheel:
     idle_until: float = 0.0  # ohne Anmeldung dreht es noch bis dahin
     quality: int = CAMERA_FILM_QUALITY[0]  # Kompression des Films
     tuned: float = -math.inf  # wann sie sich zuletzt geändert hat
+    # Mitschnitt (2.59.0)
+    gops: deque[Gop] = field(default_factory=deque)  # abgeschlossene Bildgruppen, die älteste zuerst
+    gops_size: int = 0
+    parts: list[Unit] = field(default_factory=list)  # die laufende Bildgruppe ab ihrem Vollbild
+    parts_size: int = 0
+    opened: datetime | None = None  # Aufnahme dieses Vollbilds
+    psi: bytes = b""  # Beschreibung des Stroms der laufenden Verbindung
+    codec: str | None = None
+    taping: bool = False  # der Mitschnitt liefert
+    tape_fails: int = 0
+    tape_off: float = 0.0  # so lange blieb er zuletzt ausgesetzt
+    no_tape_until: float = 0.0
+    key_fails: int = 0  # Vollbilder hintereinander, aus denen kein JPEG wurde
+    asked: float = -math.inf  # wann zuletzt jemand auf ein Bild gewartet hat (Prüfung, Testbild, Kachel)
+    rate: float = 0.0  # Bytes je Sekunde Video
+    closed: asyncio.Event = field(default_factory=asyncio.Event)  # eine Bildgruppe ist fertig (danach gilt ein neues Ereignis)
 
     @property
     def every(self) -> float:
@@ -149,6 +187,15 @@ class _Wheel:
     @property
     def urgent(self) -> bool:
         return any(w.urgent for w in self.wants.values())
+
+    @property
+    def video(self) -> bool:
+        return any(w.video for w in self.wants.values())
+
+    @property
+    def memory(self) -> int:
+        """Was dieses Rad im Arbeitsspeicher hält: Bilder und Mitschnitt."""
+        return self.size + self.gops_size + self.parts_size
 
     async def sleep(self, seconds: float) -> None:
         """Warten; meldet sich inzwischen jemand an, geht es sofort weiter."""
@@ -175,11 +222,11 @@ class PastVision:
     # ----- Anmelden -----
 
     @callback
-    def want(self, key: Hashable, entity_id: str, every: float, keep: float = 0.0, urgent: bool = False) -> None:
+    def want(self, key: Hashable, entity_id: str, every: float, keep: float = 0.0, urgent: bool = False, video: bool = False) -> None:
         wheel = self.wheels.get(entity_id)
         if wheel is None:
             wheel = self.wheels[entity_id] = _Wheel(entity_id)
-        want = Want(every, keep, urgent)
+        want = Want(every, keep, urgent, video)
         if wheel.wants.get(key) != want:
             wheel.wants[key] = want
             wheel.changed.set()
@@ -199,10 +246,10 @@ class PastVision:
             wheel.idle_until = asyncio.get_running_loop().time() + CAMERA_LINGER
 
     @contextmanager
-    def wanted(self, entity_id: str, every: float, keep: float = 0.0) -> Iterator[None]:
+    def wanted(self, entity_id: str, every: float, keep: float = 0.0, video: bool = False) -> Iterator[None]:
         """Für die Dauer einer Aufgabe im Alarm anmelden."""
         key = object()
-        self.want(key, entity_id, every, keep, True)
+        self.want(key, entity_id, every, keep, True, video)
         try:
             yield
         finally:
@@ -234,9 +281,52 @@ class PastVision:
         return self.since(entity_id, now - timedelta(seconds=wheel.keep + 2 * wheel.every)) if wheel is not None and wheel.keep else []
 
     def gap(self, entity_id: str) -> float | None:
-        """Der echte Takt: so viele Sekunden lagen zuletzt zwischen zwei Bildern. Er kann schlechter sein als eingestellt, wenn die Kamera nicht mehr liefert."""
+        """
+        Der echte Takt: so viele Sekunden lagen zuletzt zwischen zwei Bildern. Er kann schlechter sein als eingestellt, wenn die Kamera nicht mehr liefert.
+        Mit dem Mitschnitt sagt er nichts: der Film ist ein Video, die Bilder sind nur seine Vollbilder.
+        """
+        if self.taping(entity_id):
+            return None
         frames = list(self.wheels[entity_id].frames)[-GAP_FRAMES - 1:] if entity_id in self.wheels else []
         return statistics.median((b.when - a.when).total_seconds() for a, b in zip(frames, frames[1:])) if len(frames) > 3 else None
+
+    # ----- Mitschnitt nehmen -----
+
+    def taping(self, entity_id: str) -> bool:
+        """Schneidet das Rad dieser Kamera gerade ihr Video mit?"""
+        wheel = self.wheels.get(entity_id)
+        return wheel is not None and wheel.taping and bool(wheel.wants)
+
+    def video_rate(self) -> float:
+        """Bytes je Sekunde Video, im Mittel über die Kameras, die gerade mitschneiden (0: keine)."""
+        rates = [w.rate for w in self.wheels.values() if w.taping and w.rate > 0]
+        return sum(rates) / len(rates) if rates else 0.0
+
+    def tape(self, entity_id: str, after: datetime, *, with_open: bool = False, reaching: bool = False) -> list[Gop]:
+        """
+        Die Bildgruppen, die nach diesem Zeitpunkt begannen, die älteste zuerst. `reaching`: auch jene, die davor begann und in ihn hineinreicht (ein Film
+        beginnt immer mit einem Vollbild, also etwas früher). `with_open`: auch die laufende, so weit sie da ist.
+        """
+        wheel = self.wheels.get(entity_id)
+        if wheel is None:
+            return []
+        out = [g for g in wheel.gops if (g.when + timedelta(seconds=g.seconds) if reaching else g.when) > after]
+        if with_open and (running := self._open_gop(wheel)) is not None and (reaching or running.when > after):
+            out.append(running)
+        return out
+
+    def tape_kept(self, entity_id: str, now: datetime) -> list[Gop]:
+        """Der Mitschnitt der Zeit, die PastVision bereithält, bis jetzt."""
+        wheel = self.wheels.get(entity_id)
+        return self.tape(entity_id, now - timedelta(seconds=wheel.keep), with_open=True, reaching=True) if wheel is not None and wheel.keep else []
+
+    @staticmethod
+    def _open_gop(wheel: _Wheel) -> Gop | None:
+        """Die laufende Bildgruppe als Stück für sich: sie beginnt mit einem Vollbild, also spielt sie auch unfertig."""
+        if not wheel.parts or wheel.opened is None:
+            return None
+        first, last = wheel.parts[0], wheel.parts[-1]
+        return Gop(wheel.opened, first.at, max(0.0, last.at - first.at), wheel.psi + b"".join(unit.data for unit in wheel.parts))
 
     async def async_next(self, entity_id: str, after: datetime, seconds: float) -> Frame | None:
         """Das neueste Bild nach diesem Zeitpunkt; gibt es noch keines, darauf warten (höchstens `seconds`)."""
@@ -244,6 +334,7 @@ class PastVision:
         while (wheel := self.wheels.get(entity_id)) is not None:
             if wheel.frames and wheel.frames[-1].when > after:
                 return wheel.frames[-1]
+            wheel.asked = asyncio.get_running_loop().time()  # der Mitschnitt macht jetzt aus jedem Vollbild ein Bild
             try:
                 async with asyncio.timeout_at(end):
                     await wheel.fresh.wait()
@@ -281,10 +372,14 @@ class PastVision:
         return bool(wheel.wants)
 
     async def _turn(self, wheel: _Wheel) -> None:
-        """Ein Bild, oder ein Film, bis er endet. Wirft nie: ein Fehler heisst nur, dass der nächste Versuch später kommt."""
+        """Ein Bild, oder ein Mitschnitt oder Film, bis er endet. Wirft nie: ein Fehler heisst nur, dass der nächste Versuch später kommt."""
         loop = asyncio.get_running_loop()
         begun = loop.time()
         try:
+            if self._tapes(wheel, begun) and await self._tape(wheel, begun):
+                await asyncio.sleep(0)  # nie ohne Atempause gleich wieder: auch alles andere in Home Assistant kommt an die Reihe
+                return
+            wheel.taping = False  # ab hier der bisherige Weg: niemand verlangt Video, oder der Mitschnitt geht für diese Kamera nicht
             if self._films(wheel, begun):
                 await self._film(wheel)
                 return
@@ -346,6 +441,153 @@ class PastVision:
         return (statistics.median(gaps) - every > max(0.15 * every, STILL_LATE)
                 or sum(abs(gap - every) > max(0.25 * every, STILL_SLACK) for gap in gaps) >= STILL_OFF)
 
+    def _tapes(self, wheel: _Wheel, now: float) -> bool:
+        """Der Mitschnitt? Sobald jemand Video verlangt und er für diese Kamera nicht gerade ausgesetzt ist."""
+        return wheel.video and now >= wheel.no_tape_until
+
+    async def _tape(self, wheel: _Wheel, begun: float) -> bool:
+        """
+        Der Mitschnitt, bis er abreisst (CameraError) oder niemand ihn mehr braucht. Jede Bildgruppe kommt in den Ring, aus jedem Vollbild wird ein Bild.
+        False: für diese Kamera geht er nicht oder gerade nicht; dann ist gleich der bisherige Weg an der Reihe.
+        """
+        loop = asyncio.get_running_loop()
+        if is_off(self.hass, wheel.entity_id):
+            raise CameraError("off")  # ausgeschaltet (Privatsphäre): gar nicht erst verbinden
+        binary = ffmpeg_binary(self.hass)
+        splitter, clock = Splitter(), StreamClock()
+        wallclock = wheel.entity_id in self.wallclock
+        wheel.still_next = False
+        viewer: Viewer | None = None
+        decoding: asyncio.Task | None = None
+        bridge = None
+        if wheel.ok and not wheel.taping and not stills_from_stream(self.hass, wheel.entity_id):
+            bridge = self.hass.async_create_background_task(self._bridge(wheel), f"alarmageddon PastVision bridge {wheel.entity_id}")
+        first: float | None = None
+        delivered = False
+        decoded = looked = -math.inf
+        view_after = 0.0
+
+        def shot(image: Shot) -> None:
+            # Ein Bild des Dekoders für das Live-Bild: seine Zeit im Strom ist die des Mitschnitts, die Uhr dieser Verbindung macht daraus die Aufnahme
+            if clock.base is not None and image.at is not None:
+                taken = clock.base + near(image.at, splitter.last)
+                self._add(wheel, image.data, dt_util.utcnow() - timedelta(seconds=max(0.0, loop.time() - taken)))
+
+        try:
+            source = async_tape(self.hass, wheel.entity_id, wallclock)
+            async with aclosing(source):
+                async for chunk in source:
+                    arrived = loop.time()
+                    for unit in splitter.feed(chunk):
+                        first = arrived if first is None else first
+                        taken = clock.taken(unit.at, arrived)
+                        if unit.key:
+                            self._close(wheel, unit.at)
+                            wheel.psi, wheel.codec = splitter.psi, splitter.codec
+                            wheel.opened = dt_util.utcnow() - timedelta(seconds=max(0.0, loop.time() - taken))
+                            wheel.parts, wheel.parts_size = [unit], len(unit.data)
+                            wheel.taping, wheel.tape_fails, wheel.tape_off, delivered = True, 0, 0.0, True
+                            wheel.due = None
+                            if bridge is not None:
+                                bridge.cancel()
+                            # Ein Bild aus dem Vollbild; nicht, solange das letzte noch entsteht, und nicht, wenn der Dekoder des Live-Bilds ohnehin liefert.
+                            # Solange nur PastVision bereitsteht, selten: niemand sieht die Bilder, und jedes kostet Rechenzeit
+                            viewing = viewer is not None and arrived - viewer.shot_at < 3 * CAMERA_VIEW_EVERY
+                            eager = wheel.urgent or "view" in wheel.wants or arrived - wheel.asked < CAMERA_TAPE_KEY_HURRY
+                            if (decoding is None or decoding.done()) and arrived - decoded >= (CAMERA_TAPE_KEY_EVERY if eager else CAMERA_TAPE_KEY_IDLE) and not viewing:
+                                decoded = arrived
+                                decoding = self.hass.async_create_background_task(
+                                    self._key_image(wheel, binary, splitter.psi + unit.data, wheel.opened), f"alarmageddon PastVision image {wheel.entity_id}"
+                                )
+                            self._forget(wheel, dt_util.utcnow())
+                        elif wheel.parts:
+                            wheel.parts.append(unit)
+                            wheel.parts_size += len(unit.data)
+                            if unit.at - wheel.parts[0].at > CAMERA_TAPE_GOP or wheel.parts_size > CAMERA_TAPE_GOP_BYTES:
+                                raise CameraError("no_tape")  # Vollbilder zu selten: Kacheln, Prüfung und Meldung bekämen kaum ein Bild
+                        elif arrived - first > CAMERA_TAPE_GOP:
+                            raise CameraError("no_tape")  # diese Kamera schickt gar keine Vollbilder
+                        if viewer is not None:
+                            viewer.feed(unit)
+                    if arrived - looked < TAPE_LOOK:
+                        continue
+                    looked = arrived
+                    if wheel.key_fails >= CAMERA_TAPE_KEY_FAILS:
+                        raise CameraError("no_tape")
+                    if (not self._in_use(wheel) and arrived >= wheel.idle_until) or not wheel.video:
+                        return True  # niemand braucht ihn mehr, oder nur noch Bilder: dafür ist der bisherige Weg da
+                    if is_off(self.hass, wheel.entity_id):
+                        raise CameraError("off")
+                    if clock.bad and not wallclock:
+                        self.wallclock.add(wheel.entity_id)
+                        return True  # die Uhr der Kamera taugt nichts: gleich neu, mit der Zeit der Ankunft
+                    # Das Live-Bild: nur solange jemand zusieht. Kommt der Rechner damit nicht nach, bleibt es eine Weile bei den Vollbildern
+                    watching = "view" in wheel.wants
+                    if viewer is not None and (not watching or viewer.ended or viewer.behind):
+                        view_after = arrived + (VIEW_REST if viewer.behind else VIEW_AGAIN)
+                        wheel.behind = viewer.behind
+                        await viewer.stop()
+                        viewer = None
+                    elif viewer is None and watching and wheel.parts and arrived >= view_after:
+                        wheel.behind = False
+                        viewer = Viewer(self.hass, binary, CAMERA_VIEW_EVERY, shot)
+                        viewer.start(wheel.psi, wheel.parts)
+                    elif not watching:
+                        wheel.behind = False
+            raise CameraError("failed")
+        except CameraError as err:
+            if err.code in ("no_film", "no_tape"):
+                wheel.taping, wheel.tape_fails = False, 0
+                wheel.no_tape_until = begun + CAMERA_TAPE_RETRY
+                return False
+            if err.code != "off" and not delivered:
+                wheel.tape_fails += 1
+                if wheel.tape_fails >= FILM_TRIES:
+                    # Mehrmals ohne ein einziges Vollbild: der bisherige Weg übernimmt, und der Mitschnitt kommt immer seltener wieder an die Reihe
+                    wheel.taping, wheel.tape_fails = False, 0
+                    wheel.tape_off = min(CAMERA_TAPE_RETRY, max(CAMERA_FILM_RETRY, 2 * wheel.tape_off))
+                    wheel.no_tape_until = begun + wheel.tape_off
+                    return False
+            raise
+        finally:
+            self._close(wheel, None)  # was von der laufenden Bildgruppe da ist, spielt für sich
+            ended = [task for task in (bridge, decoding) if task is not None]
+            for task in ended:
+                task.cancel()
+            if viewer is not None:
+                await viewer.stop()
+            await asyncio.gather(*ended, return_exceptions=True)
+
+    async def _key_image(self, wheel: _Wheel, binary: str, data: bytes, when: datetime) -> None:
+        """Aus einem Vollbild des Mitschnitts wird ein Bild des Rads, mit der Zeit seiner Aufnahme."""
+        try:
+            image = await async_key_image(binary, data)
+        except CameraError:
+            wheel.key_fails += 1
+            return
+        except Exception:  # noqa: BLE001 - fremdes Video: nie das Rad anhalten
+            _LOGGER.exception("PastVision: an image of %s could not be made", wheel.entity_id)
+            wheel.key_fails += 1
+            return
+        wheel.key_fails = 0
+        self._add(wheel, image, when)
+
+    @callback
+    def _close(self, wheel: _Wheel, until: float | None) -> None:
+        """Die laufende Bildgruppe ist fertig (`until`: die Zeit im Strom, mit der die nächste beginnt) und kommt in den Ring."""
+        if (gop := self._open_gop(wheel)) is None:
+            return
+        seconds = until - gop.at if until is not None else gop.seconds
+        if not 0 < seconds <= 2 * CAMERA_TAPE_GOP:
+            seconds = gop.seconds  # die Zeit im Strom ist gesprungen
+        wheel.gops.append(gop._replace(seconds=seconds))
+        wheel.gops_size += len(gop.data)
+        wheel.parts, wheel.parts_size = [], 0
+        if seconds > 0:
+            wheel.rate = len(gop.data) / seconds if not wheel.rate else 0.8 * wheel.rate + 0.2 * len(gop.data) / seconds
+        wheel.closed.set()
+        wheel.closed = asyncio.Event()
+
     def _films(self, wheel: _Wheel, now: float) -> bool:
         """Film oder einzelnes Bild? Der Film, wenn das Standbild ohnehin aus dem Videostrom kommt, zu langsam oder unregelmässig ist oder ausbleibt."""
         if wheel.still_next or now < wheel.no_film_until:
@@ -405,6 +647,8 @@ class PastVision:
                     return  # niemand braucht ihn mehr
                 if is_off(self.hass, wheel.entity_id):
                     raise CameraError("off")
+                if self._tapes(wheel, loop.time()):
+                    return  # jemand verlangt jetzt Video (oder der Mitschnitt ist wieder an der Reihe)
                 sizes.append(len(shot.data))
                 if spare is None and self._outdated(wheel, feed, sizes):
                     if self.solo.get(wheel.entity_id, 0.0) > loop.time():
@@ -504,8 +748,8 @@ class PastVision:
                 wheel.filmed = False
                 wheel.no_film_until = begun + CAMERA_FILM_RETRY
         wheel.fails += 1
-        if wheel.filmed and not wheel.still_next and asyncio.get_running_loop().time() - begun >= CAMERA_FILM_HEALTHY:
-            return 0  # ein Film, der lange lief und abriss: sofort neu verbinden, jede Sekunde ohne Bild zählt
+        if (wheel.filmed or wheel.taping) and not wheel.still_next and asyncio.get_running_loop().time() - begun >= CAMERA_FILM_HEALTHY:
+            return 0  # ein Film oder Mitschnitt, der lange lief und abriss: sofort neu verbinden, jede Sekunde ohne Bild zählt
         return max(wheel.every, 0.01) if wheel.urgent else min(CAMERA_RETRY_MAX, 2.0 ** min(wheel.fails, 10))
 
     @callback
@@ -539,7 +783,17 @@ class PastVision:
             wheel.size -= len(wheel.frames.popleft().data)
         while len(wheel.frames) > 1 and wheel.size > CAMERA_RING_MAX:
             self._thin(wheel)
-        while sum(w.size for w in self.wheels.values()) > ring_total():
+        # Mitschnitt: was vor der Zeit von PastVision endete, fällt weg. Wird der Speicher knapp, fällt hier die Zeit weg, nie ein Stück aus der Mitte
+        limit = now - timedelta(seconds=wheel.keep + CAMERA_TAPE_GOP)
+        while len(wheel.gops) > TAPE_MIN and wheel.gops[0].when + timedelta(seconds=wheel.gops[0].seconds) < limit:
+            wheel.gops_size -= len(wheel.gops.popleft().data)
+        while len(wheel.gops) > TAPE_MIN and wheel.gops_size > CAMERA_RING_MAX:
+            wheel.gops_size -= len(wheel.gops.popleft().data)
+        while sum(w.memory for w in self.wheels.values()) > ring_total():
+            taped = max(self.wheels.values(), key=lambda w: w.gops_size if len(w.gops) > TAPE_MIN else 0)
+            if len(taped.gops) > TAPE_MIN:
+                taped.gops_size -= len(taped.gops.popleft().data)
+                continue
             biggest = max(self.wheels.values(), key=lambda w: w.size if len(w.frames) > 1 else 0)
             if len(biggest.frames) <= 1:
                 return
