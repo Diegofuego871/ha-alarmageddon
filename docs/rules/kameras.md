@@ -68,6 +68,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   erreichbar. **Eine gemeinsame Einstellung** (`Settings.camera_tab`, `save_display`), nicht je Anlage: die Übersicht zeigt alle Anlagen zugleich und hat nur einen Tab. Sie blendet nur den Tab aus; Kameras, PastVision,
   Meldungen und Protokoll laufen weiter. Ausgeschaltet gilt "Liste", wenn "Kameras" gewählt war (`list.layout`), und `list.layouts` bietet sie auch im Fenster "Ansicht" nicht an. Nur sie zu speichern lädt keine Anlage neu:
   PastVision behält seine Bilder (`cameras._setSave`). Jede Liste der Ansichten geht über `list.layouts()`.
+- **"Tab ausblenden" in der leeren Ansicht (seit 2.55.0, Wunsch des Nutzers 2027-01-02: "neben dem Button um die Kamera hinzuzufügen"):** derselbe Schalter (`cameras._showTab`, `_saveTab`), sofort und ohne Rückfrage. Die Meldung
+  danach nennt immer den Ort des Schalters und trägt "Rückgängig", weil der Knopf mit dem Tab verschwindet. Nur ohne Kamera; mit Kameras bleibt der Schalter in den Einstellungen der einzige Weg.
 - Vier Tabs kosten keine Zeile (seit 2.54.0): am Computer geben "Alle Arten" und "Gruppiert nach …" Platz ab (sonst so breit wie ihr längster Eintrag), am Handy sind die Spalten so breit wie ihr Text. In "Kameras" stehen weder Suche noch
   Filter, auch nicht die Auswahlfelder unter dem festen Kopf (`.ag-ov-sels`). Die Suite misst beides.
 - Im Backup sind Zuordnung, Reihenfolge, Schalter je Kamera und alle Einstellungen (je Anlage), Anzeigenamen und Kamera-Tab (gemeinsame Einstellungen), **nie Bilder oder Filme** (Vorgabe des Nutzers 2027-01-02). Eine neue

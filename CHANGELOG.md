@@ -7,6 +7,14 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.55.0] - 2027-01-02
+
+Hide the camera tab right where you see it.
+
+### Added
+
+- **"Hide tab" in the empty camera view:** if you have no cameras and do not want any, you can now hide the tab "Cameras" right there, next to "Add cameras". It applies at once and to all alarm systems. The message afterwards has "Undo" and names the place where you turn the tab on again: Configuration › Alarm system › Cameras › Settings.
+
 ## [2.54.0] - 2027-01-02
 
 Cameras are easier to find, and the camera tab is your choice.
@@ -5004,6 +5012,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.55.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.55.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0

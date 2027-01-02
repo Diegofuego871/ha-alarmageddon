@@ -3441,6 +3441,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 34px 20px; }
 .ag-pl-empty h2 { margin: 0; font-size: 18px; font-weight: 500; }
 .ag-pl-empty p { margin: 0; max-width: 460px; }
+.ag-pl-empty > .ag-btnrow { justify-content: center; }
 .ag-pl-none { padding: 16px 4px; text-align: center; }
 /* Bearbeiten: grosses Fenster am Computer, Vollbild auf dem Handy */
 dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }

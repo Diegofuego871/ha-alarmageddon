@@ -19,14 +19,14 @@ for (const mobile of [false, true]) {
   const tag = `ohne Kamera/${mobile ? "Handy" : "Desktop"}`;
   const s = await open(browser, { mobile, query: "&cams=new&plan=none" });
   check(`${tag}: vier Reiter in einer Zeile, "Kameras" zuletzt, nichts läuft über`, await s.ev("const b=[...r.querySelectorAll('.ag-layoutseg > button')]; return b.map((x) => x.dataset.listLayout).join() === 'list,cards,plan,cameras' && new Set(b.map((x) => Math.round(x.getBoundingClientRect().top))).size === 1 && b.every((x) => x.scrollWidth <= x.clientWidth + 1)"));
-  const look = "const e=r.querySelector('.ag-ov-list .ag-pl-empty'); if (!e) return null; const q=(x) => { const b=e.querySelector(x).getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.height)]; }; return { h: e.querySelector('h2').textContent, icon: q('.ag-oav'), btn: q('.ag-btn.primary'), cx: Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2) }";
+  const look = "const e=r.querySelector('.ag-ov-list .ag-pl-empty'); if (!e) return null; const q=(x) => { const b=e.querySelector(x).getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.height)]; }; return { h: e.querySelector('h2').textContent, icon: q('.ag-oav'), btn: q(e.querySelector('.ag-btnrow') ? '.ag-btnrow' : '.ag-btn.primary'), cx: Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2) }";
   await s.tap('[data-list-layout="plan"]');
   await s.waitFor("return !!r.querySelector('.ag-ov-list .ag-pl-empty')");
   const plan = await s.ev(look);
   await s.tap('[data-list-layout="cameras"]');
   await s.waitFor("return !!r.querySelector('[data-cam-none]')");
   const cams = await s.ev(look);
-  check(`${tag}: "Diese Anlage hat noch keine Kameras", gleich gebaut wie beim Plan (Symbol und Knopf mittig, gleich hoch)`, cams.h === "Diese Anlage hat noch keine Kameras" && JSON.stringify(cams.icon) === JSON.stringify(plan.icon) && JSON.stringify(cams.btn) === JSON.stringify(plan.btn) && cams.icon[0] === cams.cx, JSON.stringify({ plan, cams }));
+  check(`${tag}: "Diese Anlage hat noch keine Kameras", gleich gebaut wie beim Plan (Symbol und Knöpfe mittig, gleich hoch)`, cams.h === "Diese Anlage hat noch keine Kameras" && JSON.stringify(cams.icon) === JSON.stringify(plan.icon) && JSON.stringify(cams.btn) === JSON.stringify(plan.btn) && cams.icon[0] === cams.cx, JSON.stringify({ plan, cams }));
   check(`${tag}: die Überschrift heisst "Kameras", ohne Anzahl`, await s.ev("return r.querySelector('.ag-list-head > .ag-h2').textContent === 'Kameras' && r.querySelector('.ag-list-count').textContent === ''"));
   check(`${tag}: Suche, Filter und Auswahl der Sensoren stehen hier nicht, auch nicht am Handy (bis 2.53.0 blieben dort drei Auswahlfelder ohne Wirkung)`, await s.ev("return ![...r.querySelectorAll('.ag-ov-tools [data-list], .ag-ov-sels [data-list]')].some((x) => x.getBoundingClientRect().width > 0)"));
   await s.tap('[data-cam-none] [data-cam="add"]');
@@ -36,6 +36,32 @@ for (const mobile of [false, true]) {
   await s.waitFor("return !r.querySelector('#ag-camadd').open && r.querySelector('#ag-camlist').open");
   await s.tap('#ag-camlist [data-cam="close"]');
   check(`${tag}: danach stehen die Kacheln in der Übersicht, mit Anzahl`, await s.waitFor("return !r.querySelector('dialog[open]') && !r.querySelector('[data-cam-none]') && r.querySelectorAll('.ag-camtile').length === 2 && r.querySelector('.ag-list-count').textContent === '2 Kameras'", 8000));
+  check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
+  await s.page.close();
+}
+
+// "Tab ausblenden" neben "Kameras hinzufügen" (2.55.0, Wunsch des Nutzers 2027-01-02): sofort, für alle Anlagen, mit dem Ort des Schalters und "Rückgängig"
+for (const [lang, mobile, width] of [["de", true, 390], ["de", false, 0], ["it", true, 320], ["fr", true, 320], ["ru", true, 320], ["es", true, 320], ["en", true, 390]]) {
+  const tag = `Tab ausblenden/${lang}/${width || "Desktop"}`;
+  const s = await open(browser, { mobile, lang, ...(width ? { size: { width, height: 700 } } : {}), query: "&cams=new", prefs: { "@alarmageddon_view": JSON.stringify({ desktop: { layout: "cameras" }, mobile: { layout: "cameras" } }) } });
+  check(`${tag}: zwei Knöpfe nebeneinander, gleich hoch, kein Text läuft über, der zweite nicht in der Hauptfarbe`, await s.ev("const b=[...r.querySelectorAll('[data-cam-none] .ag-btn')], q=b.map((x) => x.getBoundingClientRect()); return b.map((x) => x.dataset.cam).join() === 'add,tab-hide' && q[0].top === q[1].top && q[0].height === q[1].height && q[0].right < q[1].left && q[1].right <= innerWidth && !b[1].classList.contains('primary') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 1)"));
+  const tabs = "[...r.querySelectorAll('.ag-layoutseg > button')].map((x) => x.dataset.listLayout).join()";
+  const before = await s.sim("return JSON.stringify(window.__systems.map((x) => [x.instance, x.camera_settings]))");
+  await s.tap('[data-cam="tab-hide"]');
+  check(`${tag}: der Tab ist weg, es gilt die Liste`, await s.waitFor(`return ${tabs} === 'list,cards,plan' && !r.querySelector('[data-cam-none]') && r.querySelector('[data-list-layout="list"]').classList.contains('on')`));
+  check(`${tag}: nur der Tab geht zum Server, keine Anlage lädt neu`, JSON.stringify(await s.sim("return window.__displayCalls.map(({ type, camera_tab, ...x }) => [type, camera_tab, Object.keys(x).filter((k) => k !== 'id').length])")) === '[["alarmageddon/save_display",false,0]]' && (await s.sim("return JSON.stringify(window.__systems.map((x) => [x.instance, x.camera_settings]))")) === before && !(await s.sim("return !!window.__reload")));
+  const toast = await s.ev("const e=r.querySelector('.ag-toast'), b=e.getBoundingClientRect(); return { text: e.querySelector('span').textContent, undo: !!e.querySelector('.ag-toast-act'), fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight }");
+  check(`${tag}: die Meldung nennt den Ort des Schalters und trägt "Rückgängig"`, toast.undo && toast.fits && (toast.text.match(/›/g) || []).length === 3 && !/[{}]/.test(toast.text) && (lang !== "de" || toast.text === 'Tab "Kameras" ausgeblendet. Wieder einblenden: Konfiguration › Anlage › Kameras › Einstellungen.'), JSON.stringify(toast));
+  await s.tap(".ag-toast-act");
+  check(`${tag}: "Rückgängig" bringt den Tab zurück, mit der leeren Ansicht`, await s.waitFor(`return ${tabs} === 'list,cards,plan,cameras' && !!r.querySelector('[data-cam-none]') && !r.querySelector('.ag-toast')`) && (await s.sim("return window.__cameraTab === true && window.__displayCalls.length === 2")));
+  if (lang === "de" && mobile) {
+    await s.sim("window.__failDisplay = true; return 1");
+    await s.tap('[data-cam="tab-hide"]');
+    check(`${tag}: lehnt der Server ab, bleibt alles stehen, mit Fehlermeldung ohne "Rückgängig"`, await s.waitFor(`return !!r.querySelector('.ag-toast') && !r.querySelector('.ag-toast-act') && ${tabs} === 'list,cards,plan,cameras' && !!r.querySelector('[data-cam-none]')`));
+    await s.sim("window.__failDisplay = false; return 1");
+    await s.tap('[data-cam="tab-hide"]');
+    check(`${tag}: danach geht der Knopf wieder`, await s.waitFor(`return ${tabs} === 'list,cards,plan'`));
+  }
   check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
   await s.page.close();
 }

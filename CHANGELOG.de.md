@@ -7,6 +7,14 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.55.0] - 2027-01-02
+
+Den Kamera-Tab gleich dort ausblenden, wo man ihn sieht.
+
+### Hinzugefügt
+
+- **"Tab ausblenden" in der leeren Kamera-Ansicht:** wer keine Kameras hat und keine möchte, blendet den Tab "Kameras" jetzt gleich dort aus, neben "Kameras hinzufügen". Das gilt sofort und für alle Alarmanlagen. Die Meldung danach trägt "Rückgängig" und nennt den Ort, an dem du den Tab wieder einschaltest: Konfiguration › Anlage › Kameras › Einstellungen.
+
 ## [2.54.0] - 2027-01-02
 
 Kameras leichter zu finden, mit wählbarem Kamera-Tab.
@@ -5004,6 +5012,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.55.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.55.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0

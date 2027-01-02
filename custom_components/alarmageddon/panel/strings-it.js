@@ -2854,6 +2854,8 @@ export const TEXTS = {
   camTab: "Mostra la scheda delle telecamere",
   camTabHint: "La scheda \"Telecamere\" nella panoramica, accanto a elenco, schede e pianta. Se è disattivata, telecamere, PastVision e notifiche continuano a funzionare, manca solo la scheda.",
   camTabAll: "Vale per tutti i sistemi d'allarme.",
+  camTabHide: "Nascondi scheda",
+  camTabHidden: "Scheda \"Telecamere\" nascosta. Per mostrarla di nuovo: {where}.",
   camNoneTitle: "Questo sistema d'allarme non ha ancora telecamere",
   camNoneText: "Aggiungi le telecamere di Home Assistant e associale ai tuoi sensori. Poi vedrai qui le loro immagini dal vivo, nel registro un filmato di ogni allarme e, con PastVision, anche i secondi precedenti.",
   camCount: "{count} {count|telecamera|telecamere}",

@@ -474,6 +474,28 @@ export class CamerasUi {
     return this.host._data?.display?.camera_tab !== false;
   }
 
+  async _saveTab(on) {
+    const { display } = await this.host._hass.callWS({ type: "alarmageddon/save_display", camera_tab: on });
+    if (this.host._data) this.host._data.display = display;
+  }
+
+  // "Tab ausblenden" in der leeren Ansicht (2.55.0): wirkt sofort, ohne Rückfrage, weil nichts verloren geht. Die Meldung nennt den Ort des Schalters und
+  // trägt "Rückgängig": der Knopf verschwindet mit dem Tab, und wer ihn versehentlich trifft, fände ihn sonst nicht wieder
+  async _showTab(on) {
+    const h = this.host;
+    if (this.tabBusy) return;
+    this.tabBusy = true;
+    try {
+      await this._saveTab(on);
+      await h._fetch();
+      if (!on) h._toast(this._t("camTabHidden", { where: `${this._t("wzWhere_cams")} › ${this._t("camSettings")}` }), { label: this._t("xfUndo"), run: () => void this._showTab(true) });
+    } catch (err) {
+      h._toast(this._t("saveFailed", { message: errText(err) }));
+    } finally {
+      this.tabBusy = false;
+    }
+  }
+
   // Was im Reiter "Einstellungen" steht, wie es gespeichert ist: die Werte der Anlage und dazu der gemeinsame Schalter des Tabs
   _stored(s) {
     return { ...(s?.camera_settings || {}), show_tab: this.tabOn };
@@ -491,8 +513,7 @@ export class CamerasUi {
       const { show_tab: tab, ...cam } = d.cam;
       const { show_tab: tabWas, ...camWas } = JSON.parse(d.snap);
       if (tab !== tabWas) {
-        const { display } = await this.host._hass.callWS({ type: "alarmageddon/save_display", camera_tab: tab });
-        if (this.host._data) this.host._data.display = display;
+        await this._saveTab(tab);
       }
       let res = { reload: false };
       if (JSON.stringify(cam) !== JSON.stringify(camWas)) {
@@ -916,11 +937,11 @@ export class CamerasUi {
   }
 
   // Noch keine Kamera (2.54.0, Wunsch des Nutzers 2027-01-02: "wie beim Plan … so weisen wir den User etwas stärker darauf hin"): gleich gebaut wie
-  // `plan._emptyHtml`; der Knopf öffnet die Auswahl gleich hier
+  // `plan._emptyHtml`; der Knopf öffnet die Auswahl gleich hier. Daneben "Tab ausblenden" (2.55.0, Wunsch des Nutzers 2027-01-02) für alle ohne Kameras
   _noneHtml() {
     const t = (k) => esc(this._t(k));
     return `<div class="ag-card ag-pl-empty" data-cam-none><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("cctv", 30)}</span><h2>${t("camNoneTitle")}</h2>
-      <p class="ag-t2">${t("camNoneText")}</p><button class="ag-btn primary" data-cam="add">${ic("plus", 18)}${t("camAddTitle")}</button></div>`;
+      <p class="ag-t2">${t("camNoneText")}</p><div class="ag-btnrow"><button class="ag-btn primary" data-cam="add">${ic("plus", 18)}${t("camAddTitle")}</button><button class="ag-btn" data-cam="tab-hide">${ic("eyeOff", 18)}${t("camTabHide")}</button></div></div>`;
   }
 
   // Zeile der Statuskachel
@@ -1206,6 +1227,7 @@ export class CamerasUi {
       grip: () => {}, pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
       "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),
+      "tab-hide": () => void this._showTab(false),
       tab: () => {
         this.tab = el.dataset.v;
         this.refreshList();

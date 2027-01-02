@@ -2854,6 +2854,8 @@ export const TEXTS = {
   camTab: "Mostrar la pestaña de cámaras",
   camTabHint: "La pestaña \"Cámaras\" del resumen, junto a lista, tarjetas y plano. Si se desactiva, las cámaras, PastVision y los avisos siguen funcionando, solo falta la pestaña.",
   camTabAll: "Vale para todos los sistemas de alarma.",
+  camTabHide: "Ocultar pestaña",
+  camTabHidden: "Pestaña \"Cámaras\" oculta. Para volver a mostrarla: {where}.",
   camNoneTitle: "Este sistema de alarma aún no tiene cámaras",
   camNoneText: "Añade cámaras de Home Assistant y asígnalas a tus sensores. Después verás aquí sus imágenes en directo, en el registro una grabación de cada alarma y, con PastVision, también los segundos anteriores.",
   camCount: "{count} {count|cámara|cámaras}",

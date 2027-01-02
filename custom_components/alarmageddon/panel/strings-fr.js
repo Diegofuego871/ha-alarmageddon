@@ -2855,6 +2855,8 @@ export const TEXTS = {
   camTab: "Afficher l’onglet des caméras",
   camTabHint: "L’onglet « Caméras » de la vue d’ensemble, à côté de la liste, des cartes et du plan. Désactivé, les caméras, PastVision et les notifications continuent de fonctionner, seul l’onglet disparaît.",
   camTabAll: "S’applique à tous les systèmes d’alarme.",
+  camTabHide: "Masquer l’onglet",
+  camTabHidden: "Onglet « Caméras » masqué. Le réafficher : {where}.",
   camNoneTitle: "Aucune caméra pour ce système d’alarme",
   camNoneText: "Ajoutez des caméras de Home Assistant et associez-les à vos capteurs. Vous verrez alors ici leurs images en direct, dans le journal un film de chaque alarme et, avec PastVision, les secondes qui précèdent.",
   camCount: "{count} {count|caméra|caméras}",
