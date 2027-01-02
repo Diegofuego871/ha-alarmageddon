@@ -81,7 +81,7 @@ for (const lang of ["de", "en"]) {
     {
       const s = await session("");
       const layouts = await s.ev("return [...r.querySelectorAll('[data-seg=\"layout\"] button')].map((b) => b.dataset.listLayout)");
-      check(`${tag}: drei Ansichten: Liste, Karten, Plan`, JSON.stringify(layouts) === '["list","cards","plan"]', JSON.stringify(layouts));
+      check(`${tag}: vier Ansichten: Liste, Karten, Plan, Kameras (seit 2.54.0 immer)`, JSON.stringify(layouts) === '["list","cards","plan","cameras"]', JSON.stringify(layouts));
       await s.click('[data-list-layout="plan"]');
       check(`${tag}: ohne Plan lädt die Ansicht zum Einrichten ein`, await s.waitFor("return !!r.querySelector('.ag-pl-empty [data-pv=edit]')"));
       await s.click('.ag-pl-empty [data-pv="edit"]');
