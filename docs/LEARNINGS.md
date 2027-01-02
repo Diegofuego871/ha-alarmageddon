@@ -779,6 +779,25 @@ ffmpeg `-q:v 5`: am Tag rund 80 KB, nachts mit Bildrauschen rund 340 KB (q7 185 
 aller Bilder, also den des ausgedünnten Teils. Zwei Lehren: eine Grenze in Bytes ist bei Bildern keine Grenze in Zeit, und wer etwas still weglässt, muss es sagen. Jetzt sinkt zuerst die
 Bildqualität, und das Panel nennt den echten Abstand, wenn die Kamera selbst langsamer ist.
 
+## Ankunft ist nicht Aufnahme: der Takt gehört auf die Uhr der Kamera (2.56.0)
+
+Der Nutzer meldete, die Bilder kämen "nicht sauber alle 0,5 Sekunden". Die Tests waren grün, weil sie mit gestellten Bildern rechneten. Erst ein Messaufbau zeigte es: eine nachgebaute Kamera (ffmpeg `testsrc2`
+mit 15, 20 und 25 Bildern pro Sekunde über RTSP, jedes Bild trägt seine Nummer als 16 Kästchen), dazwischen ein kleiner TCP-Proxy, der die Daten wie ein WLAN in Schüben von rund 0,3 s weitergibt oder sekundenlang
+anhält, und ein Leser, der aus den gelieferten Bildern die Nummern liest. Gemessen mit Takt 0,5 s über 52 Sekunden:
+
+| Netz, Kamera | bis 2.55.0 | seit 2.56.0 |
+|---|---|---|
+| ruhig, 15 Bilder/s | 52 von 55 Bildern, jedes nach 0,533 s | 105 von 105, Abstände 0,467 und 0,533 s, im Mittel 0,5 s |
+| Schübe von 0,3 s, 15 Bilder/s | 81 von 106, Abstände 0,33 bis 0,93 s, Zeitstempel 6 ms bis 1,1 s auseinander | 105 von 105, alle im Raster, Zeitstempel höchstens 36 ms daneben |
+| Stocken von 3 s, 15 Bilder/s | 91 von 106, ein Loch von 3,5 s | 106 von 106, kein Loch |
+| Wechsel der Kompression | Loch von rund 3 s (neu verbinden) | kein Loch, grösster Abstand 0,533 s |
+
+Drei Ursachen, alle in der alten Logik: (1) gewählt wurde nach der Zeit der Ankunft (`-use_wallclock_as_timestamps`), also nach dem Netz statt nach der Kamera; (2) "das erste Bild, das 95 % des Takts nach dem
+letzten kommt" rundet bei jeder Bildrate anders auf und summiert jede Verspätung; (3) als Zeit eines Bilds galt der Moment, in dem Home Assistant es las. Über TCP geht kein Bild verloren, es kommt nur später:
+wer nach der Zeit im Strom wählt, bekommt nach einem Stocken alle Bilder nach. Lehren: was von einem Takt abhängt, an einem Aufbau mit gestörtem Netz messen, nicht an gestellten Daten; die Zeit einer Messung
+dort nehmen, wo sie entsteht (bei der Kamera), nicht wo sie ankommt; ein Raster statt eines Abstands, wenn sich nichts summieren darf. Der Aufbau liegt nicht im Repository (er braucht einen RTSP-Server); neu
+gebaut ist er in einer Stunde: mediamtx, `ffmpeg -re -f lavfi -i testsrc2 … -f rtsp`, ein asyncio-Proxy, und ein Leser mit Pillow. ffmpeg gibt die Zeit je Bild im Format smjpeg mit (12 Byte Kopf je Bild).
+
 ## Bild in Bild: nur mit frischem Tippen, nur mit einem Video am Dokument (2.50.0)
 
 `requestPictureInPicture` und `webkitSetPresentationMode` gelingen nur kurz nach einem Tippen (Chrome rund 5 Sekunden), ein Stream von Home Assistant braucht oft länger: darum erst das Video laden,

@@ -7,7 +7,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.56.0] - 2027-01-02
+
+Camera images in a clean rhythm, and a bigger live window on the computer.
+
+### Changed
+
+- **Live window on the computer:** it now uses the screen. So far it was at most 1180 × 900 pixels, whatever the size of the monitor.
+- **"Picture in picture" only on the phone:** the button is no longer shown on the computer.
+- **A lost video stream is noticed sooner:** after 6 instead of 10 seconds without an image, and a connection that had been running well reconnects at once.
+
+### Fixed
+
+- **Images in a clean rhythm:** PastVision and the images of an alarm now follow the clock of the camera, on a fixed grid. So far the moment an image arrived over the network counted. A camera on Wi-Fi delivers in bursts: instead of one image every 0.5 s the gaps were between 0.3 and 0.9 s, and a quarter of the images were missing. Measured with a test camera, every image is now there, also when the network stalls for seconds.
+- **Rhythm slightly too slow:** with a camera that delivers 15 images per second, "every 0.5 s" was in fact every 0.53 s. On average the rhythm is now exact.
+- **The time of an image is the time it was taken,** no longer the time it arrived. The images in the film of an alarm and in PastVision are therefore evenly spaced.
+- **No gap when the connection to a camera is renewed:** when PastVision needs smaller images at night or a faster rhythm, the new connection now takes over only once it delivers. Before, a few seconds were missing every time.
+- **Uneven single images:** a camera that delivers its still images sometimes fast and sometimes slowly is now read through its video stream, if it has one. Single images are due on a fixed grid, so a late one no longer delays all the following ones.
+
 ## [2.55.0] - 2027-01-02
+
+Not released; included in 2.56.0.
 
 Hide the camera tab right where you see it.
 
@@ -5012,7 +5032,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.55.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.55.0
+[2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0

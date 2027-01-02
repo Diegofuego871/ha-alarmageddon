@@ -36,6 +36,18 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   zuerst stärker (`past_vision._tune`, `CAMERA_FILM_QUALITY`), ausgedünnt wird erst danach. Ein Wechsel heisst neu verbinden: nie im Alarm (`urgent`), für bessere Bilder höchstens alle
   `CAMERA_FILM_BETTER` Sekunden. Der Film zum Herunterladen läuft im Takt des dichten Teils (`camera_hold.steps`). Was eine Kamera wirklich liefert, misst das Rad (`gap`), das Panel nennt es,
   wenn es langsamer ist als eingestellt (`_slowText`).
+- **Sauberer Takt (seit 2.56.0, Meldung des Nutzers 2027-01-02: "Irgendwie werden nicht sauber alle 0,5 Sekunden Bilder erfasst", "Es muss 100x bessere Logik haben"; gemessen an einer nachgebauten Kamera, siehe LEARNINGS):**
+  - **Die Uhr der Kamera gibt den Takt an, nie das Netz.** ffmpeg wählt je Rasterfeld das erste Bild nach der Zeit im Videostrom (`camera_fetch.film_command`: `floor(t/Takt)`), nie "so lange nach dem letzten". Nur das Bild wird
+    angefordert (`-allowed_media_types video`). Die Ankunft bei ffmpeg zählt nur, wenn die Uhr der Kamera nichts taugt (`PastVision.wallclock`, gemessen von `camera_clock.StreamClock.bad`), Home Assistant es für die Kamera so
+    eingestellt hat oder die Adresse über HTTP läuft; auch dann auf dem festen Raster.
+  - **`Frame.when` ist die Zeit der Aufnahme, nie die der Ankunft.** Jedes Bild des Films trägt seine Zeit im Strom (`Shot.at`, Format smjpeg); `StreamClock` macht daraus die Aufnahme (kürzeste Laufzeit der letzten Bilder). Ein ffmpeg
+    ohne smjpeg liefert wie bis 2.55.0 ohne Zeit (`film_timed`, einmal gefragt). Die Zeit im Rad läuft nie zurück: ein Bild, das älter ist als das letzte, fällt weg (`_add`), ausser die Uhr des Rechners wurde zurückgestellt.
+  - **Eine Verbindung wird nahtlos gewechselt (`_film`):** andere Kompression, schnellerer Takt oder andere Uhr heissen: die neue verbindet, und erst mit ihrem ersten Bild endet die alte. Nie mehr "beenden und neu beginnen", ausser
+    die Kamera nimmt keine zweite Verbindung an (`PastVision.solo`, gilt `CAMERA_SWAP_RETRY` Sekunden). Ein Film, der lange lief und abreisst, verbindet sofort neu (`CAMERA_FILM_HEALTHY`); als abgerissen gilt er nach
+    `CAMERA_FILM_STALL` Sekunden ohne Bild (bei langsamem Takt nach drei Takten), nicht erst nach der Zeit für das Verbinden.
+  - **Einzelne Bilder sind auf einem festen Raster fällig (`_still`),** höchstens einen halben Takt zu spät holen sie auf, sonst fallen Rasterfelder aus. Halten sie den Takt nicht sauber (`_ragged`: mittlerer Abstand zu lang oder
+    drei von acht Abständen daneben), und zwar `STILL_RAGGED_FOR` Sekunden am Stück und nie während des Starts von Home Assistant (der Film kostet Rechenzeit, ein kurzes Ruckeln darf ihn nicht für immer einschalten), übernimmt der Film; bis er sein erstes Bild bringt, kommen weiter einzelne (`_bridge`). Ein Film, der Bilder gebracht hat, bleibt nach einem Abriss der Weg dieser Kamera (`filmed`).
+  - Ein neuer Weg zum Bild oder eine Änderung an Auswahl und Zeitstempeln wird am Messaufbau gemessen, nicht geschätzt (LEARNINGS, "Ankunft ist nicht Aufnahme").
 - **PastVision im Live-Bild (seit 2.50.0, in 2.49.0 hinter "Pause", `camera_hold.py`):** auf einen Tipp hält der Server fest, was das Rad gerade hat, höchstens `CAMERA_HELD_MAX` Ausschnitte zugleich, `CAMERA_HELD_KEEP`
   Sekunden ohne Zugriff, nur im Arbeitsspeicher, nur für Administratoren, die Kennung zufällig. Der Film (`film.mp4`) entsteht erst beim Herunterladen mit ffmpeg aus diesen Bildern,
   ohne Adresse der Kamera, einer nach dem anderen, mit zwei Kernen und höchstens `CAMERA_CLIP_TIMEOUT` lang: daneben läuft eine Alarmanlage. Nur dieser Film liegt dabei kurz in einem
@@ -98,6 +110,9 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   (`camfilm._sorted`), zuerst zu sehen ist eine der Kameras, die als erste aufnahmen. Mehrere Anlagen: die Kameras der ersten zuerst.
   **Im Panel umsortiert lädt die Anlage nicht neu** (`ws_save_cameras` meldet es an: `runtime.resorted`, `cameras.only_sorted`, `__init__._async_reload`): sonst verlöre PastVision seine Bilder. Jeder andere Weg lädt neu,
   auch wenn sich nur die Reihenfolge unterscheidet: ein Backup benachrichtigt eine Anlage nicht eigens über neue Voreinstellungen, wenn sich ihre Optionen ändern, weil sie ohnehin neu lädt.
+- **Live-Fenster am Computer so gross, wie der Bildschirm es zulässt (seit 2.56.0, Wunsch des Nutzers 2027-01-02: "mach das Fenster auf dem Desktop grösser"; bis 2.55.0 höchstens 1180 × 900 px):** das Bild wächst, bis Titel,
+  Knöpfe, "Alle Kameras" und der Knopf "PastVision" gerade noch ohne Scrollen darunter passen (`#ag-camlive`, rund 400 px), höchstens 1960 px breit. Eine neue Zeile im Fenster rechnet diese Höhe neu; die Suite misst es.
+- **"Bild in Bild" nur am Handy (seit 2.56.0, Vorgabe des Nutzers 2027-01-02: "bitte Bild in Bild auf Desktop ausblenden"):** am Computer steht der Knopf nie, ausser ein kleines Fenster läuft schon (sonst liesse es sich nicht beenden).
 - **Bild in Bild (seit 2.50.0, Wunsch des Nutzers 2027-01-01, `campip.js`):** ein eigenes `<video>` mit dem Stream von Home Assistant (`camera/stream`, `camera/webrtc/*`) und den Rechten des
   angemeldeten Kontos. Ausnahme zu "im Hintergrund ruht alles". Es hängt am Dokument, nicht am Panel: Home Assistant entfernt ein Panel nach fünf Minuten im Hintergrund. Der Browser öffnet es
   nur kurz nach einem Tippen, darum gibt es den zweiten Knopf "Kleines Fenster öffnen". Kommt kein Bild mehr, schliesst es sich: lieber keines als ein eingefrorenes. Die Adresse des Streams
@@ -116,10 +131,11 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 
 ## Prüfen
 
-- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_action.py`, `test_camera_order.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" "Kamerabilder ans Handy", "Reihenfolge der Kameras" und "PastVision aller Kameras" in `scripts/mutation_check.py`,
+- Tests `test_cameras.py`, `test_camera_check.py`, `test_camera_store.py`, `test_camera_hold.py`, `test_past_vision.py`, `test_camera_clock.py`, `test_camera_action.py`, `test_camera_order.py`, Zeilen "Kameras (2.48.0)" bis "Kameras (2.50.0)" "Kamerabilder ans Handy", "Reihenfolge der Kameras", "PastVision aller Kameras" und "Bilderfassung (2.56.0)" in `scripts/mutation_check.py`,
   Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs`, `camlive-e2e.mjs` und `campast-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
+- Nicht an echten Kameras geprüft (Stand 2.56.0): der neue Takt des Films (nur am Messaufbau mit ffmpeg 6.1), Kameras mit unbrauchbarer Uhr, Kameras mit nur einer Verbindung, die Last beim Dekodieren hoch aufgelöster Ströme auf kleinen Rechnern.
 - Nicht am echten Gerät geprüft (Stand 2.51.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf
   dem iPhone, der Fokusrahmen der Textfelder; dazu Herunterladen von Bild und Film in der Companion App, die Dauer der Umwandlung auf einem kleinen Rechner, das gedrehte Vollbild auf dem iPhone,
   dazu wie schon bei 2.48.0: das stille Ersetzen der Meldung und das Live-Bild beim langen Drücken auf dem iPhone, Kameras einzelner Hersteller.

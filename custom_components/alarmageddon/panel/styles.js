@@ -4022,7 +4022,10 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 /* Live-Fenster: immer dunkel, wie bei jedem Bildbetrachter */
 dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f2f2; --ag-text2: #b5b5b5; --ag-divider: rgba(255,255,255,.14); --ag-success: #7bc67e; --ag-error: #ff7a72; --ag-warning-text: #ffb74d; --ag-cam: #4fb3bf; background: #0c0c0c; color: #f2f2f2; }
 #ag-camlive .ag-tint-cams { --ag-tint: #4fb3bf; }
-:host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1180px, calc(100vw - 32px), calc((100dvh - 430px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); }
+/* Am Computer so gross, wie der Bildschirm es zulässt (2.56.0, Wunsch des Nutzers 2027-01-02: "mach das Fenster auf dem Desktop grösser"; bis 2.55.0 höchstens
+   1180 × 900 px): das Bild wächst, bis Titel, Knöpfe, "Alle Kameras" und PastVision gerade noch ohne Scrollen darunter passen (rund 400 px). Breiter als
+   1960 px nie: die Bilder des Films sind höchstens 1920 px breit */
+:host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1960px, calc(100vw - 32px), calc((100dvh - 400px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
 /* PastVision im Live-Fenster (2.50.0): ein Knopf über die ganze Breite, danach an derselben Stelle der Film. Knöpfe unter dem Live-Bild */
 .ag-campast { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ag-divider); border-radius: 18px; padding: 14px; background: rgba(255,255,255,.05); color: var(--ag-text); }
 .ag-campast > .ag-film-h { margin-bottom: 12px; }

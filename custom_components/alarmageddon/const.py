@@ -95,6 +95,7 @@ DEFAULT_CAMERA_SETTINGS: Final = {
 CAMERA_STEP_IMAGES: Final = (1, 3, 5, 10)
 CAMERA_STEP_GAPS: Final = (3, 5, 10, 30)  # Sekunden zwischen zwei Bildern
 DATA_CAMERA_HOLDS: Final = f"{DOMAIN}_camera_holds"  # festgehaltene Ausschnitte des Live-Bilds (camera_hold.py)
+DATA_CAMERA_FFMPEG: Final = f"{DOMAIN}_camera_ffmpeg"  # je ffmpeg: kann es jedem Bild seine Zeit mitgeben (camera_fetch.py)
 DATA_CAMERA_IMAGES: Final = f"{DOMAIN}_camera_images"  # die Bilder aller Anlagen (camera_store.py)
 DATA_CAMERA_STATUS: Final = f"{DOMAIN}_camera_status"  # Stand der Prüfung je Anlage, übersteht das Neuladen
 CAMERAS_STORE_KEY: Final = f"{DOMAIN}.cameras"  # + ".<entry_id>": derselbe Stand, übersteht den Neustart
@@ -123,6 +124,9 @@ CAMERA_LINGER: Final = 5  # Sekunden, die ein Rad ohne Anmeldung noch dreht (Neu
 CAMERA_RETRY_MAX: Final = 60  # Sekunden: höchstens so lange Pause, solange eine Kamera kein Bild liefert
 CAMERA_OFF_RETRY: Final = 5  # Sekunden: so oft sieht das Rad nach, ob eine ausgeschaltete Kamera wieder an ist (fragt nur Home Assistant)
 CAMERA_FILM_START: Final = 15  # Sekunden bis zum ersten Bild eines Videostroms
+CAMERA_FILM_STALL: Final = 6  # Sekunden ohne Bild, nach denen ein laufender Videostrom als abgerissen gilt (bei langsamem Takt drei Takte)
+CAMERA_FILM_HEALTHY: Final = 30  # Sekunden: eine Verbindung, die so lange hielt, verbindet nach einem Abriss sofort neu
+CAMERA_SWAP_RETRY: Final = 300  # Sekunden, bis ein gescheiterter nahtloser Wechsel der Verbindung wieder versucht wird
 CAMERA_FILM_WIDTH: Final = 1920  # breiter legt der Film kein Bild ab
 CAMERA_FILM_QUALITY: Final = (5, 14)  # Kompression der Bilder (ffmpeg `-q:v`): so gut wie möglich, so stark wie nötig, damit der eingestellte Takt in den Speicher passt
 CAMERA_FILM_BETTER: Final = 600  # Sekunden, die mindestens vergehen, bevor ein Film für bessere Bilder neu beginnt (das kostet einen Moment)
@@ -181,7 +185,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 633  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 634  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

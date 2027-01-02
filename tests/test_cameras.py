@@ -176,7 +176,11 @@ async def test_images_of_the_entry_delay_stay_when_the_alarm_goes_off(hass: Home
     await run_for()
     kept = images(hass).listing(entry.entry_id, record)["eingang"]
     assert early <= {s.ms for s in kept} and len(kept) > len(early)
-    assert all(s.data is None for s in kept) and len(files(hass)) == sum(shots(hass, entry, record).values())
+    # Jedes Bild des Verzeichnisses liegt auf dem Datenträger. Dort darf je Kamera eines mehr liegen: der Takt läuft weiter, und ein Bild ist zuerst
+    # geschrieben und dann verzeichnet. Seit 2.56.0 kommen die Bilder genau im Raster, und die Prüfung traf diesen Moment in jedem zehnten Lauf
+    on_disk = {"/".join(path.split("/")[-2:]) for path in files(hass)}
+    listed = {f"{camera}/{s.ms}.{s.ext}" for camera, found in images(hass).listing(entry.entry_id, record).items() for s in found}
+    assert all(s.data is None for s in kept) and listed and listed <= on_disk and len(on_disk - listed) <= 2
     assert {c.data["data"]["entity_id"] for c in pictures(phone)} == {ENTRANCE, HALL}
     await call(hass, "alarm_disarm")
 

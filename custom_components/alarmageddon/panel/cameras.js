@@ -1016,7 +1016,9 @@ export class CamerasUi {
     const t = (k) => this._t(k);
     const state = pip.state(this.live);
     const [label, hint] = { wait: ["camPipWait", "camPipWaitHint"], ready: ["camPipGo", "camPipReady"], on: ["camPipOff", "camPipOn"] }[state] || ["camPip", ""];
-    const can = state || pip.can(this.host.ownerDocument, this.host._state(this.live));
+    // Nur am Handy (2.56.0, Vorgabe des Nutzers 2027-01-02: "Bild in Bild auf Desktop ausblenden"): am Computer steht das Fenster selbst neben allem anderen.
+    // Ein laufendes kleines Fenster behält seinen Knopf, sonst liesse es sich hier nicht mehr beenden
+    const can = state || (this.host.hasAttribute("narrow") && pip.can(this.host.ownerDocument, this.host._state(this.live)));
     this._part("ctl", `<div class="ag-btnrow"><button type="button" class="ag-btn" data-cam="live-save">${ic("download", 18)}${esc(t("camLoad"))}</button>${
       can ? `<button type="button" class="ag-btn ${state === "ready" ? "primary" : ""}" data-cam="pip" ${state === "wait" ? "disabled" : ""}>${ic("pip", 18)}${esc(t(label))}</button>` : ""}</div>${hint ? `<small class="ag-t2" role="status">${esc(t(hint))}</small>` : ""}`);
   }

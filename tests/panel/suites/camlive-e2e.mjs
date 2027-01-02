@@ -21,7 +21,7 @@ await Promise.all([false, true].map(async (mobile) => {
   await live(s);
   const box = () => s.ev(`const d=r.querySelector('${LIVE} .ag-dlg-body'); const b=d.querySelector('.ag-cam.big').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top - d.getBoundingClientRect().top + d.scrollTop), Math.round(b.width), Math.round(b.height)].join()`);
   const before = await box(); // im Fenster gemessen: am Desktop wächst es mit dem Film und bleibt in der Mitte
-  check(`${tag}: unter dem Live-Bild stehen "Bild herunterladen" und "Bild in Bild", nirgends "Pause"`, await s.ev(`const d=r.querySelector('${LIVE}'); return [...d.querySelectorAll('.ag-camctl button')].map((b) => b.textContent.trim()).join() === 'Bild herunterladen,Bild in Bild' && !/Pause|Angehalten/.test(d.innerHTML)`));
+  check(`${tag}: unter dem Live-Bild steht "Bild herunterladen"${mobile ? ' und "Bild in Bild"' : ", am Computer ohne \"Bild in Bild\""}, nirgends "Pause"`, await s.ev(`const d=r.querySelector('${LIVE}'); return [...d.querySelectorAll('.ag-camctl button')].map((b) => b.textContent.trim()).join() === ${JSON.stringify(mobile ? "Bild herunterladen,Bild in Bild" : "Bild herunterladen")} && !/Pause|Angehalten/.test(d.innerHTML)`));
   check(`${tag}: unter den Kameras der Knopf "PastVision" mit der eingestellten Zeit, ganz zu sehen ohne zu scrollen`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="past"]'); const q=b.getBoundingClientRect(); return b.innerText.replace(/\\s+/g,' ').trim() === 'PastVision 30 Sekunden zurückdrehen, bei allen Kameras zugleich, und hier als Film ansehen. Das Live-Bild läuft weiter.' && q.top >= r.querySelector('${LIVE} .ag-camstrip').getBoundingClientRect().bottom && q.bottom <= innerHeight && q.height >= 44`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]')?.innerText + ' ' + r.querySelector('${LIVE} [data-cam="past"]').getBoundingClientRect().bottom`));
   const first = await download(s, `${LIVE} [data-cam="live-save"]`);
   check(`${tag}: "Bild herunterladen" im Live-Bild`, first.startsWith("eingang-"), first);
@@ -208,52 +208,68 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.ev(`r.querySelector('${LIVE}').close(); return 1`);
   check(`${tag}: schliesst das Live-Fenster dahinter, endet auch das Vollbild`, await s.waitFor(`return !r.querySelector('${F}').open`));
 
-  // ----- Bild in Bild (2.50.0), mit einem echten Videostream (WebRTC) -----
-  const label = () => s.ev(`return r.querySelector('${LIVE} [data-cam="pip"]')?.textContent.trim() || ''`);
-  const small = () => s.ev("const d=r.host.ownerDocument; return { on: !!d.pictureInPictureElement, videos: d.querySelectorAll('video.alarmageddon-pip').length }");
-  await s.tap('.ag-camtile[data-id="camera.einfahrt"]');
-  await s.waitFor(`return r.querySelector('${LIVE}').open`);
-  check(`${tag}: eine Kamera ohne Videostream hat keinen Knopf "Bild in Bild"`, (await label()) === "");
-  await s.tap(`${LIVE} .ag-camth[data-id="camera.eingang"]`);
-  await live(s);
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  check(`${tag}: Bild in Bild: das kleine Fenster öffnet sich, stumm`, await s.waitFor("const v=r.host.ownerDocument.pictureInPictureElement; return v && v.muted && v.videoWidth > 0", 8000), JSON.stringify(await small()));
-  check(`${tag}: der Knopf beendet es jetzt, das Live-Bild im Fenster ruht so lange`, (await label()) === "Bild in Bild beenden" && await s.waitFor(`return r.querySelector('${LIVE} .ag-cam.big').textContent.includes('Läuft im kleinen Fenster')`));
-  await s.ev(`r.querySelector('${LIVE}').close()`);
-  await s.page.waitForTimeout(600);
-  check(`${tag}: das Live-Fenster zu: das kleine Fenster läuft weiter`, (await small()).on);
-  await s.tap('.ag-camtile[data-id="camera.eingang"]');
-  await s.waitFor(`return r.querySelector('${LIVE}').open`);
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  check(`${tag}: beendet: kein Video bleibt zurück, die Kamera ist getrennt, das Live-Bild läuft wieder`, await s.waitFor("const d=r.host.ownerDocument; return !d.pictureInPictureElement && !d.querySelector('video.alarmageddon-pip')") && (await s.sim("return window.__camRtc.length === 1 && window.__camRtc[0].done")) && (await live(s)) && (await label()) === "Bild in Bild");
-  // Der Stream braucht länger, als ein Tippen gilt: der echte Browser lehnt dann ab, ein zweites Tippen öffnet
-  await s.sim("window.__camStream = { delay: 6000 }");
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  check(`${tag}: während der Stream kommt, sagt der Knopf es und ist gesperrt`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="pip"]'); return b.disabled && b.textContent.trim() === 'Wird geöffnet …' && r.querySelector('${LIVE} .ag-camctl small').textContent.startsWith('Das Video der Kamera braucht ein paar Sekunden')`));
-  check(`${tag}: zu lange gedauert: "Kleines Fenster öffnen" wartet auf ein zweites Tippen`, await s.waitFor(`const b=r.querySelector('${LIVE} [data-cam="pip"]'); return !b.disabled && b.textContent.trim() === 'Kleines Fenster öffnen' && b.classList.contains('primary')`, 12000) && !(await small()).on, await label());
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  check(`${tag}: das zweite Tippen öffnet es sofort`, await s.waitFor("return !!r.host.ownerDocument.pictureInPictureElement", 1500));
-  // Im kleinen Fenster geschlossen
-  await s.ev("return r.host.ownerDocument.exitPictureInPicture()");
-  check(`${tag}: im kleinen Fenster geschlossen: alles beendet`, await s.waitFor("return !r.host.ownerDocument.querySelector('video.alarmageddon-pip')") && (await s.sim("return window.__camRtc.every((x) => x.done)")) && (await label()) === "Bild in Bild");
-  // Wer das Fenster schliesst, bevor es so weit ist, bekommt kein Video mehr
-  await s.sim("window.__camStream = { delay: 1500 }");
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  await s.ev(`r.querySelector('${LIVE}').close()`);
-  await s.page.waitForTimeout(2200);
-  check(`${tag}: Fenster zu, bevor der Stream da ist: nichts öffnet sich mehr, die Kamera ist getrennt`, JSON.stringify(await small()) === '{"on":false,"videos":0}' && (await s.sim("return window.__camRtc.every((x) => x.done)")), JSON.stringify(await small()));
-  // Kein Stream
-  await s.sim("window.__camStream = { fail: true }");
-  await s.tap('.ag-camtile[data-id="camera.eingang"]');
-  await live(s);
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  check(`${tag}: kommt kein Video: ein klarer Satz, alles wie vorher`, (await toast(s, "Diese Kamera liefert kein Video, das dieser Browser abspielen kann.")) && (await label()) === "Bild in Bild" && (await small()).videos === 0);
-  // Die Verbindung bricht ab: lieber kein Bild als ein eingefrorenes
-  await s.sim("window.__camStream = null");
-  await s.tap(`${LIVE} [data-cam="pip"]`);
-  await s.waitFor("return !!r.host.ownerDocument.pictureInPictureElement", 8000);
-  await s.sim("window.__camRtc.at(-1).end()");
-  check(`${tag}: kommt kein Bild mehr, schliesst sich das kleine Fenster und sagt es`, await s.waitFor("return !r.host.ownerDocument.pictureInPictureElement && [...r.querySelectorAll('.ag-toast')].some((t) => t.textContent.includes('es kam kein Bild mehr an'))", 45000));
+  // ----- Bild in Bild (2.50.0), mit einem echten Videostream (WebRTC) ----- nur am Handy (seit 2.56.0, Vorgabe des Nutzers 2027-01-02: "Bild in Bild auf Desktop ausblenden")
+  if (mobile) {
+    const label = () => s.ev(`return r.querySelector('${LIVE} [data-cam="pip"]')?.textContent.trim() || ''`);
+    const small = () => s.ev("const d=r.host.ownerDocument; return { on: !!d.pictureInPictureElement, videos: d.querySelectorAll('video.alarmageddon-pip').length }");
+    await s.tap('.ag-camtile[data-id="camera.einfahrt"]');
+    await s.waitFor(`return r.querySelector('${LIVE}').open`);
+    check(`${tag}: eine Kamera ohne Videostream hat keinen Knopf "Bild in Bild"`, (await label()) === "");
+    await s.tap(`${LIVE} .ag-camth[data-id="camera.eingang"]`);
+    await live(s);
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    check(`${tag}: Bild in Bild: das kleine Fenster öffnet sich, stumm`, await s.waitFor("const v=r.host.ownerDocument.pictureInPictureElement; return v && v.muted && v.videoWidth > 0", 8000), JSON.stringify(await small()));
+    check(`${tag}: der Knopf beendet es jetzt, das Live-Bild im Fenster ruht so lange`, (await label()) === "Bild in Bild beenden" && await s.waitFor(`return r.querySelector('${LIVE} .ag-cam.big').textContent.includes('Läuft im kleinen Fenster')`));
+    await s.ev(`r.querySelector('${LIVE}').close()`);
+    await s.page.waitForTimeout(600);
+    check(`${tag}: das Live-Fenster zu: das kleine Fenster läuft weiter`, (await small()).on);
+    await s.tap('.ag-camtile[data-id="camera.eingang"]');
+    await s.waitFor(`return r.querySelector('${LIVE}').open`);
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    check(`${tag}: beendet: kein Video bleibt zurück, die Kamera ist getrennt, das Live-Bild läuft wieder`, await s.waitFor("const d=r.host.ownerDocument; return !d.pictureInPictureElement && !d.querySelector('video.alarmageddon-pip')") && (await s.sim("return window.__camRtc.length === 1 && window.__camRtc[0].done")) && (await live(s)) && (await label()) === "Bild in Bild");
+    // Der Stream braucht länger, als ein Tippen gilt: der echte Browser lehnt dann ab, ein zweites Tippen öffnet
+    await s.sim("window.__camStream = { delay: 6000 }");
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    check(`${tag}: während der Stream kommt, sagt der Knopf es und ist gesperrt`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="pip"]'); return b.disabled && b.textContent.trim() === 'Wird geöffnet …' && r.querySelector('${LIVE} .ag-camctl small').textContent.startsWith('Das Video der Kamera braucht ein paar Sekunden')`));
+    check(`${tag}: zu lange gedauert: "Kleines Fenster öffnen" wartet auf ein zweites Tippen`, await s.waitFor(`const b=r.querySelector('${LIVE} [data-cam="pip"]'); return !b.disabled && b.textContent.trim() === 'Kleines Fenster öffnen' && b.classList.contains('primary')`, 12000) && !(await small()).on, await label());
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    check(`${tag}: das zweite Tippen öffnet es sofort`, await s.waitFor("return !!r.host.ownerDocument.pictureInPictureElement", 1500));
+    // Im kleinen Fenster geschlossen
+    await s.ev("return r.host.ownerDocument.exitPictureInPicture()");
+    check(`${tag}: im kleinen Fenster geschlossen: alles beendet`, await s.waitFor("return !r.host.ownerDocument.querySelector('video.alarmageddon-pip')") && (await s.sim("return window.__camRtc.every((x) => x.done)")) && (await label()) === "Bild in Bild");
+    // Wer das Fenster schliesst, bevor es so weit ist, bekommt kein Video mehr
+    await s.sim("window.__camStream = { delay: 1500 }");
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    await s.ev(`r.querySelector('${LIVE}').close()`);
+    await s.page.waitForTimeout(2200);
+    check(`${tag}: Fenster zu, bevor der Stream da ist: nichts öffnet sich mehr, die Kamera ist getrennt`, JSON.stringify(await small()) === '{"on":false,"videos":0}' && (await s.sim("return window.__camRtc.every((x) => x.done)")), JSON.stringify(await small()));
+    // Kein Stream
+    await s.sim("window.__camStream = { fail: true }");
+    await s.tap('.ag-camtile[data-id="camera.eingang"]');
+    await live(s);
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    check(`${tag}: kommt kein Video: ein klarer Satz, alles wie vorher`, (await toast(s, "Diese Kamera liefert kein Video, das dieser Browser abspielen kann.")) && (await label()) === "Bild in Bild" && (await small()).videos === 0);
+    // Die Verbindung bricht ab: lieber kein Bild als ein eingefrorenes
+    await s.sim("window.__camStream = null");
+    await s.tap(`${LIVE} [data-cam="pip"]`);
+    await s.waitFor("return !!r.host.ownerDocument.pictureInPictureElement", 8000);
+    await s.sim("window.__camRtc.at(-1).end()");
+    check(`${tag}: kommt kein Bild mehr, schliesst sich das kleine Fenster und sagt es`, await s.waitFor("return !r.host.ownerDocument.pictureInPictureElement && [...r.querySelectorAll('.ag-toast')].some((t) => t.textContent.includes('es kam kein Bild mehr an'))", 45000));
+  } else {
+    await s.tap('.ag-camtile[data-id="camera.eingang"]');
+    await live(s);
+    check(`${tag}: am Computer steht kein Knopf "Bild in Bild", auch nicht bei einer Kamera mit Videostream`, await s.ev(`const d=r.querySelector('${LIVE}'); return !d.querySelector('[data-cam="pip"]') && !!d.querySelector('[data-cam="live-save"]')`));
+    // Das Fenster nutzt den Bildschirm (2.56.0, Wunsch des Nutzers 2027-01-02: "mach das Fenster auf dem Desktop grösser"; bis 2.55.0 höchstens 1180 × 900 px)
+    const size = s.page.viewportSize();
+    for (const [width, height] of [[1700, 1340], [1920, 950]]) {
+      await s.page.setViewportSize({ width, height });
+      await s.page.waitForTimeout(300);
+      const m = await s.ev(`const d=r.querySelector('${LIVE}'), b=d.getBoundingClientRect(), i=d.querySelector('.ag-cam.big').getBoundingClientRect(), y=d.querySelector('.ag-dlg-body'), p=d.querySelector('[data-cam="past"]').getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), img: Math.round(i.width), in: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, noscroll: y.scrollHeight <= y.clientHeight + 1, past: p.bottom <= b.bottom }`);
+      const want = Math.round(Math.min(1960, width - 32, (height - 400) * 16 / 9));
+      check(`${tag}: bei ${width} × ${height} ist das Live-Fenster so gross, wie der Bildschirm es zulässt (${want} px breit), alles ohne Scrollen sichtbar`, Math.abs(m.w - want) <= 4 && m.img >= want - 60 && m.in && m.noscroll && m.past, JSON.stringify(m));
+    }
+    await s.page.setViewportSize(size);
+  }
 
   // ----- Anzeigename -----
   await s.tap(`${LIVE} [data-cam="alias"]`);

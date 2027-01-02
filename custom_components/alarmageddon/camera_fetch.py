@@ -1,6 +1,16 @@
 """
 Bilder einer Kamera holen (2.48.0): ein einzelnes Bild über Home Assistant (`async_still`) oder ein laufender Film über ffmpeg (`async_film`).
 
+Takt des Films (seit 2.56.0, Meldung des Nutzers 2027-01-02: "Irgendwie werden nicht sauber alle 0,5 Sekunden Bilder erfasst"). Gemessen an einer nachgebauten
+Kamera, deren Bilder ihre Nummer tragen: bis 2.55.0 zählte die Zeit der Ankunft, und gewählt wurde "das erste Bild, das 95 % des Takts nach dem letzten kommt".
+Eine Kamera im WLAN liefert in Schüben: von 106 Bildern kamen 80, mit Abständen von 0,33 bis 0,93 s; und eine Kamera mit 15 Bildern pro Sekunde ergab auch im
+ruhigen Netz 0,533 statt 0,5 s. Darum jetzt:
+- **Die Uhr der Kamera gibt den Takt an**, nicht das Netz: gewählt wird nach der Zeit im Videostrom. Ein Schub oder ein Stocken verschiebt nur die Ankunft.
+- **Festes Raster statt Abstand:** je Rasterfeld von `every` Sekunden das erste Bild. Kein Fehler summiert sich, im Mittel stimmt der Takt genau.
+- **Jedes Bild trägt seine Zeit im Strom** (`Shot.at`, Format smjpeg): daraus wird die Zeit der Aufnahme (camera_clock.py), nicht mehr die der Ankunft.
+- Nur das Video wird angefordert (`-allowed_media_types video`): ohne Ton gibt es keine Sprünge der Zeit beim Abgleich von Bild und Ton.
+Taugt die Uhr einer Kamera nichts (`wallclock`; auch bei Adressen über HTTP, deren Zeit ffmpeg nur schätzt), zählt die Ankunft bei ffmpeg, auf demselben Raster.
+
 Warum ffmpeg: Kameras, deren Standbild aus ihrem Videostrom kommt, liefern über Home Assistant höchstens die Vollbilder des Videos (oft eines alle 1 bis 4
 Sekunden), und der Strom schliesst 30 Sekunden nach dem Start, auch wenn weiter Bilder geholt werden; über go2rtc baut jedes einzelne Bild die Verbindung
 neu auf (beides im Quelltext geprüft, `components/stream`, `components/go2rtc`). Eine dauernde Verbindung liefert dagegen ein Bild im gewünschten Takt.
@@ -15,17 +25,30 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 import re
-from typing import Any
+from struct import unpack
+from typing import Any, NamedTuple
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 
-from .const import CAMERA_FILM_QUALITY, CAMERA_FILM_START, CAMERA_FILM_WIDTH, CAMERA_IMAGE_MAX, CAMERA_TIMEOUT
+from .const import CAMERA_FILM_QUALITY, CAMERA_FILM_STALL, CAMERA_FILM_START, CAMERA_FILM_WIDTH, CAMERA_IMAGE_MAX, CAMERA_TIMEOUT, DATA_CAMERA_FFMPEG
 from .camera_store import image_ext
 
 _SOURCE = re.compile(r"\A(rtsps?|rtmps?|https?)://\S+\Z", re.IGNORECASE)
 _LENGTH = re.compile(rb"content-length:\s*([0-9]{1,9})", re.IGNORECASE)
 _TRANSPORTS = ("tcp", "udp", "udp_multicast", "http")
+_OWN_CLOCK = ("rtsp://", "rtsps://", "rtmp://", "rtmps://")  # nur diese Ströme tragen die Uhr der Kamera; über HTTP schätzt ffmpeg die Zeit
+_SMJPEG = b"\x00\nSMJPEG"
+_SMJPEG_MUXER = re.compile(rb"^\s*E\s+smjpeg\b", re.MULTILINE)
+_SMJPEG_HEAD = (b"_TXT", b"_VID", b"_SND")
+_TURN = 2**32  # die Zeit im Format smjpeg sind 32 Bit Millisekunden: sie läuft nach 49 Tagen über
+
+
+class Shot(NamedTuple):
+    """Ein Bild des Films. `at`: seine Zeit im Videostrom in Sekunden; None, wenn dieses ffmpeg sie nicht mitgeben kann (dann zählt die Ankunft)."""
+
+    data: bytes
+    at: float | None
 
 
 class CameraError(Exception):
@@ -121,19 +144,94 @@ async def async_still(hass: HomeAssistant, fetching: dict[str, asyncio.Task], en
     return data
 
 
-def film_command(binary: str, source: str, transport: Any, every: float, quality: int = CAMERA_FILM_QUALITY[0]) -> list[str]:
+def film_command(binary: str, source: str, transport: Any, every: float, quality: int = CAMERA_FILM_QUALITY[0], *, wallclock: bool = False, timed: bool = True) -> list[str]:
     """
-    Der Aufruf von ffmpeg: ein Bild je `every` Sekunden, sofort ausgegeben (`select` statt `fps`, das immer einen Takt zurückhält), höchstens so breit wie
-    CAMERA_FILM_WIDTH. Gezählt wird die Zeit der Ankunft: manche Kamera schickt unbrauchbare Zeitstempel.
+    Der Aufruf von ffmpeg: je Rasterfeld von `every` Sekunden das erste Bild, sofort ausgegeben (`select` statt `fps`, das immer einen Takt zurückhält),
+    höchstens so breit wie CAMERA_FILM_WIDTH. Das Raster liegt auf der Zeit im Videostrom (`t`), also auf der Uhr der Kamera; mit `wallclock` auf der Zeit der
+    Ankunft bei ffmpeg. Läuft `t` einmal zurück, geht es sofort weiter (sonst käme bis dahin kein Bild). `timed`: jedes Bild trägt seine Zeit (smjpeg).
     """
-    rtsp = ["-rtsp_transport", transport if transport in _TRANSPORTS else "tcp"] if source.lower().startswith("rtsp") else []
-    select = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{every * 0.95:.3f})',scale=w='min({CAMERA_FILM_WIDTH},iw)':h=-2,format=yuvj420p"
-    return [binary, "-nostdin", "-hide_banner", "-loglevel", "quiet", *rtsp, "-fflags", "nobuffer", "-analyzeduration", "1000000", "-probesize", "1000000",
-            "-use_wallclock_as_timestamps", "1", "-i", source, "-an", "-sn", "-dn", "-vf", select, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-q:v", str(quality),
-            "-threads", "1", "-f", "mpjpeg", "-"]
+    rtsp = source.lower().startswith("rtsp")
+    head = ["-rtsp_transport", transport if transport in _TRANSPORTS else "tcp", "-allowed_media_types", "video"] if rtsp else []
+    clock = ["-use_wallclock_as_timestamps", "1"] if wallclock else []
+    cell = f"floor(t/{every:.3f})"
+    select = (f"select='isnan(prev_selected_t)+gt({cell},{cell.replace('(t/', '(prev_selected_t/')})+lt(t,prev_selected_t)',"
+              f"scale=w='min({CAMERA_FILM_WIDTH},iw)':h=-2,format=yuvj420p")
+    return [binary, "-nostdin", "-hide_banner", "-loglevel", "quiet", *head, "-fflags", "nobuffer", "-analyzeduration", "1000000", "-probesize", "1000000",
+            *clock, "-i", source, "-an", "-sn", "-dn", "-vf", select, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-q:v", str(quality),
+            "-threads", "1", "-flush_packets", "1", "-f", "smjpeg" if timed else "mpjpeg", "-"]
 
 
-async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality: int = CAMERA_FILM_QUALITY[0]) -> AsyncGenerator[bytes]:
+async def _stop(process: asyncio.subprocess.Process) -> None:
+    """ffmpeg beenden: niemand liest mehr, oder es hat geantwortet."""
+    if process.returncode is None:
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+    await process.wait()
+
+
+async def film_timed(hass: HomeAssistant, binary: str) -> bool:
+    """Kann dieses ffmpeg jedem Bild seine Zeit mitgeben (Format smjpeg)? Einmal gefragt, dann gemerkt. Fehlt ffmpeg: CameraError."""
+    known: dict[str, bool] = hass.data.setdefault(DATA_CAMERA_FFMPEG, {})
+    if binary not in known:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                binary, "-hide_banner", "-muxers", stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+            )
+        except OSError as err:
+            raise CameraError("no_film") from err  # ffmpeg fehlt
+        try:
+            async with asyncio.timeout(CAMERA_TIMEOUT):
+                out, _err = await process.communicate()
+        except TimeoutError:
+            return False  # nicht merken: beim nächsten Film noch einmal fragen
+        finally:
+            await _stop(process)
+        known[binary] = bool(_SMJPEG_MUXER.search(out))
+    return known[binary]
+
+
+class _Reader:
+    """Liest die Bilder aus der Ausgabe von ffmpeg: smjpeg (jedes Bild mit seiner Zeit) oder mpjpeg (ohne)."""
+
+    def __init__(self, out: asyncio.StreamReader, timed: bool) -> None:
+        self.out = out
+        self.timed = timed
+        self.begun = False
+        self.last = 0
+        self.turns = 0
+
+    async def shot(self) -> Shot:
+        if not self.timed:
+            head = _LENGTH.search(await self.out.readuntil(b"\r\n\r\n"))
+            size = int(head[1]) if head else 0
+            if not 0 < size <= CAMERA_IMAGE_MAX:
+                raise CameraError("failed")
+            return Shot(await self.out.readexactly(size), None)
+        if not self.begun:
+            if (await self.out.readexactly(16))[:8] != _SMJPEG:
+                raise CameraError("failed")
+            while (tag := await self.out.readexactly(4)) != b"HEND":
+                size = int.from_bytes(await self.out.readexactly(4), "big")
+                if tag not in _SMJPEG_HEAD or size > 4096:
+                    raise CameraError("failed")
+                await self.out.readexactly(size)
+            self.begun = True
+        while True:
+            tag, stamp, size = unpack(">4sII", await self.out.readexactly(12))
+            if tag not in (b"vidD", b"sndD") or not 0 < size <= CAMERA_IMAGE_MAX:
+                raise CameraError("failed")
+            data = await self.out.readexactly(size)
+            if tag == b"vidD":
+                break
+        if stamp < self.last - _TURN // 2:
+            self.turns += 1
+        self.last = stamp
+        return Shot(data, (self.turns * _TURN + stamp) / 1000)
+
+
+async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality: int = CAMERA_FILM_QUALITY[0], wallclock: bool = False) -> AsyncGenerator[Shot]:
     """
     Die Bilder des Videostroms, eines je `every` Sekunden, bis der Strom endet oder stockt (CameraError) oder niemand mehr liest: dann endet auch ffmpeg.
     """
@@ -146,8 +244,12 @@ async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality:
     if not isinstance(source, str) or not _SOURCE.match(source):
         raise CameraError("no_film")
     options = getattr(entity, "stream_options", None)
+    options = options if isinstance(options, dict) else {}
     binary = getattr(hass.data.get("ffmpeg"), "binary", None) or "ffmpeg"
-    command = film_command(binary, source, options.get("rtsp_transport") if isinstance(options, dict) else None, every, quality)
+    timed = await film_timed(hass, binary)
+    # Home Assistant kennt dieselbe Einstellung für Kameras mit unbrauchbarer Uhr ("Zeitstempel der Wanduhr verwenden")
+    wallclock = wallclock or bool(options.get("use_wallclock_as_timestamps")) or not source.lower().startswith(_OWN_CLOCK)
+    command = film_command(binary, source, options.get("rtsp_transport"), every, quality, wallclock=wallclock, timed=timed)
     try:
         process = await asyncio.create_subprocess_exec(
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=CAMERA_IMAGE_MAX
@@ -155,27 +257,20 @@ async def async_film(hass: HomeAssistant, entity_id: str, every: float, quality:
     except OSError as err:
         raise CameraError("no_film") from err  # ffmpeg fehlt
     try:
+        reader = _Reader(process.stdout, timed)
         wait = CAMERA_FILM_START
         while True:
             try:
                 async with asyncio.timeout(wait):
-                    head = _LENGTH.search(await process.stdout.readuntil(b"\r\n\r\n"))
-                    size = int(head[1]) if head else 0
-                    if not 0 < size <= CAMERA_IMAGE_MAX:
-                        raise CameraError("failed")
-                    data = await process.stdout.readexactly(size)
+                    shot = await reader.shot()
             except TimeoutError as err:
                 raise CameraError("timeout") from err
             except (asyncio.IncompleteReadError, asyncio.LimitOverrunError) as err:
                 raise CameraError("failed") from err
-            if image_ext(data) is None:
+            if image_ext(shot.data) is None:
                 raise CameraError("failed")
-            yield data
-            wait = max(CAMERA_TIMEOUT, 5 * every)
+            yield shot
+            # Ein Strom über TCP holt ein kurzes Stocken von selbst auf, mit allen Bildern. Erst danach lohnt das Neuverbinden
+            wait = max(CAMERA_FILM_STALL, 3 * every)
     finally:
-        if process.returncode is None:
-            try:
-                process.kill()
-            except ProcessLookupError:
-                pass
-        await process.wait()
+        await _stop(process)

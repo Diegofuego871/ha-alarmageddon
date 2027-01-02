@@ -17,6 +17,15 @@ Nutzers: 0.5 s eingestellt, im Film alle 3 s ein Bild): der Film komprimiert sei
 Kamera, die nur fertige Standbilder liefert, gibt es von früher weniger Bilder (`_thin`).
 
 Ob eine Kamera ausgefallen ist, sagt nur die Prüfung (cameras.py): das Rad meldet Bilder, nie Ausfälle.
+
+Sauberer Takt (2.56.0, Meldung des Nutzers 2027-01-02: "Irgendwie werden nicht sauber alle 0,5 Sekunden Bilder erfasst"; die Messung steht in camera_fetch.py):
+- Die Zeit eines Bilds ist die seiner Aufnahme (`Frame.when`), nicht mehr die seiner Ankunft: der Film gibt jedem Bild die Zeit im Videostrom mit, und die
+  Uhr der Verbindung (camera_clock.py) macht daraus die Zeit der Aufnahme. Ein Bild, das älter ist als das letzte, kommt nie dahinter ins Rad.
+- Eine Verbindung wird nahtlos gewechselt (`_film`): braucht der Film eine andere Kompression, einen schnelleren Takt oder die andere Uhr, verbindet sich
+  zuerst die neue, und erst mit ihrem ersten Bild endet die alte. Bis 2.55.0 begann der Film neu und liess jedes Mal ein Loch von Sekunden.
+- Einzelne Bilder sind auf einem festen Raster fällig (`_still`), nicht "einen Takt nach dem letzten": keine Verspätung summiert sich.
+- Halten einzelne Bilder den Takt nicht sauber (`_ragged`), übernimmt der Film, auch wenn keines zweimal hintereinander zu langsam war. Bis er sein erstes
+  Bild bringt, kommen weiter einzelne (`_bridge`).
 """
 
 from __future__ import annotations
@@ -27,24 +36,28 @@ from collections.abc import Callable, Hashable, Iterator
 from contextlib import aclosing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from itertools import pairwise
 import logging
 import math
 import statistics
 from typing import NamedTuple
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
-from .camera_fetch import CameraError, async_film, async_still, is_off, ready, stills_from_stream
+from .camera_clock import StreamClock
+from .camera_fetch import CameraError, Shot, async_film, async_still, is_off, ready, stills_from_stream
 from .camera_store import CameraImages, ring_total
 from .const import (
     CAMERA_FILM_BETTER,
+    CAMERA_FILM_HEALTHY,
     CAMERA_FILM_QUALITY,
     CAMERA_FILM_RETRY,
     CAMERA_LINGER,
     CAMERA_OFF_RETRY,
     CAMERA_RETRY_MAX,
     CAMERA_RING_MAX,
+    CAMERA_SWAP_RETRY,
     CAMERA_TIMEOUT,
     CAMERA_VIEW_EVERY,
     CAMERA_VIEW_KEEP,
@@ -57,6 +70,12 @@ FILM_TRIES = 3  # so oft darf der Film ohne ein einziges Bild scheitern, dann bl
 SLOW_STILLS = 2  # so oft hintereinander darf ein einzelnes Bild länger brauchen als der Takt
 TUNE_MIN, TUNE_MAX = 10, 60  # an so vielen Bildern misst der Film, ob sie in den Speicher passen
 GAP_FRAMES = 10  # an so vielen Abständen zeigt sich der echte Takt einer Kamera
+STILL_FRAMES = 8  # an so vielen Abständen zeigt sich, ob einzelne Bilder den Takt sauber halten
+STILL_OFF = 3  # so viele davon dürfen nicht danebenliegen
+STILL_SLACK = 0.15  # Sekunden, die ein Abstand immer abweichen darf (darunter sieht es niemand)
+STILL_LATE = 0.05  # Sekunden, die der mittlere Abstand immer über dem Takt liegen darf
+STILL_RAGGED_FOR = 30.0  # Sekunden, die einzelne Bilder am Stück unregelmässig sein müssen, bevor der Film übernimmt (er kostet Rechenzeit)
+OLDER_MAX = timedelta(seconds=5)  # ein Bild des Films, das bis so viel älter ist als das letzte, fällt weg; mehr heisst: die Uhr des Rechners wurde zurückgestellt
 
 
 class Frame(NamedTuple):
@@ -72,6 +91,17 @@ class Want(NamedTuple):
     every: float
     keep: float
     urgent: bool
+
+
+@dataclass(eq=False)
+class _Feed:
+    """Eine Verbindung zum Videostrom, mit ihrer eigenen Uhr."""
+
+    every: float
+    quality: int
+    wallclock: bool
+    clock: StreamClock = field(default_factory=StreamClock)
+    task: asyncio.Task | None = None
 
 
 @dataclass
@@ -91,6 +121,12 @@ class _Wheel:
     film_fails: int = 0
     still_next: bool = False
     no_film_until: float = 0.0
+    filmed: bool = False  # der Film hat dieser Kamera schon Bilder gebracht: nach einem Abriss wieder er
+    due: float | None = None  # wann das nächste einzelne Bild fällig ist (festes Raster)
+    due_every: float = 0.0
+    stills: deque[float] = field(default_factory=lambda: deque(maxlen=STILL_FRAMES + 1))  # Ankunft der letzten einzelnen Bilder
+    ragged_since: float | None = None  # seit wann einzelne Bilder den Takt nicht sauber halten
+    ragged: bool = False  # ... und zwar lange genug: der Film übernimmt
     watched_until: float = 0.0
     idle_until: float = 0.0  # ohne Anmeldung dreht es noch bis dahin
     quality: int = CAMERA_FILM_QUALITY[0]  # Kompression des Films
@@ -132,6 +168,8 @@ class PastVision:
         self.wheels: dict[str, _Wheel] = {}
         # Je Anlage: eine Kamera hat ein Bild geliefert (für die Prüfung in cameras.py)
         self.listeners: dict[str, Callable[[str, datetime], None]] = {}
+        self.wallclock: set[str] = set()  # Kameras, deren eigene Uhr nichts taugt: bei ihnen zählt die Ankunft bei ffmpeg
+        self.solo: dict[str, float] = {}  # Kameras, die keine zweite Verbindung annahmen, und bis wann das gilt
 
     # ----- Anmelden -----
 
@@ -245,11 +283,7 @@ class PastVision:
                 await self._film(wheel)
                 return
             wheel.still_next = False
-            last = self.images.last(wheel.entity_id)
-            data = await async_still(self.hass, self.images.fetching, wheel.entity_id, last[0] if last else None)
-            wheel.slow = wheel.slow + 1 if loop.time() - begun > wheel.every else 0
-            self._add(wheel, data)
-            pause = wheel.every - (loop.time() - begun)
+            pause = await self._still(wheel, begun)
         except CameraError as err:
             pause = self._failed(wheel, err.code, begun)
         except Exception:  # noqa: BLE001 - fremde Kamera: nie das Rad anhalten
@@ -258,29 +292,159 @@ class PastVision:
         if wheel.wants:  # hat sich inzwischen der Letzte abgemeldet, gilt nur noch seine Nachlaufzeit (`_needed`)
             await wheel.sleep(pause)
 
+    async def _still(self, wheel: _Wheel, begun: float) -> float:
+        """
+        Ein einzelnes Bild; zurück kommt die Pause bis zum nächsten. Fällig ist es auf einem festen Raster, nicht "einen Takt nach diesem": so summiert sich
+        keine Verspätung. Bis zu einem halben Takt zu spät holt das Rad auf, sonst lässt es Rasterfelder aus.
+        """
+        loop = asyncio.get_running_loop()
+        every = wheel.every
+        if wheel.due is None or wheel.due_every != every or abs(begun - wheel.due) > every:
+            wheel.due, wheel.due_every = begun, every  # neues Raster: am Anfang, nach einer Pause, nach einem Film oder mit einem anderen Takt
+            wheel.stills.clear()
+        last = self.images.last(wheel.entity_id)
+        data = await async_still(self.hass, self.images.fetching, wheel.entity_id, last[0] if last else None)
+        now = loop.time()
+        wheel.slow = wheel.slow + 1 if now - begun > every else 0
+        self._add(wheel, data)
+        wheel.stills.append(now)
+        # Nur am Stück und nie während des Starts von Home Assistant (`is_running` gilt schon im Start): dort ruckelt alles kurz, und der Film bliebe
+        # danach für jede Kamera
+        if not (self.hass.state is CoreState.running and self._ragged(wheel.stills, every)):
+            wheel.ragged_since = None
+        elif wheel.ragged_since is None:
+            wheel.ragged_since = now
+        wheel.ragged = wheel.ragged_since is not None and now - wheel.ragged_since >= STILL_RAGGED_FOR
+        wheel.due += every
+        while wheel.due < now - every / 2:
+            wheel.due += every
+        return wheel.due - now
+
+    @staticmethod
+    def _ragged(stills: deque[float], every: float) -> bool:
+        """
+        Halten einzelne Bilder den Takt nicht sauber? Dann ist der mittlere Abstand zu lang, oder mehrere Abstände liegen deutlich daneben (eine Kamera, die
+        ihr Standbild einmal in 0,1 und einmal in 0,5 Sekunden liefert). Nur eine dauernde Verbindung gibt dann gleichmässige Bilder.
+        """
+        if len(stills) <= STILL_FRAMES:
+            return False
+        gaps = [b - a for a, b in pairwise(stills)]
+        return (statistics.median(gaps) - every > max(0.15 * every, STILL_LATE)
+                or sum(abs(gap - every) > max(0.25 * every, STILL_SLACK) for gap in gaps) >= STILL_OFF)
+
     def _films(self, wheel: _Wheel, now: float) -> bool:
-        """Film oder einzelnes Bild? Der Film, wenn das Standbild ohnehin aus dem Videostrom kommt, zu langsam ist oder ausbleibt."""
+        """Film oder einzelnes Bild? Der Film, wenn das Standbild ohnehin aus dem Videostrom kommt, zu langsam oder unregelmässig ist oder ausbleibt."""
         if wheel.still_next or now < wheel.no_film_until:
             return False
-        return wheel.slow >= SLOW_STILLS or wheel.fails >= SLOW_STILLS or stills_from_stream(self.hass, wheel.entity_id)
+        return wheel.filmed or wheel.ragged or wheel.slow >= SLOW_STILLS or wheel.fails >= SLOW_STILLS or stills_from_stream(self.hass, wheel.entity_id)
 
     async def _film(self, wheel: _Wheel) -> None:
-        every = wheel.every
+        """
+        Der Film, bis er abreisst (CameraError) oder niemand ihn mehr braucht. Jede Verbindung (`_Feed`) liest in einer eigenen Aufgabe und legt ihre Bilder
+        in denselben Eingang. Braucht der Film andere Angaben (`_outdated`), verbindet sich eine zweite, und erst mit ihrem ersten Bild endet die erste: so
+        entsteht kein Loch. Nimmt die Kamera keine zweite Verbindung an, bleibt die erste, und der Film beginnt neu wie bis 2.55.0.
+        """
+        loop = asyncio.get_running_loop()
+        inbox: asyncio.Queue[tuple[_Feed, Shot | CameraError, float]] = asyncio.Queue()
+        live: _Feed | None = self._connect(wheel, inbox)
+        spare: _Feed | None = None
+        ended: list[asyncio.Task] = []
         sizes: deque[int] = deque(maxlen=TUNE_MAX)
-        film = async_film(self.hass, wheel.entity_id, every, wheel.quality)
+        # Kamen bisher einzelne Bilder, kommen sie weiter, bis der Film steht (nicht, wenn auch sie aus dem Videostrom kämen)
+        bridge = None
+        if wheel.ok and not stills_from_stream(self.hass, wheel.entity_id):
+            bridge = self.hass.async_create_background_task(self._bridge(wheel), f"alarmageddon PastVision bridge {wheel.entity_id}")
         wheel.still_next = True  # bringt der Film kein Bild, kommt als Nächstes ein einzelnes an die Reihe
-        async with aclosing(film):
-            async for data in film:
+        wheel.ragged, wheel.ragged_since = False, None
+        try:
+            while True:
+                feed, shot, arrived = await inbox.get()
+                if isinstance(shot, CameraError):
+                    if feed is spare:
+                        spare = None
+                        self.solo[wheel.entity_id] = loop.time() + CAMERA_SWAP_RETRY
+                        if live is None:
+                            raise shot
+                    elif feed is live:
+                        if spare is None:
+                            raise shot
+                        live = None  # die neue Verbindung steht schon fast: auf sie warten
+                    continue
+                if feed is spare:
+                    if live is not None:
+                        live.task.cancel()
+                        ended.append(live.task)
+                    live, spare = spare, None
+                    sizes.clear()
+                elif feed is not live:
+                    continue  # ein Nachzügler der beendeten Verbindung
+                if bridge is not None:
+                    bridge.cancel()
+                    ended.append(bridge)
+                    bridge = None
                 wheel.still_next = False
                 wheel.film_fails = 0
-                self._add(wheel, data)
-                if wheel.every < every or (not self._in_use(wheel) and asyncio.get_running_loop().time() >= wheel.idle_until):
-                    return  # jemand braucht ihn schneller, oder niemand mehr
-                sizes.append(len(data))
-                if self._tune(wheel, sizes):
-                    return  # gleich weiter, mit anderer Kompression
+                wheel.filmed = True
+                wheel.due = None
+                self._take(wheel, feed, shot, arrived)
+                if not self._in_use(wheel) and loop.time() >= wheel.idle_until:
+                    return  # niemand braucht ihn mehr
                 if is_off(self.hass, wheel.entity_id):
                     raise CameraError("off")
+                sizes.append(len(shot.data))
+                if spare is None and self._outdated(wheel, feed, sizes):
+                    if self.solo.get(wheel.entity_id, 0.0) > loop.time():
+                        return  # diese Kamera nimmt nur eine Verbindung an: gleich weiter, mit den neuen Angaben
+                    spare = self._connect(wheel, inbox)
+        finally:
+            ended += [x.task for x in (live, spare) if x is not None] + ([bridge] if bridge is not None else [])
+            for task in ended:
+                task.cancel()
+            await asyncio.gather(*ended, return_exceptions=True)
+
+    def _connect(self, wheel: _Wheel, inbox: asyncio.Queue) -> _Feed:
+        feed = _Feed(wheel.every, wheel.quality, wheel.entity_id in self.wallclock)
+        feed.task = self.hass.async_create_background_task(self._pump(wheel.entity_id, feed, inbox), f"alarmageddon PastVision film {wheel.entity_id}")
+        return feed
+
+    async def _pump(self, entity_id: str, feed: _Feed, inbox: asyncio.Queue) -> None:
+        """Liest eine Verbindung, bis sie endet; ihr Ende steht als CameraError im Eingang. Wird sie abgebrochen, endet ffmpeg (camera_fetch.async_film)."""
+        loop = asyncio.get_running_loop()
+        error = CameraError("failed")
+        try:
+            film = async_film(self.hass, entity_id, feed.every, feed.quality, feed.wallclock)
+            async with aclosing(film):
+                async for shot in film:
+                    inbox.put_nowait((feed, shot, loop.time()))
+        except CameraError as err:
+            error = err
+        except Exception:  # noqa: BLE001 - fremde Kamera: für das Rad ist es ein abgerissener Film
+            _LOGGER.exception("PastVision: the film of %s failed", entity_id)
+        inbox.put_nowait((feed, error, loop.time()))
+
+    async def _bridge(self, wheel: _Wheel) -> None:
+        """Einzelne Bilder im Takt, bis der Film sein erstes bringt (dann bricht er diese Aufgabe ab). Liefert die Kamera keines, endet sie still."""
+        loop = asyncio.get_running_loop()
+        try:
+            while True:
+                await asyncio.sleep(max(0.0, (wheel.due or 0.0) - loop.time()))  # das nächste ist auf dem Raster fällig, nicht sofort
+                await self._still(wheel, loop.time())
+        except CameraError:
+            return
+        except Exception:  # noqa: BLE001 - fremde Kamera
+            _LOGGER.exception("PastVision: %s failed", wheel.entity_id)
+
+    def _take(self, wheel: _Wheel, feed: _Feed, shot: Shot, arrived: float) -> None:
+        """Ein Bild des Films ins Rad, mit der Zeit seiner Aufnahme: aus der Zeit im Strom und der Uhr der Verbindung; ohne sie zählt die Ankunft."""
+        taken = arrived if shot.at is None else feed.clock.taken(shot.at, arrived)
+        self._add(wheel, shot.data, dt_util.utcnow() - timedelta(seconds=max(0.0, asyncio.get_running_loop().time() - taken)))
+
+    def _outdated(self, wheel: _Wheel, feed: _Feed, sizes: deque[int]) -> bool:
+        """Braucht der Film eine neue Verbindung? Ein schnellerer Takt (langsamer nie), eine andere Kompression, oder die Uhr der Kamera taugt nichts."""
+        if feed.clock.bad and not feed.wallclock:
+            self.wallclock.add(wheel.entity_id)
+        self._tune(wheel, sizes)
+        return wheel.every < feed.every or wheel.quality != feed.quality or (wheel.entity_id in self.wallclock) != feed.wallclock
 
     def _budget(self, wheel: _Wheel) -> float:
         """So gross darf ein Bild im Mittel sein, damit alle Kameras ihren Takt über die ganze Zeit halten."""
@@ -315,23 +479,32 @@ class PastVision:
             wheel.still_next = False
             return CAMERA_OFF_RETRY
         if code == "no_film":
+            wheel.filmed = False
             wheel.no_film_until = begun + CAMERA_FILM_RETRY
             return 0
         if wheel.still_next:
             wheel.film_fails += 1
             if wheel.film_fails >= FILM_TRIES:
                 wheel.film_fails = 0
+                wheel.filmed = False
                 wheel.no_film_until = begun + CAMERA_FILM_RETRY
         wheel.fails += 1
+        if wheel.filmed and not wheel.still_next and asyncio.get_running_loop().time() - begun >= CAMERA_FILM_HEALTHY:
+            return 0  # ein Film, der lange lief und abriss: sofort neu verbinden, jede Sekunde ohne Bild zählt
         return max(wheel.every, 0.01) if wheel.urgent else min(CAMERA_RETRY_MAX, 2.0 ** min(wheel.fails, 10))
 
     @callback
-    def _add(self, wheel: _Wheel, data: bytes) -> None:
+    def _add(self, wheel: _Wheel, data: bytes, taken: datetime | None = None) -> None:
+        """Ein Bild ins Rad. `taken`: wann es aufgenommen wurde (Film); ohne Angabe jetzt (ein einzelnes Bild). Die Zeit im Rad läuft nie zurück."""
         now = dt_util.utcnow()
-        if wheel.frames and now <= wheel.frames[-1].when:
-            now = wheel.frames[-1].when + timedelta(milliseconds=1)
         wheel.ok = True
         wheel.fails = 0
+        if taken is not None and taken < now:
+            now = taken
+        if wheel.frames and now <= (last := wheel.frames[-1].when):
+            if taken is not None and last - now < OLDER_MAX:
+                return  # älter als das letzte Bild (am Übergang zweier Verbindungen oder nach einzelnen Bildern): nie dahinter einreihen
+            now = last + timedelta(milliseconds=1)
         wheel.frames.append(Frame(now, data))
         wheel.size += len(data)
         self._forget(wheel, now)

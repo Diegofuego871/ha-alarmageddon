@@ -7,7 +7,27 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.56.0] - 2027-01-02
+
+Kamerabilder im sauberen Takt, und ein grösseres Live-Fenster am Computer.
+
+### Geändert
+
+- **Live-Fenster am Computer:** es nutzt jetzt den Bildschirm. Bisher war es höchstens 1180 × 900 Pixel gross, egal wie gross der Monitor ist.
+- **"Bild in Bild" nur am Handy:** am Computer steht der Knopf nicht mehr.
+- **Ein abgerissener Videostrom fällt früher auf:** nach 6 statt 10 Sekunden ohne Bild, und eine Verbindung, die gut lief, verbindet sofort neu.
+
+### Behoben
+
+- **Bilder im sauberen Takt:** PastVision und die Bilder eines Alarms richten sich jetzt nach der Uhr der Kamera, auf einem festen Raster. Bisher zählte der Moment, in dem ein Bild über das Netz ankam. Eine Kamera im WLAN liefert in Schüben: statt eines Bilds alle 0,5 s lagen die Abstände zwischen 0,3 und 0,9 s, und ein Viertel der Bilder fehlte. Gemessen an einer Testkamera ist jetzt jedes Bild da, auch wenn das Netz sekundenlang stockt.
+- **Takt leicht zu langsam:** bei einer Kamera mit 15 Bildern pro Sekunde war "alle 0,5 s" in Wahrheit alle 0,53 s. Im Mittel stimmt der Takt jetzt genau.
+- **Die Zeit eines Bilds ist die seiner Aufnahme,** nicht mehr die seiner Ankunft. Die Bilder im Film eines Alarms und in PastVision liegen darum gleichmässig auseinander.
+- **Kein Loch beim Erneuern der Verbindung zu einer Kamera:** braucht PastVision nachts kleinere Bilder oder einen schnelleren Takt, übernimmt die neue Verbindung erst, wenn sie liefert. Bisher fehlten jedes Mal einige Sekunden.
+- **Unregelmässige einzelne Bilder:** eine Kamera, die ihre Standbilder einmal schnell und einmal langsam liefert, wird jetzt über ihren Videostrom gelesen, wenn sie einen hat. Einzelne Bilder sind auf einem festen Raster fällig: ein verspätetes verschiebt nicht mehr alle folgenden.
+
 ## [2.55.0] - 2027-01-02
+
+Nicht veröffentlicht; enthalten in 2.56.0.
 
 Den Kamera-Tab gleich dort ausblenden, wo man ihn sieht.
 
@@ -5012,7 +5032,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.55.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.55.0
+[2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
