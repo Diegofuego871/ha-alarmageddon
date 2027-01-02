@@ -136,7 +136,7 @@ class Splitter:
         self._take(data[begin:end])
         self._seen += count
         if self._video is None and self._seen > _PSI_WAIT:
-            raise CameraError("no_tape")
+            raise CameraError("no_tape", "codec")
         return out
 
     def flush(self) -> Unit | None:
@@ -189,7 +189,7 @@ class Splitter:
                     return
         elif pid == self._pmt_pid and section[0] == 0x02:
             if end > len(section):
-                raise CameraError("no_tape")  # eine Beschreibung über mehrere Pakete schreibt ffmpeg für ein einzelnes Video nie
+                raise CameraError("no_tape", "codec")  # eine Beschreibung über mehrere Pakete schreibt ffmpeg für ein einzelnes Video nie
             at = 12 + ((section[10] & 0x0F) << 8 | section[11])
             while at + 5 <= end:
                 if section[at] in CODECS:
@@ -197,7 +197,7 @@ class Splitter:
                     self.psi = self._pat + packet
                     return
                 at += 5 + ((section[at + 3] & 0x0F) << 8 | section[at + 4])
-            raise CameraError("no_tape")  # etwa MJPEG: das kann keine MP4-Datei für den Browser werden
+            raise CameraError("no_tape", "codec")  # etwa MJPEG: das kann keine MP4-Datei für den Browser werden
 
 
 class Scan(NamedTuple):
@@ -309,7 +309,7 @@ async def async_tape(hass: HomeAssistant, entity_id: str, wallclock: bool = Fals
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=_READ
         )
     except OSError as err:
-        raise CameraError("no_film") from err  # ffmpeg fehlt
+        raise CameraError("no_film", "ffmpeg") from err  # ffmpeg fehlt
     try:
         wait = CAMERA_FILM_START
         while True:

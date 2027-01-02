@@ -73,6 +73,16 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.sim("window.__camHold = null; window.__camStatus = { ...window.__camStatus, 'camera.eingang': { behind: true, gap: 3 } }");
   await s.ev("return r.host._fetch()");
   check(`${tag}: kommt der Rechner mit dem Videostrom nicht nach, sagt es das Live-Fenster, mit dem, was hilft`, await s.waitFor(`const e=r.querySelector('${LIVE} .ag-camslow'); return !!e && e.textContent.startsWith('Home Assistant kommt mit dem Videostrom dieser Kamera nicht nach: die Bilder kommen verspätet und mit Lücken.') && e.textContent.includes('kleinere Auflösung') && e.getBoundingClientRect().right <= r.querySelector('${LIVE}').getBoundingClientRect().right`), await s.ev(`return r.querySelector('${LIVE} .ag-camslow')?.textContent || ''`));
+  // Lässt sich das Video der Kamera nicht mitschneiden (2.59.0), steht der Grund zuerst da; kein Videostrom ist der Normalfall und kein Hinweis
+  await s.sim("window.__camHold = null; window.__systems.find((x) => x.entry_id === 'e_haus').camera_settings.every = 0.5; window.__camStatus = { ...window.__camStatus, 'camera.eingang': { video_off: 'timeout', gap: 3 } }");
+  await s.ev("return r.host._fetch()");
+  check(`${tag}: wird das Video der Kamera nicht mitgeschnitten, nennt das Live-Fenster den Grund, vor dem langsamen Takt`, await s.waitFor(`const e=r.querySelector('${LIVE} .ag-camslow'); return e?.textContent === 'Das Video dieser Kamera wird nicht mitgeschnitten: ihr Videostrom antwortet nicht. Sie nimmt einzelne Bilder auf. Diese Kamera liefert zurzeit nur alle 3 s ein Bild, eingestellt sind 0,5 s.' && e.getBoundingClientRect().right <= r.querySelector('${LIVE}').getBoundingClientRect().right`), await s.ev(`return r.querySelector('${LIVE} .ag-camslow')?.textContent`));
+  await s.sim("window.__camStatus = { ...window.__camStatus, 'camera.eingang': { video_off: 'etwas_neues' } }");
+  await s.ev("return r.host._fetch()");
+  check(`${tag}: ein Grund, den das Panel nicht kennt, wird zu einem allgemeinen Satz, nie zu einem leeren`, await s.waitFor(`return r.querySelector('${LIVE} .ag-camslow')?.textContent === 'Das Video dieser Kamera wird nicht mitgeschnitten: die Verbindung zu ihrem Videostrom kommt nicht zustande. Sie nimmt einzelne Bilder auf.'`), await s.ev(`return r.querySelector('${LIVE} .ag-camslow')?.textContent`));
+  await s.sim("window.__camStatus = { ...window.__camStatus, 'camera.eingang': { video_off: 'source' } }");
+  await s.ev("return r.host._fetch()");
+  check(`${tag}: eine Kamera ohne Videostrom bekommt keinen Hinweis`, await s.waitFor(`return !r.querySelector('${LIVE} .ag-camslow')?.textContent`), await s.ev(`return r.querySelector('${LIVE} .ag-camslow')?.textContent`));
   await s.sim("window.__camHold = null; window.__systems.find((x) => x.entry_id === 'e_haus').camera_settings.every = 0.5; window.__camStatus = { ...window.__camStatus, 'camera.eingang': { gap: 3 } }");
   await s.ev("return r.host._fetch()");
   check(`${tag}: liefert die Kamera selbst langsamer als eingestellt, steht es beim Knopf, mit dem echten Abstand`, await s.waitFor(`return r.querySelector('${LIVE} .ag-camslow')?.textContent === 'Diese Kamera liefert zurzeit nur alle 3 s ein Bild, eingestellt sind 0,5 s.'`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]').innerText`));

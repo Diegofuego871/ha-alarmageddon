@@ -25,6 +25,7 @@ const SLEEPY_MS = 60000; // Kamera ohne Überwachung und ohne PastVision (Batter
 const TILES_AT_ONCE = 2; // so viele kleine Bilder von PastVision laden zugleich
 const SRC_KEEP_MS = 4000; // so lange bleibt das vorige Bild abrufbar, bis das neue gezeichnet ist
 const AVERAGE = 90 * 1024; // mittleres Bild, solange noch keines gespeichert ist (gemessen: 1080p)
+const VIDEO_OFF = ["ffmpeg", "codec", "keyframes", "image", "timeout", "failed"]; // Gründe des Servers, warum eine Kamera nicht mitgeschnitten wird
 const VIDEO_RATE = 300 * 1024; // Bytes je Sekunde Video, solange der Server noch keines gemessen hat (rund 2,4 Mbit/s)
 const MAX_CAMERAS = 20;
 const RING = 192 * 1048576; // Arbeitsspeicher von PastVision je Kamera (CAMERA_RING_MAX)
@@ -1074,13 +1075,18 @@ export class CamerasUi {
   // Liefert die Kamera selbst langsamer als eingestellt, steht es hier mit dem echten Abstand: daran kann Alarmageddon nichts ändern
   _slowText() {
     // Kommt der Rechner mit dem Videostrom nicht nach (2.58.0), ist das der Grund für späte Bilder und Lücken: das steht zuerst da
-    // Mit dem Mitschnitt (2.59.0) trifft es nur das Live-Bild: der Film ist vollständig
-    if (this._status(this.live).behind) return this._t(this._status(this.live).video ? "camBehindLive" : "camBehind");
-    const gap = this._status(this.live).gap;
+    // Lässt sich das Video dieser Kamera nicht mitschneiden (2.59.0), steht der Grund zuerst da: sonst fiele sie still auf einzelne Bilder zurück, und niemand
+    // wüsste, warum der Film kein Video ist. Kein Videostrom ("source") ist der Normalfall vieler Kameras und kein Hinweis
+    const status = this._status(this.live);
+    const why = status.video_off && status.video_off !== "source" ? (VIDEO_OFF.includes(status.video_off) ? status.video_off : "failed") : "";
+    const off = why ? this._t("camVideoOff", { reason: this._t(`camVideoOff_${why}`) }) : "";
+    // Mit dem Mitschnitt trifft ein Rückstand nur das Live-Bild: der Film ist vollständig
+    if (status.behind) return [off, this._t(status.video ? "camBehindLive" : "camBehind")].filter(Boolean).join(" ");
+    const { gap } = status;
     const every = Math.min(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.every || 1));
-    if (!gap || gap < every * 1.5 + 0.3) return "";
+    if (!gap || gap < every * 1.5 + 0.3) return off;
     const sec = (v) => `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: v < 0.5 ? 2 : 1 }).format(v)} s`;
-    return this._t("camSlow", { gap: sec(gap), every: sec(every) });
+    return [off, this._t("camSlow", { gap: sec(gap), every: sec(every) })].filter(Boolean).join(" ");
   }
 
   _paintPast() {

@@ -18,6 +18,7 @@ The film is now a real video: Alarmageddon records the video stream of the camer
 - **Devices that cannot play the video format** get images instead: the panel asks the browser, and if a video fails anyway, the film falls back to the images by itself. The server then computes denser images from the video on request (at most half a second apart) and shows how far it is. This happens once per film and takes a while on a small computer.
 - **Download film:** in the log, "Download film" downloads the video of an alarm, in the live window the one of PastVision: the file of the camera at its full frame rate, also on devices that cannot play it.
 - **Switch "Record as video"** in the camera settings, under PastVision (on by default). Switched off, PastVision records single images at the set interval as up to 2.58.0.
+- **The reason is shown:** if the video of a camera cannot be recorded, the live window says why (for example "its video stream does not answer" or "its video format is neither H.264 nor H.265"), and the Home Assistant log names it once. The camera then records single images as before.
 - **Already during the alarm** the first part of the film is there as a video, with the time before it; at the end it becomes one single file.
 
 ### Changed

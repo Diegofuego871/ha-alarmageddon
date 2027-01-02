@@ -743,7 +743,7 @@ class CameraEngine:
             last = self.images.last(entity_id)
             out[entity_id] = {**self.status.get(entity_id, {"checked": None, "ok": None, "since": None, "fails": 0}), "problem": entity_id in bad,
                               "past": self.vision.turning(entity_id) and self._looks_back(config), "gap": self.vision.gap(entity_id), "behind": self.vision.behind(entity_id),
-                              "video": self.vision.taping(entity_id), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
+                              "video": self.vision.taping(entity_id), "video_off": self.vision.video_off(entity_id), "off": is_off(self.hass, entity_id), "last": last[2].isoformat() if last else None}
         return out
 
     @callback

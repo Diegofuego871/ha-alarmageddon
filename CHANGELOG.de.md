@@ -18,6 +18,7 @@ Der Film ist jetzt ein echtes Video: Alarmageddon schneidet den Videostrom der K
 - **Geräte, die das Videoformat nicht abspielen,** bekommen stattdessen Bilder: Das Panel fragt den Browser, und scheitert ein Video trotzdem, fällt der Film von selbst auf die Bilder zurück. Der Server rechnet dann auf Anfrage dichtere Bilder aus dem Video (höchstens eine halbe Sekunde Abstand) und zeigt, wie weit er ist. Das geschieht einmal je Film und dauert auf einem kleinen Rechner.
 - **Film herunterladen:** Im Protokoll lädt "Film herunterladen" das Video eines Alarms, im Live-Fenster das von PastVision: die Datei der Kamera in voller Bildrate, auch auf Geräten, die sie nicht abspielen.
 - **Schalter "Als Video aufnehmen"** in den Einstellungen der Kameras, bei PastVision (Standard ein). Ausgeschaltet nimmt PastVision einzelne Bilder im Takt auf wie bis 2.58.0.
+- **Der Grund steht da:** Lässt sich das Video einer Kamera nicht mitschneiden, sagt das Live-Fenster, warum (etwa "ihr Videostrom antwortet nicht" oder "ihr Videoformat ist weder H.264 noch H.265"), und das Protokoll von Home Assistant nennt es einmal. Die Kamera nimmt dann einzelne Bilder auf wie bisher.
 - **Schon während des Alarms** ist der erste Teil des Films als Video da, mit der Zeit davor; am Ende wird daraus eine einzige Datei.
 
 ### Geändert

@@ -168,6 +168,7 @@ class _Wheel:
     no_tape_until: float = 0.0
     key_fails: int = 0  # Vollbilder hintereinander, aus denen kein JPEG wurde
     asked: float = -math.inf  # wann zuletzt jemand auf ein Bild gewartet hat (Prüfung, Testbild, Kachel)
+    tape_why: str = ""  # warum der Mitschnitt für diese Kamera nicht läuft (leer: er läuft, oder es ist noch offen)
     rate: float = 0.0  # Bytes je Sekunde Video
     closed: asyncio.Event = field(default_factory=asyncio.Event)  # eine Bildgruppe ist fertig (danach gilt ein neues Ereignis)
 
@@ -296,6 +297,15 @@ class PastVision:
         """Schneidet das Rad dieser Kamera gerade ihr Video mit?"""
         wheel = self.wheels.get(entity_id)
         return wheel is not None and wheel.taping and bool(wheel.wants)
+
+    def video_off(self, entity_id: str) -> str:
+        """
+        Warum das Video dieser Kamera nicht mitgeschnitten wird, obwohl jemand es verlangt: source (kein Videostrom), ffmpeg (fehlt), codec (weder H.264 noch
+        H.265), keyframes (keine oder zu seltene Vollbilder), image (aus Vollbildern wird kein Bild), timeout oder failed (die Verbindung). Leer: es läuft.
+        Das Panel sagt es; ohne das fiele die Kamera still auf einzelne Bilder zurück, und niemand wüsste, warum der Film kein Video ist.
+        """
+        wheel = self.wheels.get(entity_id)
+        return wheel.tape_why if wheel is not None and wheel.video and not wheel.taping else ""
 
     def video_rate(self) -> float:
         """Bytes je Sekunde Video, im Mittel über die Kameras, die gerade mitschneiden (0: keine)."""
@@ -487,6 +497,7 @@ class PastVision:
                             wheel.opened = dt_util.utcnow() - timedelta(seconds=max(0.0, loop.time() - taken))
                             wheel.parts, wheel.parts_size = [unit], len(unit.data)
                             wheel.taping, wheel.tape_fails, wheel.tape_off, delivered = True, 0, 0.0, True
+                            wheel.tape_why = ""
                             wheel.due = None
                             if bridge is not None:
                                 bridge.cancel()
@@ -504,16 +515,16 @@ class PastVision:
                             wheel.parts.append(unit)
                             wheel.parts_size += len(unit.data)
                             if unit.at - wheel.parts[0].at > CAMERA_TAPE_GOP or wheel.parts_size > CAMERA_TAPE_GOP_BYTES:
-                                raise CameraError("no_tape")  # Vollbilder zu selten: Kacheln, Prüfung und Meldung bekämen kaum ein Bild
+                                raise CameraError("no_tape", "keyframes")  # Vollbilder zu selten: Kacheln, Prüfung und Meldung bekämen kaum ein Bild
                         elif arrived - first > CAMERA_TAPE_GOP:
-                            raise CameraError("no_tape")  # diese Kamera schickt gar keine Vollbilder
+                            raise CameraError("no_tape", "keyframes")  # diese Kamera schickt gar keine Vollbilder
                         if viewer is not None:
                             viewer.feed(unit)
                     if arrived - looked < TAPE_LOOK:
                         continue
                     looked = arrived
                     if wheel.key_fails >= CAMERA_TAPE_KEY_FAILS:
-                        raise CameraError("no_tape")
+                        raise CameraError("no_tape", "image")
                     if (not self._in_use(wheel) and arrived >= wheel.idle_until) or not wheel.video:
                         return True  # niemand braucht ihn mehr, oder nur noch Bilder: dafür ist der bisherige Weg da
                     if is_off(self.hass, wheel.entity_id):
@@ -539,6 +550,7 @@ class PastVision:
             if err.code in ("no_film", "no_tape"):
                 wheel.taping, wheel.tape_fails = False, 0
                 wheel.no_tape_until = begun + CAMERA_TAPE_RETRY
+                self._untaped(wheel, err.why or err.code)
                 return False
             if err.code != "off" and not delivered:
                 wheel.tape_fails += 1
@@ -547,6 +559,7 @@ class PastVision:
                     wheel.taping, wheel.tape_fails = False, 0
                     wheel.tape_off = min(CAMERA_TAPE_RETRY, max(CAMERA_FILM_RETRY, 2 * wheel.tape_off))
                     wheel.no_tape_until = begun + wheel.tape_off
+                    self._untaped(wheel, "timeout" if err.code == "timeout" else "failed")
                     return False
             raise
         finally:
@@ -557,6 +570,16 @@ class PastVision:
             if viewer is not None:
                 await viewer.stop()
             await asyncio.gather(*ended, return_exceptions=True)
+
+    @staticmethod
+    def _untaped(wheel: _Wheel, why: str) -> None:
+        """
+        Der Mitschnitt geht für diese Kamera nicht: den Grund merken und einmal ins Log schreiben (nur die Kamera und ein festes Wort, nie die Adresse
+        des Stroms oder eine Ausgabe von ffmpeg). Kein Videostrom ist der Normalfall vieler Kameras und keine Warnung wert.
+        """
+        if wheel.tape_why != why and why != "source":
+            _LOGGER.warning("The video of %s cannot be recorded (%s); single images are taken instead", wheel.entity_id, why)
+        wheel.tape_why = why
 
     async def _key_image(self, wheel: _Wheel, binary: str, data: bytes, when: datetime) -> None:
         """Aus einem Vollbild des Mitschnitts wird ein Bild des Rads, mit der Zeit seiner Aufnahme."""

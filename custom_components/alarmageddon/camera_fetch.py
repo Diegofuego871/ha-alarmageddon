@@ -52,11 +52,15 @@ class Shot(NamedTuple):
 
 
 class CameraError(Exception):
-    """Kein Bild; `code`: off (ausgeschaltet), missing (gibt es nicht), timeout, failed oder no_film (diese Kamera hat keinen Videostrom für ffmpeg)."""
+    """
+    Kein Bild; `code`: off (ausgeschaltet), missing (gibt es nicht), timeout, failed oder no_film (diese Kamera hat keinen Videostrom für ffmpeg). `why`
+    (2.59.0): woran es genau liegt, wo es der Nutzer wissen muss (source, ffmpeg, codec, keyframes, image); nie eine Adresse oder eine Ausgabe von ffmpeg.
+    """
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, why: str = "") -> None:
         super().__init__(code)
         self.code = code
+        self.why = why
 
 
 def camera_entity(hass: HomeAssistant, entity_id: str) -> Any:
@@ -254,7 +258,7 @@ async def stream_of(hass: HomeAssistant, entity_id: str) -> tuple[str, dict[str,
     except Exception as err:  # noqa: BLE001 - fremde Kamera
         raise CameraError("failed") from err
     if not isinstance(source, str) or not _SOURCE.match(source):
-        raise CameraError("no_film")
+        raise CameraError("no_film", "source")
     options = getattr(entity, "stream_options", None)
     return source, options if isinstance(options, dict) else {}, ffmpeg_binary(hass)
 

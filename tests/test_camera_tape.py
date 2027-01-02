@@ -403,8 +403,8 @@ async def test_the_tape_ends_when_nobody_wants_video_any_more(hass: HomeAssistan
     assert HALL not in vision.wheels
 
 
-@pytest.mark.parametrize("options", [{"kind": MJPEG}, {"keys": False}, {"gop": 10_000}])
-async def test_a_camera_that_cannot_be_taped_goes_the_old_way(hass: HomeAssistant, taped, monkeypatch, options) -> None:
+@pytest.mark.parametrize(("options", "why"), [({"kind": MJPEG}, "codec"), ({"keys": False}, "keyframes"), ({"gop": 10_000}, "keyframes")])
+async def test_a_camera_that_cannot_be_taped_goes_the_old_way(hass: HomeAssistant, taped, monkeypatch, caplog, options, why) -> None:
     """
     Ein Format, das kein Browser abspielt, keine Vollbilder oder zu seltene: sofort der bisherige Weg (Kacheln, Prüfung und Meldung leben von den Bildern),
     und der Mitschnitt kommt für Stunden nicht wieder an die Reihe.
@@ -418,6 +418,25 @@ async def test_a_camera_that_cannot_be_taped_goes_the_old_way(hass: HomeAssistan
     wheel = vision.wheels[HALL]
     assert len(seen) == 1 and fakes[HALL].calls >= 3 and not vision.taping(HALL) and vision.turning(HALL)
     assert wheel.no_tape_until - asyncio.get_running_loop().time() > pv.CAMERA_TAPE_RETRY - 60
+    # Das Rad sagt, woran es liegt (das Panel zeigt es), und das Log nennt es einmal
+    assert vision.video_off(HALL) == why and caplog.text.count(f"The video of {HALL} cannot be recorded ({why})") == 1
+
+
+async def test_a_camera_without_a_video_stream_is_no_warning(hass: HomeAssistant, monkeypatch, caplog) -> None:
+    """
+    Kein Videostrom ist der Normalfall vieler Kameras: einzelne Bilder wie immer, der Grund steht bereit, aber nichts im Log. Fehlt ffmpeg, steht es da.
+    Die Adresse des Stroms mit ihrem Passwort steht nie im Log.
+    """
+    vision, fakes = await vision_of(hass)
+    vision.want("a", HALL, 0.02, keep=0.3, video=True)
+    await run_for(0.3, lambda: fakes[HALL].calls >= 3)
+    assert vision.video_off(HALL) == "source" and fakes[HALL].calls >= 3 and "cannot be recorded" not in caplog.text
+    streams(fakes[ENTRANCE], monkeypatch)
+    hass.data["ffmpeg"] = SimpleNamespace(binary="/gibt/es/nicht")
+    vision.want("a", ENTRANCE, 0.02, keep=0.3, video=True)
+    await run_for(0.3, lambda: fakes[ENTRANCE].calls >= 3)
+    assert vision.video_off(ENTRANCE) == "ffmpeg" and f"The video of {ENTRANCE} cannot be recorded (ffmpeg)" in caplog.text and "geheim" not in caplog.text
+    assert vision.video_off("camera.unbekannt") == ""
 
 
 async def test_a_tape_that_keeps_failing_steps_aside_for_a_while(hass: HomeAssistant, taped, monkeypatch) -> None:
@@ -429,10 +448,10 @@ async def test_a_tape_that_keeps_failing_steps_aside_for_a_while(hass: HomeAssis
     vision.want("a", HALL, 0.02, keep=0.3, video=True, urgent=True)
     await run_for(0.3, lambda: fakes[HALL].calls >= 3)
     assert len(seen) == pv.FILM_TRIES and fakes[HALL].calls >= 3 and not vision.taping(HALL)
-    assert vision.wheels[HALL].tape_off == 0.4
+    assert vision.wheels[HALL].tape_off == 0.4 and vision.video_off(HALL) == "failed"
     taped(seen=seen)  # die Kamera ist wieder da
     await run_for(0.5, lambda: vision.taping(HALL))
-    assert vision.taping(HALL) and vision.wheels[HALL].tape_off == 0.0
+    assert vision.taping(HALL) and vision.wheels[HALL].tape_off == 0.0 and vision.video_off(HALL) == ""
 
 
 async def test_a_tape_that_ran_reconnects(hass: HomeAssistant, taped) -> None:
@@ -465,7 +484,7 @@ async def test_images_that_cannot_be_made_end_the_tape(hass: HomeAssistant, tape
     monkeypatch.setattr(pv, "async_key_image", broken)
     vision.want("a", HALL, 0.02, keep=0.3, video=True)
     await run_for(1.0, lambda: fakes[HALL].calls >= 3)
-    assert fakes[HALL].calls >= 3 and not vision.taping(HALL)
+    assert fakes[HALL].calls >= 3 and not vision.taping(HALL) and vision.video_off(HALL) == "image"
 
 
 async def test_a_camera_that_is_switched_off_is_not_taped(hass: HomeAssistant, taped, monkeypatch) -> None:
@@ -941,7 +960,21 @@ async def test_with_the_setting_off_everything_is_as_before(hass: HomeAssistant,
     record = entry.runtime_data.recorder.current["id"]
     await run_for(0.3)
     assert seen == [] and fakes[HALL].calls >= 3 and images(hass).clips == {} and len(images(hass).listing(entry.entry_id, record)["flur"]) >= 3
-    assert entry.runtime_data.cameras.public()[HALL]["video"] is False
+    assert entry.runtime_data.cameras.public()[HALL]["video"] is False and entry.runtime_data.cameras.public()[HALL]["video_off"] == ""
+
+
+async def test_the_panel_learns_why_a_camera_is_not_taped(hass: HomeAssistant, taped) -> None:
+    """Ohne das fiele eine Kamera still auf einzelne Bilder zurück, und niemand wüsste, warum ihr Film kein Video ist."""
+    await add_cameras(hass)
+    taped(kind=MJPEG)
+    entry = await setup_cameras(hass, cameras=[assign(HALL)], settings={"past_seconds": 30})
+    engine = entry.runtime_data.cameras
+    engine.vision.release(entry.entry_id)
+    engine._past()
+    await run_for(0.3, lambda: engine.public()[HALL]["video_off"] != "")
+    assert engine.public()[HALL]["video_off"] == "codec" and engine.public()[HALL]["video"] is False
+    engine.vision.release(entry.entry_id)
+    await run_for(0.2)
 
 
 async def test_the_time_limit_ends_the_video(hass: HomeAssistant, taped, writer) -> None:
