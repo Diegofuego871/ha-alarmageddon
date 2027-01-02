@@ -106,3 +106,6 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   Alarm, …". Ansprechen und Ruhe sind ein Eintrag mit Dauer; "bis zum Ende" steht nur bei vollständiger Aufzeichnung ohne Ausfall des Sensors. Ein Ton heisst nach Art und Klang (`_toneName`), nie allgemein "Alarmton". CSV und Wiedergabe behalten
   einen Eintrag je Ereignis (`_text`). Ein Schritt aus einem Lauf neben dem Alarm trägt `phase` (`workflow._record`). Suite `alarmphases-e2e.mjs`.
   Seit 2.47.0 (Wunsch des Nutzers 2026-12-31) trägt jeder Balken den Abstand zum Beginn wie die Liste: im Balken, bei kurzem Balken daneben, nie über einem Nachbarn.
+- **Kameras in "Weitere Funktionen" (seit 2.54.0, Wunsch des Nutzers 2027-01-02):** Zeile zwischen "Plan" und "Routinen", gleicher Ablauf wie die anderen (`MORE`, Fenster `ag-camlist`). Die Rückkehr gilt für alle Zeilen **auch gleich nach dem
+  Speichern**: solange Home Assistant die Anlage neu lädt, kennt der Server sie nicht (`not_found`), darum wartet `wizard._startNow` bis zu `BACK_MS` und versucht es wieder; bis dahin öffnet kein Abruf den Assistenten von selbst (`_coming`).
+  Der Nachbau lehnt `alarmageddon/wizard` während des Neuladens ebenso ab (`window.__reload`). Suite `wzmore-e2e.mjs`.

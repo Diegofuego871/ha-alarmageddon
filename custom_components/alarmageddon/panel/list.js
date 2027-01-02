@@ -105,13 +105,14 @@ export class ListUi {
     return this.views[this.kind];
   }
 
-  // Die Darstellung, die gerade gilt: "Kameras" ohne Kamera ist die Liste (die Wahl bleibt gespeichert, falls wieder eine dazukommt)
+  // Die Darstellung, die gerade gilt. "Kameras" gibt es seit 2.54.0 (Wunsch des Nutzers 2027-01-02) auch ohne Kamera, ausser man blendet den Tab aus: dann
+  // gilt die Liste (die Wahl bleibt gespeichert, falls er wiederkommt)
   get layout() {
-    return this.view.layout === "cameras" && !this.host.cameras?.any() ? "list" : this.view.layout;
+    return this.view.layout === "cameras" && !this.host.cameras?.tabOn ? "list" : this.view.layout;
   }
 
-  _layouts() {
-    return LAYOUTS.filter(([k]) => k !== "cameras" || this.host.cameras?.any());
+  layouts() {
+    return LAYOUTS.filter(([k]) => k !== "cameras" || this.host.cameras?.tabOn);
   }
 
   set view(v) {
@@ -347,7 +348,7 @@ export class ListUi {
         <label class="list-search">${ic("search", 18)}<input type="search" data-list="search" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
           <button class="ag-clear" data-list="clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <span class="ag-lchips"></span>${selects}
-        ${this.host._segHtml("layout", this._layouts().map(([k, label, icon]) => [k, this._t(label), icon]), this.layout, "data-list-layout", "small ag-layoutseg")}
+        ${this.host._segHtml("layout", this.layouts().map(([k, label, icon]) => [k, this._t(label), icon]), this.layout, "data-list-layout", "small ag-layoutseg")}
         ${this.host.hasAttribute("narrow") ? "" : `<select class="ag-select" data-list="group" aria-label="${esc(this._t("viewGroup"))}">${GROUPS.map((g) => `<option value="${g}" ${this.view.group === g ? "selected" : ""}>${esc(this._t(GROUP_LABEL[g]))}</option>`).join("")}</select>`}
         <button class="ag-btn ag-toolbtn" data-list="view" title="${esc(this._t("view"))}" aria-label="${esc(this._t("view"))}">${ic("viewOptions", 20)}${esc(this._t("view"))}</button></div>`;
   }
@@ -513,7 +514,7 @@ export class ListUi {
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
     return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
       <div class="ag-t2 ag-small">${txt(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
-      ${chapter(this._t("viewLayout"), seg("layout", this._layouts()))}
+      ${chapter(this._t("viewLayout"), seg("layout", this.layouts()))}
       ${this.layout === "plan" ? this._planHtml() : this.layout === "cameras" ? "" : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
       ${chapter(this._t("viewSort"), `<select class="ag-input" data-list="vsort" aria-label="${esc(this._t("viewSort"))}">${["name", ...COLUMNS].map((k) => `<option value="${k}" ${this.view.sort === k ? "selected" : ""}>${esc(this._t(k === "name" ? "colName" : COL_LABEL[k]))}</option>`).join("")}</select>
       <div style="margin-top:8px">${seg("dir", [["asc", "dirAsc", "orderUp"], ["desc", "dirDesc", "orderDown"]])}</div>`)}
@@ -567,7 +568,7 @@ export class ListUi {
     // Dieselbe aufklappbare Zeile wie "Was ist im Backup?" (1.132.1, Wunsch des Nutzers), über der Auswahl (seit 1.133.0), nie daneben
     const info = `<details class="ag-st-about ag-home-about" ${this.homeInfo ? "open" : ""}><summary data-list="vhome-info">${ic("info", 16)}<span>${t("homeInfoLabel")}</span></summary><p data-home-text>${t("homeInfoText")}</p></details>`;
     const layouts = home.mode === "overview"
-      ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ...this._layouts()], this._layouts().some(([k]) => k === home.layout) ? home.layout : "last")}</div>` : "";
+      ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ...this.layouts()], this.layouts().some(([k]) => k === home.layout) ? home.layout : "last")}</div>` : "";
     return chapter(this._t("homeTitle"), `${info}<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}</div>${layouts}`);
   }
 

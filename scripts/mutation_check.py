@@ -3536,6 +3536,11 @@ MUTATIONS = [
      '        self.data["language"] = valid_language(value)\n        await self._async_write()', "tests/test_language.py -k at_once"),
     ("Sprache wählen: ein Backup ohne Sprache stellt sie zurück", "backup.py",
      '        "language": settings["language"] if settings.get("language") in LANGUAGES else None,', '        "language": settings.get("language", "auto"),', "tests/test_language.py -k backup"),
+    # 2.54.0: Tab "Kameras" der Übersicht
+    ("Kamera-Tab: ein Backup ohne diese Einstellung blendet einen ausgeblendeten Tab wieder ein", "backup.py",
+     '        "camera_tab": settings["camera_tab"] if isinstance(settings.get("camera_tab"), bool) else None,', '        "camera_tab": settings.get("camera_tab", True),', "tests/test_camera_check.py -k camera_tab"),
+    ("Kamera-Tab: die Wahl kommt aus dem Backup nicht zurück", "backup.py",
+     '        await settings.async_set_camera_tab(backup["camera_tab"])', '        pass', "tests/test_camera_check.py -k everything_set_up"),
     # 2.43.0: Blinken, Schritt deaktivieren, Auswahl vor dem Test
     ("Blinken: ein Rollladen oder eine Sirene blinkt", "schemas.py",
      'or any(t.partition(".")[0] not in BLINK_DOMAINS for t in targets):',

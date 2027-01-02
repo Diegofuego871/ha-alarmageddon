@@ -367,6 +367,75 @@ async def test_backup_carries_the_choice_never_the_images(hass: HomeAssistant) -
             await backup.async_validate(hass, broken)
 
 
+# Ein Wert je Einstellung, der nicht der Standard ist: eine neue Einstellung fehlt hier und lässt den Test scheitern
+OTHER_SETTINGS = {"every": 5, "seconds": 300, "keep_days": 90, "max_mb": 2048, "from_entry": False, "check": False, "check_minutes": 180, "fails": 5,
+                  "past": False, "past_always": False, "past_seconds": 120}
+
+
+async def test_everything_set_up_for_cameras_is_part_of_the_backup(hass: HomeAssistant) -> None:
+    """
+    Wunsch des Nutzers 2027-01-02: "dass die Kamera-Config Teil des Backups ist, einfach die Videos nicht". Alles zusammen: Zuordnung, Reihenfolge, die
+    Schalter je Kamera, jede Einstellung, die Aktion "Kamerabilder ans Handy", Anzeigename und der Tab der Übersicht. Zurückgeholt in eine leere Anlage.
+    """
+    from custom_components.alarmageddon import backup, display_names
+
+    assert set(OTHER_SETTINGS) == set(DEFAULT_CAMERA_SETTINGS) and not any(OTHER_SETTINGS[k] == v for k, v in DEFAULT_CAMERA_SETTINGS.items())
+    await add_cameras(hass)
+    wanted = [{**assign(HALL), "check": False, "past": True}, {**assign(ENTRANCE, [FRONT_DOOR]), "check": True, "past": False}]
+    step = {"type": "camera", "cameras": [HALL], "images": 5, "gap": 10, "keep": True}
+    entry = await setup_cameras(hass, cameras=wanted, settings=OTHER_SETTINGS)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {"away": [step]}})
+    await hass.async_block_till_done()
+    settings = await async_get_settings(hass)
+    await display_names.async_set(hass, HALL, "Treppe oben")
+    await settings.async_set_camera_tab(False)
+    await hass.data[DATA_CAMERA_IMAGES].async_add(entry.entry_id, dt_util.utcnow().isoformat(), HALL, 0, b"\xff\xd8\xff" + b"GEHEIMESBILD" * 5)
+    data = json.loads(json.dumps(await backup.async_export(hass, "2.54.0")))
+    assert "GEHEIMESBILD" not in str(data) and "alarmageddon_cameras" not in str(data)
+
+    hass.config_entries.async_update_entry(entry, options={k: v for k, v in entry.options.items() if k not in ("cameras", "camera_settings", "workflows")})
+    await hass.async_block_till_done()
+    await display_names.async_set(hass, HALL, None)
+    await settings.async_set_camera_tab(True)
+    await backup.async_restore(hass, await backup.async_validate(hass, data))
+    await hass.async_block_till_done()
+    assert cam.cameras_of(entry.options) == wanted and cam.settings_of(entry.options) == OTHER_SETTINGS
+    assert [s for s in entry.options["workflows"]["away"] if s["type"] == "camera"] == [step]
+    assert camera_label(hass, HALL) == "Camera Treppe oben" and settings.camera_tab is False
+
+
+async def test_the_camera_tab_is_on_until_someone_hides_it(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """
+    Wunsch des Nutzers 2027-01-02: "Kamera-Tab anzeigen, Default ein, und man soll ihn ausschalten können, obwohl man Kameras hat". Ein Wert für alle
+    Anlagen; ein Backup von früher kennt ihn nicht und lässt ihn, wie er ist; Zurücksetzen der gemeinsamen Daten zeigt ihn wieder.
+    """
+    from custom_components.alarmageddon import backup
+
+    await add_cameras(hass)
+    entry = await setup_cameras(hass, cameras=[assign(HALL)])
+    runtime = entry.runtime_data
+    client = await hass_ws_client(hass)
+
+    async def shown() -> bool:
+        return (await ws(client, type=f"{DOMAIN}/data"))["result"]["display"]["camera_tab"]
+
+    assert await shown() is True
+    assert (await ws(client, type=f"{DOMAIN}/save_display", camera_tab=False))["result"]["display"]["camera_tab"] is False
+    assert await shown() is False and hass_storage["alarmageddon.settings"]["data"]["camera_tab"] is False
+    assert entry.runtime_data is runtime  # nicht neu geladen: PastVision behält seine Bilder
+    for bad in ("nein", 0, None):
+        assert not (await ws(client, type=f"{DOMAIN}/save_display", camera_tab=bad))["success"]
+    old = json.loads(json.dumps(await backup.async_export(hass, "2.53.0")))
+    del old["settings"]["camera_tab"]
+    settings = await async_get_settings(hass)
+    for foreign in ({}, {"camera_tab": None}, {"camera_tab": "ja"}):  # von früher oder beschädigt: der Tab bleibt, wie er ist
+        await backup.async_restore(hass, await backup.async_validate(hass, {**old, "settings": {**old["settings"], **foreign}}))
+        await hass.async_block_till_done()
+        assert settings.camera_tab is False, foreign
+    await settings.async_reset_shared()
+    assert settings.camera_tab is True
+
+
 async def test_a_display_name_of_a_camera_counts_everywhere(hass: HomeAssistant, hass_ws_client) -> None:
     """
     Wunsch des Nutzers 2027-01-01 (2.49.0): "einen Anzeigenamen festlegen … gleiches Prinzip wie bei den Sensoren, gilt überall in Alarmageddon". Panel,

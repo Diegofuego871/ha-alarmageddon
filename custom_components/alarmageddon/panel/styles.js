@@ -1961,6 +1961,14 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-home-about { margin: 0 0 10px; }
 .ag-home-about p { margin: 0; }
 .ag-home-sub { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+/* "Darstellung der Übersicht" hat mit "Kameras" fünf Reiter (2.54.0): am Computer jeder so breit, wie sein Text braucht; am Handy "Zuletzt gewählt" allein
+   in der ersten Zeile, darunter die Ansichten nebeneinander, Symbol über dem Text wie in der Übersicht (vorher liefen die Texte ineinander) */
+.ag-home-sub > .ag-seg { grid-auto-columns: minmax(max-content, 1fr); }
+.ag-home-sub > .ag-seg > button { padding: 0 8px; }
+:host([narrow]) #ag-view .ag-home-sub > .ag-seg { display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:host([narrow]) #ag-view .ag-home-sub > .ag-seg:has(> button:nth-of-type(5)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:host([narrow]) .ag-home-sub > .ag-seg > button { flex-direction: column; gap: 3px; min-height: 52px; padding: 6px 2px 5px; font-size: 13px; line-height: 1.15; }
+:host([narrow]) .ag-home-sub > .ag-seg > button[data-value="last"] { grid-column: 1 / -1; flex-direction: row; gap: 6px; min-height: 40px; }
 /* Protokoll (1.13.0): zwei Reiter "Alarme" und "Alle Ereignisse" unter Zeitraum und Anlage (fest wie diese), je eine Liste */
 .ag-log-fields { display: flex; flex-direction: column; gap: 10px; }
 .ag-log-pane[hidden] { display: none; }
@@ -4002,8 +4010,12 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-camtiles.a .ag-campills { margin-top: 8px; }
 .ag-camtile:focus-visible, .ag-campk:focus-visible, .ag-camth:focus-visible, .ag-film-th:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
 /* Suche, Filter und "Ansicht" gehören zu den Sensoren: in diesem Reiter stehen sie nicht */
-.ag-ov-tools[data-layout="cameras"] .ag-tools > :not(:has(.ag-layoutseg)):not(.ag-layoutseg) { display: none; }
-:host([narrow]) .ag-seg.small.ag-layoutseg:has(> button:nth-child(4)):not(:has(> button:nth-child(5))) { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+.ag-ov-tools[data-layout="cameras"] .ag-tools > :not(:has(.ag-layoutseg)):not(.ag-layoutseg), .ag-ov-tools[data-layout="cameras"] + .ag-ov-sels { display: none; }
+/* Vier Ansichten stehen seit 2.54.0 immer da. Am Handy so breit, wie der Text braucht ("Telecamere" bei 320 px); am Computer geben die zwei Auswahlfelder
+   Platz ab, die sonst so breit sind wie ihr längster Eintrag: die Werkzeugzeile braucht damit nicht mehr Zeilen als mit drei Ansichten */
+:host([narrow]) .ag-seg.small.ag-layoutseg:has(> button:nth-child(4)):not(:has(> button:nth-child(5))) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); width: 100%; }
+:host(:not([narrow])) .ag-ov-tools .ag-tools > select:is([data-list="type"], [data-list="group"]) { flex: 1 1 150px; min-width: 0; max-width: max-content; }
+:host(:not([narrow])) .ag-ov-tools .ag-tools > select[data-list="group"] { flex-basis: 240px; }
 :host([narrow]) .ag-seg.ag-layoutseg:has(> button:nth-child(4)) > button { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 2px 5px; line-height: 1.15; font-size: 13px; }
 
 /* Live-Fenster: immer dunkel, wie bei jedem Bildbetrachter */

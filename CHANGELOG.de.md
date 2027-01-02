@@ -7,6 +7,27 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.54.0] - 2027-01-02
+
+Kameras leichter zu finden, mit wählbarem Kamera-Tab.
+
+### Hinzugefügt
+
+- **Kameras im Einrichtungsassistenten:** die Liste "Weitere Funktionen" am Schluss hat jetzt eine Zeile "Kameras". Der runde Pfeil öffnet Konfiguration › Anlage mit dem Fenster "Kameras", und das Schliessen des Fensters führt zurück in den Assistenten.
+- **Kamera-Tab anzeigen:** neue Einstellung unter Konfiguration › Anlage › Kameras › Einstellungen, standardmässig ein. Ausgeschaltet fehlt der Tab "Kameras" in der Übersicht, auch mit Kameras; Kameras, PastVision und Meldungen laufen weiter. Die Einstellung gilt für alle Alarmanlagen und ist Teil des Backups.
+
+### Geändert
+
+- **Tab "Kameras" immer sichtbar:** die Übersicht zeigt ihn jetzt auch ohne Kamera. Dort steht dann, dass diese Anlage noch keine Kameras hat, mit dem Knopf "Kameras hinzufügen".
+- **Knopf "Einstellungen" bei den Kameras** ist jetzt auch ohne Kamera da. Ohne Kamera enthält er nur die Einstellung zum Tab.
+- **"Was ist im Backup?"** nennt jetzt auch die Kameras: Zuordnung zu Sensoren, Reihenfolge, Einstellungen und Anzeigenamen. Gesichert waren sie schon vorher. Bilder und Filme der Kameras sind nicht enthalten.
+
+### Behoben
+
+- **Zurück in den Assistenten nach dem Speichern:** wer ein Fenster aus "Weitere Funktionen" gleich nach dem Speichern schloss, landete manchmal nicht wieder im Assistenten, weil Home Assistant die Alarmanlage noch neu lud. Das Panel wartet jetzt, bis sie wieder da ist.
+- **"Darstellung der Übersicht" am Handy:** mit dem Tab "Kameras" liefen die Texte dieser Auswahl im Fenster "Ansicht" ineinander.
+- **Filter über den Kameras:** am Handy standen im Tab "Kameras" die Auswahlfelder für Anlage, Bereich und Art der Sensoren, obwohl sie dort nichts bewirken. Sie sind jetzt ausgeblendet, wie am Computer.
+
 ## [2.53.0] - 2027-01-01
 
 PastVision im Live-Bild zeigt alle Kameras zugleich.
@@ -4983,6 +5004,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0

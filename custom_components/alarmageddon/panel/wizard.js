@@ -33,9 +33,12 @@ const MEASURE_FILTERS = [["all", "filterAll"], ["temperature", "dcTemperature"],
 // dazu, in der Reihenfolge der Kapitel; die Dashboard-Karte hat kein Kapitel und bekommt eine eigene Farbe (`ag-tint-card`)
 // Seit 1.73.0 (Wunsch des Nutzers 2026-11-21) springt ein runder Pfeil je Funktion direkt dorthin (`openPlace`); das Fenster schliesst man, und der
 // Assistent steht wieder auf diesem Schritt. Die Dashboard-Karte steht im Dashboard von Home Assistant und hat keinen Sprung.
-const MORE = [["plan", "plan", "wzMorePlan", "wzMore_plan", "wzWhere_plan", "plan", "ag-planedit"], ["flash", "routines", "rtTitle", "wzMore_routines", "wzWhere_routines", "routines", "ag-rtlist"], ["hand", "codes", "sysCodes", "wzMore_codes", "wzWhere_codes", "codes", "ag-codelist"],
+// Seit 2.54.0 (Wunsch des Nutzers 2027-01-02, roter Strich im Screenshot) stehen die Kameras gleich nach dem Plan, vor den Routinen, nicht an der Stelle
+// ihres Kapitels: Plan und Kameras sind das, was man in der Übersicht sieht
+const MORE = [["plan", "plan", "wzMorePlan", "wzMore_plan", "wzWhere_plan", "plan", "ag-planedit"], ["cctv", "cams", "camTitle", "wzMore_cams", "wzWhere_cams", "cameras", "ag-camlist"], ["flash", "routines", "rtTitle", "wzMore_routines", "wzWhere_routines", "routines", "ag-rtlist"], ["hand", "codes", "sysCodes", "wzMore_codes", "wzWhere_codes", "codes", "ag-codelist"],
   ["speaker", "sounds", "csTitle", "wzMore_sounds", "wzWhere_sounds", "sounds", "ag-cslist"], ["heartPulse", "health", "hcTitle", "wzMore_health", "wzWhere_health", "healthcheck", "ag-hclist"],
   ["viewOptions", "card", "wzMoreCard", "wzMore_card", "wzWhere_card", "", ""]];
+const BACK_MS = 25000; // so lange wartet die Rückkehr aus einem Fenster höchstens auf das Neuladen der Anlage (wie `_reloadWait`)
 const short = (s) => s.replace(/^notify\.(mobile_app_)?/, "");
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -104,28 +107,35 @@ export class WizardUi {
   maybeOpen() {
     const h = this.host;
     const s = h._system();
-    if (this.active || h._creating || !s?.wizard?.due || this._dirty() || h._root.querySelector("dialog[open]")) return;
+    if (this.active || this._coming || h._creating || !s?.wizard?.due || this._dirty() || h._root.querySelector("dialog[open]")) return;
     this.open(s.entry_id, s.wizard.step);
   }
 
   // Von Hand (Konfiguration › Anlage): offene Änderungen fragen vorher
-  async start(step = "welcome") {
+  async start(step = "welcome", until = 0) {
     if (this._dirty()) {
       this.ask = { kind: "dirty", step };
       this._renderAsk();
       return;
     }
-    await this._startNow(step);
+    await this._startNow(step, until);
   }
 
-  async _startNow(step) {
+  // `until` (2.54.0): zurück aus einem Fenster von "Weitere Funktionen". Wer dort gespeichert hat, schliesst es oft, während Home Assistant die Anlage
+  // noch neu lädt; so lange kennt der Server sie nicht (`not_found`), und der Assistent kam nicht zurück. Bis dahin steht die Ladeanzeige des Speicherns
+  async _startNow(step, until = 0) {
     const h = this.host;
+    while (h._wait && Date.now() < until) await sleep(200);
     const s = h._system();
     if (!s) return;
     try {
       const res = await h._hass.callWS({ type: "alarmageddon/wizard", entry_id: s.entry_id, action: "start", step });
       s.wizard = res.wizard;
     } catch (err) {
+      if (err?.code === "not_found" && Date.now() < until) {
+        await sleep(400);
+        return this._startNow(step, until);
+      }
       h._toast(this._t("errGeneric", { message: errText(err) }));
       return;
     }
@@ -354,7 +364,9 @@ export class WizardUi {
           this._resumeTop = top;
           // Die Seite "Fertig" kennt man schon: die Animation läuft nicht noch einmal (Meldung des Nutzers 2026-12-08)
           this._quietDone = true;
-          this.start("done");
+          // Solange er wartet, öffnet ihn kein Abruf von selbst (`maybeOpen`): er ginge sonst zweimal auf
+          this._coming = true;
+          this.start("done", Date.now() + BACK_MS).finally(() => (this._coming = false));
         }, { once: true });
       } else if (n < 40) window.setTimeout(() => wait(n + 1), 50);
     };

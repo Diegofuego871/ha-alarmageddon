@@ -1555,11 +1555,13 @@ class AlarmageddonPanel extends HTMLElement {
   // ----- Übersicht -----
 
   _renderOverview(full) {
-    if (full || !this._view.querySelector(".ag-ov-top")) {
+    // Der Tab "Kameras" kam dazu oder fiel weg (2.54.0), auch von einem anderen Gerät aus: die Leiste neu, sonst bleibt das Gerüst stehen
+    const tabs = String(this.list.layouts().length);
+    if (full || this._view.querySelector(".ag-ov-tools")?.dataset.tabs !== tabs) {
       this._lastHtml.delete(this._view);
       // Am Handy liegen die Auswahlfelder in einer eigenen Zeile unter dem festen Kopf (.ag-ov-sels): sie scrollen darunter weg (1.171.0)
       const sels = this.hasAttribute("narrow") ? `<div class="ag-ov-sels">${this.list.selectsHtml()}</div>` : "";
-      this._keepScroll(() => (this._view.innerHTML = `<div class="ag-ov-top"></div><div class="ag-ov-tools">${this.list.toolsHtml()}</div>${sels}<div class="ag-ov-list"></div>`));
+      this._keepScroll(() => (this._view.innerHTML = `<div class="ag-ov-top"></div><div class="ag-ov-tools" data-tabs="${tabs}">${this.list.toolsHtml()}</div>${sels}<div class="ag-ov-list"></div>`));
     }
     this._renderTop();
     this._renderList();
@@ -1597,7 +1599,8 @@ class AlarmageddonPanel extends HTMLElement {
     const shown = rows.filter((r) => this.list._matches(r)).length;
     const count = toolsEl.querySelector(".ag-list-count");
     const cams = this.list.layout === "cameras"; // die Überschrift sagt, was darunter steht (2.48.0)
-    if (count) count.textContent = cams ? this.cameras._n("camCount", this.cameras.all().length) : rows.length ? this._t("listCount", { shown, total: rows.length }) : "";
+    const camN = cams ? this.cameras.all().length : 0;
+    if (count) count.textContent = cams ? (camN ? this.cameras._n("camCount", camN) : "") : rows.length ? this._t("listCount", { shown, total: rows.length }) : "";
     const title = toolsEl.querySelector(".ag-list-head > .ag-h2");
     if (title) title.textContent = this._t(cams ? "camTitle" : "listTitle");
     const body = this.list.bodyHtml(rows, this.hasAttribute("narrow"));

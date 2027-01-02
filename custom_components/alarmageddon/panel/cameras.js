@@ -89,10 +89,6 @@ export class CamerasUi {
     return [...out.values()];
   }
 
-  any() {
-    return this.host._systems().some((s) => s.cameras?.length);
-  }
-
   // Die Kameras eines Sensors in einer Anlage
   ofSensor(entry, sensor) {
     return this.list(entry).filter((c) => c.all || c.sensors.includes(sensor));
@@ -378,7 +374,7 @@ export class CamerasUi {
 
   // ----- Kapitel unter Konfiguration › Anlage -----
 
-  // Zwei Knöpfe; "Einstellungen" erscheint mit der ersten Kamera
+  // Zwei Knöpfe; "Einstellungen" gibt es seit 2.54.0 auch ohne Kamera (dort schaltet man den Tab der Übersicht aus), bis 2.53.0 erst mit der ersten
   chapterHtml() {
     const t = (k, v) => this._t(k, v);
     const s = this.host._system();
@@ -388,7 +384,7 @@ export class CamerasUi {
     const row = `<div class="ag-setrow ag-rtsum ag-camsum"><span class="ag-oav ${CAM_TINT}">${ic("cctv", 20)}</span>
       <div class="ag-settx"><b>${esc(list.length ? this._n("camCount", list.length) : t("camEmpty"))}</b>${sub ? `<small class="ag-camwarn">${txt(sub)}</small>` : ""}</div>
       <div class="ag-btnrow"><button class="ag-btn" data-cam="add" ${list.length >= MAX_CAMERAS ? "disabled" : ""}>${ic("plus", 18)}${esc(t("camAdd"))}</button>
-        ${list.length ? `<button class="ag-btn" data-cam="open">${ic("cog", 18)}${esc(t("camSettings"))}</button>` : ""}</div></div>`;
+        <button class="ag-btn" data-cam="open">${ic("cog", 18)}${esc(t("camSettings"))}</button></div></div>`;
     // Bilder ans Handy schickt seit 2.51.0 eine Aktion: eine Kamera allein schickt nichts, das soll man hier sehen
     const silent = list.length && !this.sends(s) ? `<div class="ag-camnote ag-camsilent">${ic("imgs", 18)}<span>${txt(t("camSilent"))} <button type="button" class="ag-link" data-cam="to-actions">${esc(t("camToActions"))}</button></span></div>` : "";
     return chapter(t("camTitle"), `<div class="ag-card ag-setlist ag-codes ag-cams">${row}${silent}</div>`, t("camHint"));
@@ -454,7 +450,11 @@ export class CamerasUi {
       + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : "")
       + this._filmHtml(c, films, mb(max));
     const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
-    return chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), past, CAM_TINT))
+    // Zuoberst der Tab der Übersicht (2.54.0, Wunsch des Nutzers 2027-01-02). Ohne Kamera steht nur er da: alles andere hätte noch keine Wirkung
+    const tabHint = `${t("camTabHint")}${this.host._systems().length > 1 ? ` ${t("camTabAll")}` : ""}`;
+    const view = chap(t("tabOverview"), row("show_tab", "cctv", t("camTab"), tabHint, "", CAM_TINT));
+    if (!this.list(this.set?.entry).length) return view;
+    return view + chap("PastVision", row("past", "pastVision", t("camPastTitle"), t("camPastHint"), past, CAM_TINT))
       + chap(t("wtTab"), row("check", "stethoscope", t("camCheck"), t("camCheckHint"), opts(sel("check_minutes", t("camCheckEvery"), (v) => (v < 60 ? long(v, "minute") : long(v / 60, "hour"))), sel("fails", t("camFails"), (v) => this._n("camFailsN", v))), "ag-camokic"));
   }
 
@@ -469,7 +469,18 @@ export class CamerasUi {
     return Boolean(this.set) && JSON.stringify(this.set.cam) !== this.set.snap;
   }
 
-  // Nur diese Einstellungen gehen hinaus: der Entwurf der Seite Anlage bleibt, wie er ist
+  // Tab "Kameras" der Übersicht: eine gemeinsame Einstellung (`display.camera_tab`), es gibt ihn nur einmal für alle Anlagen
+  get tabOn() {
+    return this.host._data?.display?.camera_tab !== false;
+  }
+
+  // Was im Reiter "Einstellungen" steht, wie es gespeichert ist: die Werte der Anlage und dazu der gemeinsame Schalter des Tabs
+  _stored(s) {
+    return { ...(s?.camera_settings || {}), show_tab: this.tabOn };
+  }
+
+  // Nur diese Einstellungen gehen hinaus: der Entwurf der Seite Anlage bleibt, wie er ist. Der Tab allein lädt die Anlage nicht neu (PastVision verlöre
+  // sonst die Bilder, die es bereithält)
   async _setSave() {
     const d = this.set;
     if (!d || d.busy) return;
@@ -477,9 +488,18 @@ export class CamerasUi {
     d.busy = true;
     this.refreshList();
     try {
-      const res = await this.host._hass.callWS({ type: "alarmageddon/save_system", entry_id: d.entry, camera_settings: d.cam });
-      const s = this.host._system(d.entry);
-      if (s) s.camera_settings = { ...d.cam };
+      const { show_tab: tab, ...cam } = d.cam;
+      const { show_tab: tabWas, ...camWas } = JSON.parse(d.snap);
+      if (tab !== tabWas) {
+        const { display } = await this.host._hass.callWS({ type: "alarmageddon/save_display", camera_tab: tab });
+        if (this.host._data) this.host._data.display = display;
+      }
+      let res = { reload: false };
+      if (JSON.stringify(cam) !== JSON.stringify(camWas)) {
+        res = await this.host._hass.callWS({ type: "alarmageddon/save_system", entry_id: d.entry, camera_settings: cam });
+        const s = this.host._system(d.entry);
+        if (s) s.camera_settings = cam;
+      }
       if (this.set === d) this._listClose();
       if (res?.reload !== false) this.host._reloadWait(d.entry);
       else this.host._fetch();
@@ -511,7 +531,7 @@ export class CamerasUi {
 
   // ----- Fenster mit den Reitern "Kameras" und "Einstellungen" -----
 
-  openList() {
+  openList(tab = "cams") {
     const dlg = this._dlg("ag-camlist");
     const s = this.host._system();
     if (!dlg || !s) return;
@@ -521,7 +541,7 @@ export class CamerasUi {
         if (!dlg.open) this.set = null;
       });
     }
-    this.tab = "cams";
+    this.tab = tab;
     if (!dlg.open) this.set = { entry: s.entry_id, cam: {}, snap: "{}", busy: false };
     this.refreshList(true);
     if (!dlg.open) dlg.showModal();
@@ -545,8 +565,8 @@ export class CamerasUi {
     const list = this.list(s?.entry_id);
     const d = this.set;
     // Ohne offene Änderung folgt der Entwurf dem gespeicherten Stand
-    if (d && !d.busy && !this.setDirty()) Object.assign(d, { cam: { ...(s?.camera_settings || {}) }, snap: JSON.stringify(s?.camera_settings || {}) });
-    const settings = Boolean(d && list.length) && this.tab === "set";
+    if (d && !d.busy && !this.setDirty()) Object.assign(d, { cam: this._stored(s), snap: JSON.stringify(this._stored(s)) });
+    const settings = Boolean(d) && this.tab === "set";
     const add = (cls) => `<button class="ag-btn ${cls}" data-cam="add" ${list.length >= MAX_CAMERAS ? "disabled" : ""}>${ic("plus", 18)}${esc(t("camAdd"))}</button>`;
     const btn = (act, icon, label, id) => `<button type="button" class="ag-iconbtn" data-cam="${act}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(`${label}: ${this.name(id)}`)}">${ic(icon, 20)}</button>`;
     const many = list.length > 1;
@@ -557,7 +577,7 @@ export class CamerasUi {
     const narrow = this.host.hasAttribute("narrow");
     const title = iconTitle("cctv", CAM_TINT, t("camTitle"));
     const html = `<div class="ag-dlg-body"><div class="ag-pop-head">${narrow || !rows || settings ? title : `<div class="ag-camheadrow">${title}${add("")}</div>`}${
-      rows ? this.host._segHtml("cam-tabs", [["cams", t("camTitle"), "cctv"], ["set", t("camSettings"), "cog"]], settings ? "set" : "cams", 'data-cam="tab" data-v', "ag-camall ag-camtabs") : ""}</div>
+      this.host._segHtml("cam-tabs", [["cams", t("camTitle"), "cctv"], ["set", t("camSettings"), "cog"]], settings ? "set" : "cams", 'data-cam="tab" data-v', "ag-camall ag-camtabs")}</div>
       ${settings ? `${this._settingsHtml(d.cam)}` : rows ? `<div class="ag-camlis ${many ? "sort" : ""}">${rows}</div>${many ? `<p class="ag-t2 ag-small ag-camsort">${ic("grip", 16)}<span>${esc(t("camSort"))}</span></p>` : ""}` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("camEmptyHint"))}</span>${add("primary")}</div>`}
       <div class="ag-dlg-btns">${rows && narrow && !settings ? add("") : ""}<button class="ag-btn" data-cam="close">${ic("close", 18)}${esc(t(settings ? "cancel" : "close"))}</button>${
         settings ? `<button class="ag-btn primary" data-cam="set-save" ${this.setDirty() && !d.busy ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button>` : ""}</div></div>`;
@@ -888,9 +908,19 @@ export class CamerasUi {
   // ----- Übersicht, Reiter "Kameras" -----
 
   tilesHtml(narrow) {
-    return `<div class="ag-camtiles ${narrow ? "a" : "b"}">${this.all().map((c) => `<button type="button" class="ag-camtile" data-cam="live" data-id="${esc(c.id)}" aria-label="${esc(`${this._t("camLive")}: ${this.name(c.id)}`)}">
+    const cams = this.all();
+    if (!cams.length) return this._noneHtml();
+    return `<div class="ag-camtiles ${narrow ? "a" : "b"}">${cams.map((c) => `<button type="button" class="ag-camtile" data-cam="live" data-id="${esc(c.id)}" aria-label="${esc(`${this._t("camLive")}: ${this.name(c.id)}`)}">
       ${this.box(c.id, { corner: true, over: narrow ? `<span class="ag-cam-b br ico" data-cam-ok hidden>${ic("fit", 18)}</span>` : "" })}
       <span class="ag-camtile-tx"><b>${esc(this.name(c.id))}</b>${narrow ? `<span class="ag-campills">${this._pills(c)}</span>` : `<small class="ag-t2" data-cam-sub="${esc(c.id)}">${esc(this._count(c))}</small>`}</span></button>`).join("")}</div>`;
+  }
+
+  // Noch keine Kamera (2.54.0, Wunsch des Nutzers 2027-01-02: "wie beim Plan … so weisen wir den User etwas stärker darauf hin"): gleich gebaut wie
+  // `plan._emptyHtml`; der Knopf öffnet die Auswahl gleich hier
+  _noneHtml() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-card ag-pl-empty" data-cam-none><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("cctv", 30)}</span><h2>${t("camNoneTitle")}</h2>
+      <p class="ag-t2">${t("camNoneText")}</p><button class="ag-btn primary" data-cam="add">${ic("plus", 18)}${t("camAddTitle")}</button></div>`;
   }
 
   // Zeile der Statuskachel
@@ -1171,7 +1201,8 @@ export class CamerasUi {
     }
     const id = el.dataset.id;
     const run = {
-      "to-actions": () => this.host.openPlace("actions", this.host._system()?.entry_id), add: () => this.openAdd(), open: () => this.openList(), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
+      "to-actions": () => this.host.openPlace("actions", this.host._system()?.entry_id), add: () => this.openAdd(), // "Einstellungen" ohne Kamera: gleich dorthin, "Hinzufügen" steht daneben
+      open: () => this.openList(this.list(this.host._system()?.entry_id).length ? "cams" : "set"), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
       grip: () => {}, pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
       "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),

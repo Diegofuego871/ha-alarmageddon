@@ -13,12 +13,101 @@ async function config(s) {
 const calls = (s, type) => s.sim(`return window.__camCalls.filter((c) => c.type === "alarmageddon/${type}")`);
 const closed = (s, id) => s.waitFor(`return !r.querySelector('#${id}').open`);
 
-// Ohne Kamera: kein Reiter, im Kapitel nur die Zeile mit "Hinzufügen", keine Einstellung
+// Ohne Kamera (seit 2.54.0, Wunsch des Nutzers 2027-01-02): der Reiter steht trotzdem da, die Ansicht sagt, was Kameras bringen, wie "Plan" ohne Plan;
+// der Knopf öffnet die Auswahl gleich in der Übersicht, danach stehen dort die Kacheln
+for (const mobile of [false, true]) {
+  const tag = `ohne Kamera/${mobile ? "Handy" : "Desktop"}`;
+  const s = await open(browser, { mobile, query: "&cams=new&plan=none" });
+  check(`${tag}: vier Reiter in einer Zeile, "Kameras" zuletzt, nichts läuft über`, await s.ev("const b=[...r.querySelectorAll('.ag-layoutseg > button')]; return b.map((x) => x.dataset.listLayout).join() === 'list,cards,plan,cameras' && new Set(b.map((x) => Math.round(x.getBoundingClientRect().top))).size === 1 && b.every((x) => x.scrollWidth <= x.clientWidth + 1)"));
+  const look = "const e=r.querySelector('.ag-ov-list .ag-pl-empty'); if (!e) return null; const q=(x) => { const b=e.querySelector(x).getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.height)]; }; return { h: e.querySelector('h2').textContent, icon: q('.ag-oav'), btn: q('.ag-btn.primary'), cx: Math.round(e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2) }";
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-ov-list .ag-pl-empty')");
+  const plan = await s.ev(look);
+  await s.tap('[data-list-layout="cameras"]');
+  await s.waitFor("return !!r.querySelector('[data-cam-none]')");
+  const cams = await s.ev(look);
+  check(`${tag}: "Diese Anlage hat noch keine Kameras", gleich gebaut wie beim Plan (Symbol und Knopf mittig, gleich hoch)`, cams.h === "Diese Anlage hat noch keine Kameras" && JSON.stringify(cams.icon) === JSON.stringify(plan.icon) && JSON.stringify(cams.btn) === JSON.stringify(plan.btn) && cams.icon[0] === cams.cx, JSON.stringify({ plan, cams }));
+  check(`${tag}: die Überschrift heisst "Kameras", ohne Anzahl`, await s.ev("return r.querySelector('.ag-list-head > .ag-h2').textContent === 'Kameras' && r.querySelector('.ag-list-count').textContent === ''"));
+  check(`${tag}: Suche, Filter und Auswahl der Sensoren stehen hier nicht, auch nicht am Handy (bis 2.53.0 blieben dort drei Auswahlfelder ohne Wirkung)`, await s.ev("return ![...r.querySelectorAll('.ag-ov-tools [data-list], .ag-ov-sels [data-list]')].some((x) => x.getBoundingClientRect().width > 0)"));
+  await s.tap('[data-cam-none] [data-cam="add"]');
+  check(`${tag}: der Knopf öffnet die Auswahl, ohne die Übersicht zu verlassen`, await s.waitFor("return r.querySelector('#ag-camadd').open && r.host._tab === 'overview' && r.querySelectorAll('#ag-camadd .ag-campk').length === 6"));
+  for (const id of ["camera.eingang", "camera.garten"]) await s.tap(`[data-cam="pick"][data-id="${id}"]`);
+  await s.tap('[data-cam="add-go"]');
+  await s.waitFor("return !r.querySelector('#ag-camadd').open && r.querySelector('#ag-camlist').open");
+  await s.tap('#ag-camlist [data-cam="close"]');
+  check(`${tag}: danach stehen die Kacheln in der Übersicht, mit Anzahl`, await s.waitFor("return !r.querySelector('dialog[open]') && !r.querySelector('[data-cam-none]') && r.querySelectorAll('.ag-camtile').length === 2 && r.querySelector('.ag-list-count').textContent === '2 Kameras'", 8000));
+  check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
+  await s.page.close();
+}
+
+// Vier Ansichten kosten keine Zeile mehr (2.54.0): "Ansicht" fiel bei gängigen Breiten allein in eine neue, weil "Alle Arten" so breit war wie ihr längster
+// Eintrag. Am kleinsten Handy bleibt jeder Text in seinem Reiter ("Telecamere")
+for (const [width, rows] of [[1024, 3], [1180, 2], [1280, 2]]) {
+  const s = await open(browser, { size: { width, height: 800 }, query: "&plan=sample" });
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-pl-stage')");
+  const got = await s.ev("const y=[]; for (const x of r.querySelector('.ag-ov-tools .ag-tools').children) { const b=x.getBoundingClientRect(); if (b.width && !y.some((v) => Math.abs(v - b.top - b.height / 2) < 14)) y.push(b.top + b.height / 2); } return y.length");
+  check(`Werkzeugzeile bei ${width} px: mit "Kameras" gleich viele Zeilen wie vorher (${rows})`, got === rows, got);
+  await s.page.close();
+}
+{
+  const s = await open(browser, { mobile: true, lang: "it", size: { width: 320, height: 640 } });
+  check("320 px, Italienisch: kein Text ragt aus seinem Reiter, die Leiste passt", await s.ev("const g=r.querySelector('.ag-layoutseg'); return g.getBoundingClientRect().right <= innerWidth && [...g.querySelectorAll('button')].every((x) => { const t=document.createRange(); t.selectNodeContents(x); const c=t.getBoundingClientRect(), b=x.getBoundingClientRect(); return c.left >= b.left && c.right <= b.right; })"));
+  await s.page.close();
+}
+
+// "Kamera-Tab anzeigen" (2.54.0, Wunsch des Nutzers 2027-01-02): Standard ein, zuoberst in den Einstellungen, ausschaltbar mit und ohne Kamera. Nur der Tab
+// verschwindet; gespeichert wird er gemeinsam für alle Anlagen, und die Anlage lädt dafür nicht neu
+for (const [cams, mobile] of [["new", true], ["1", true], ["1", false]]) {
+  const tag = `Kamera-Tab/${cams === "1" ? "vier Kameras" : "ohne Kamera"}/${mobile ? "Handy" : "Desktop"}`;
+  const s = await open(browser, { mobile, query: `&cams=${cams}`, prefs: { "@alarmageddon_view": JSON.stringify({ desktop: { layout: "cameras" }, mobile: { layout: "cameras" } }) } });
+  const tabs = () => s.ev("return [...r.querySelectorAll('.ag-layoutseg > button')].map((x) => x.dataset.listLayout).join()");
+  const settings = async () => {
+    await config(s);
+    await s.tap('.ag-cams [data-cam="open"]');
+    await s.waitFor("return r.querySelector('#ag-camlist').open");
+    if (cams === "1") await s.tap('#ag-camlist [data-cam="tab"][data-v="set"]');
+  };
+  const TOG = '#ag-camlist [data-cam="tog"][data-key="show_tab"]';
+  check(`${tag}: Standard ein`, (await tabs()) === "list,cards,plan,cameras");
+  await settings();
+  check(`${tag}: der Schalter steht zuoberst, im eigenen Kapitel "Übersicht"${cams === "1" ? ", über PastVision" : "; ohne Kamera steht nichts anderes da"}`, (await s.ev("const d=r.querySelector('#ag-camlist'); return [d.querySelector('[data-cam=\"tog\"]').dataset.key, d.querySelector('[data-cam=\"tog\"]').getAttribute('aria-checked'), ...[...d.querySelectorAll('.ag-chap-t')].map((x) => x.textContent)].join('|')")) === (cams === "1" ? "show_tab|true|Übersicht|PastVision|Überwachung" : "show_tab|true|Übersicht"), await s.ev("return [...r.querySelectorAll('#ag-camlist .ag-chap-t')].map((x) => x.textContent).join('|')"));
+  check(`${tag}: Titel und Erklärung, mit mehreren Anlagen "Gilt für alle Anlagen."`, await s.ev("const x=r.querySelector('#ag-camlist [data-cam-row=\"show_tab\"]'); return x.querySelector('b').textContent === 'Kamera-Tab anzeigen' && x.querySelector('small').textContent.endsWith('nur der Tab fehlt. Gilt für alle Anlagen.') && r.querySelector('#ag-camlist [data-cam=\"set-save\"]').disabled"));
+  const before = await s.sim("return JSON.stringify(window.__systems.map((x) => [x.instance, x.camera_settings]))");
+  await s.tap(TOG);
+  check(`${tag}: erst "Speichern" gilt`, await s.ev("return !r.querySelector('#ag-camlist [data-cam=\"set-save\"]').disabled") && !(await s.sim("return !!window.__displayCalls")));
+  await s.tap('#ag-camlist [data-cam="set-save"]');
+  await closed(s, "ag-camlist");
+  check(`${tag}: nur der Tab geht zum Server, die Anlage lädt nicht neu`, JSON.stringify(await s.sim("return window.__displayCalls.map(({ type, camera_tab, ...x }) => [type, camera_tab, Object.keys(x).filter((k) => k !== 'id').length])")) === '[["alarmageddon/save_display",false,0]]' && (await s.sim("return JSON.stringify(window.__systems.map((x) => [x.instance, x.camera_settings]))")) === before && !(await s.sim("return !!window.__reload")));
+  await s.tap('[data-tab="overview"]');
+  check(`${tag}: der Tab ist weg, es gilt die Liste`, await s.waitFor("return [...r.querySelectorAll('.ag-layoutseg > button')].map((x) => x.dataset.listLayout).join() === 'list,cards,plan' && r.querySelector('[data-list-layout=\"list\"]').classList.contains('on') && !r.querySelector('[data-cam-none]') && !r.querySelector('.ag-camtile') && r.querySelector('.ag-list-head > .ag-h2').textContent !== 'Kameras'"));
+  await s.tap('[data-list="view"]');
+  await s.waitFor("return r.getElementById('ag-view').open");
+  await s.ev("r.querySelector('#ag-view [data-list=\"vhome\"][data-value=\"overview\"]').click(); return 1");
+  check(`${tag}: auch die Standardansicht bietet "Kameras" nicht mehr an`, await s.ev("return [...r.querySelectorAll('#ag-view [data-seg=\"view-homelayout\"] > button')].map((x) => x.dataset.value).join() === 'last,list,cards,plan'"));
+  await s.ev("r.getElementById('ag-view').close(); return 1");
+  // Von einem anderen Gerät wieder eingeschaltet: die Leiste folgt beim nächsten Abruf, und die gemerkte Wahl gilt wieder
+  await s.sim("window.__cameraTab = true; return 1");
+  await s.ev("r.host._fetch(); return 1");
+  check(`${tag}: woanders wieder eingeschaltet: der Tab kommt beim nächsten Abruf zurück, mit der gemerkten Wahl`, await s.waitFor("return [...r.querySelectorAll('.ag-layoutseg > button')].map((x) => x.dataset.listLayout).join() === 'list,cards,plan,cameras' && r.querySelector('[data-list-layout=\"cameras\"]').classList.contains('on')"));
+  if (cams === "1" && !mobile) {
+    await settings();
+    await s.tap(TOG);
+    await s.tap('#ag-camlist [data-cam="tog"][data-key="check"]');
+    await s.tap('#ag-camlist [data-cam="set-save"]');
+    await closed(s, "ag-camlist");
+    check(`${tag}: mit einer Einstellung der Anlage zusammen: beides ist gespeichert, der Tab steht nicht bei der Anlage`, await s.sim("const c=window.__systems.find((x) => x.entry_id === 'e_haus').camera_settings; return window.__cameraTab === false && c.check === false && !('show_tab' in c)"));
+  }
+  check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join(" | "));
+  await s.page.close();
+}
+
+// Ohne Kamera: im Kapitel die Zeile mit "Hinzufügen" und (seit 2.54.0) "Einstellungen"
 {
   const s = await open(browser, { query: "&cams=new", prefs: { "@alarmageddon_view": JSON.stringify({ desktop: { layout: "cameras" } }) } });
-  check("ohne Kamera: drei Darstellungen, kein Reiter \"Kameras\", die Liste ist zu sehen", await s.ev("return r.querySelectorAll('[data-seg=\"layout\"] > button[data-list-layout]').length === 3 && !r.querySelector('[data-list-layout=\"cameras\"]') && !!r.querySelector('.ag-ltable')"));
+  check("ohne Kamera: wer zuletzt \"Kameras\" gewählt hatte, sieht die leere Ansicht, nicht die Liste", await s.ev("return !!r.querySelector('[data-cam-none]') && !r.querySelector('.ag-ltable') && r.querySelector('[data-list-layout=\"cameras\"]').classList.contains('on')"));
   await config(s);
-  check("ohne Kamera: nur die Zeile mit \"Hinzufügen\", keine Einstellungen", await s.ev("const c=r.querySelector('.ag-cams'); return c.querySelectorAll('.ag-setrow').length === 1 && !!c.querySelector('[data-cam=\"add\"]') && !c.querySelector('[data-cam=\"open\"]')"));
+  check("ohne Kamera: eine Zeile mit \"Hinzufügen\" und \"Einstellungen\"", await s.ev("const c=r.querySelector('.ag-cams'); return c.querySelectorAll('.ag-setrow').length === 1 && !!c.querySelector('[data-cam=\"add\"]') && !!c.querySelector('[data-cam=\"open\"]')"));
   await s.tap('.ag-cams [data-cam="add"]');
   check("Hinzufügen: alle sechs Kameras von Home Assistant mit Bild, Name und Bereich", await s.ev("const k=[...r.querySelectorAll('#ag-camadd .ag-campk')]; return k.length === 6 && k.every((b) => b.querySelector('img') && b.querySelector('b').textContent && b.querySelector('small').textContent)"));
   check("Hinzufügen: ohne Auswahl ist der Knopf gesperrt", await s.ev("return r.querySelector('[data-cam=\"add-go\"]').disabled"));
@@ -111,8 +200,8 @@ for (const mobile of [false, true]) {
   check(`${tag}: das Fenster hat zwei gleich breite Reiter "Kameras" und "Einstellungen" und beginnt mit den Kameras`, await s.waitFor("const b=[...r.querySelectorAll('#ag-camlist .ag-camtabs > button')]; return b.map((x) => x.textContent.trim()).join() === 'Kameras,Einstellungen' && b[0].classList.contains('on') && Math.abs(b[0].offsetWidth - b[1].offsetWidth) <= 2 && !r.querySelector('#ag-camlist [data-cam=\"set-save\"]')"));
   await s.tap(`${L} [data-cam="tab"][data-v="set"]`);
   // Kapitel mit Titel und Strich (2.50.0, Vorgabe des Nutzers 2027-01-01): alles zum Film eines Alarms gehört zu PastVision, mit einem einzigen Schalter
-  check(`${tag}: zwei Kapitel mit Strich davor, PastVision zuerst; "Bild aufs Handy" ist seit 2.51.0 eine Aktion`, await s.waitFor("const c=[...r.querySelectorAll('#ag-camlist .ag-chap-t')]; return c.map((x) => x.textContent.trim()).join() === 'PastVision,Überwachung' && c.every((x) => getComputedStyle(x, '::before').width === '4px')"));
-  check(`${tag}: drei Schalter, alle an, keiner zum Speichern im Alarm`, await s.ev("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'past,from_entry,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
+  check(`${tag}: drei Kapitel mit Strich davor, zuerst der Tab der Übersicht (2.54.0), dann PastVision; "Bild aufs Handy" ist seit 2.51.0 eine Aktion`, await s.waitFor("const c=[...r.querySelectorAll('#ag-camlist .ag-chap-t')]; return c.map((x) => x.textContent.trim()).join() === 'Übersicht,PastVision,Überwachung' && c.every((x) => getComputedStyle(x, '::before').width === '4px')"));
+  check(`${tag}: vier Schalter, alle an, keiner zum Speichern im Alarm`, await s.ev("const t=[...r.querySelectorAll('#ag-camlist [data-cam=\"tog\"]')]; return t.map((x) => x.dataset.key).join() === 'show_tab,past,from_entry,check' && t.every((x) => x.getAttribute('aria-checked') === 'true')"));
   const inPast = "const p=r.querySelector('#ag-camlist [data-cam-row=\"past\"]');";
   check(`${tag}: bei PastVision stehen Zeiten, "Ein Bild alle", "Läuft", Eingangsverzögerung, Aufbewahren und Speicherplatz`, await s.ev(`${inPast} return ['past_seconds','seconds','every','past_always','from_entry','keep_days','max_mb'].every((k) => p.querySelector('[data-key="' + k + '"]'))`));
   check(`${tag}: die Grafik "Vor dem Alarm / Ab dem Alarm" ist immer zu sehen, mit den gewählten Zeiten`, await s.ev(`${inPast} const l=p.querySelector('.ag-camline'); return !l.closest('details') && l.offsetHeight > 20 && [...l.querySelectorAll('label')].map((x) => x.querySelector('small').textContent + ': ' + x.querySelector('select').selectedOptions[0].textContent).join() === 'Vor dem Alarm: 30 Sekunden,Ab dem Alarm: 2 Minuten'`));

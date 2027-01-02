@@ -62,9 +62,18 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
 
 - `cameras.js` (Kapitel, Fenster, Kacheln, Live-Bild, Sensoransicht), `camfilm.js` (Film im Protokoll). Abgefragt wird nur, was zu sehen ist; im Hintergrund
   und hinter einem Fenster ruht alles. Der Film ist je Alarm ein bleibendes Element, das Protokoll zeichnet nur seine Stelle (`slot`, `mount`).
-- Reiter "Kameras" der Übersicht nur mit mindestens einer Kamera; fehlt sie, gilt "Liste" (`list.layout`). Am Handy grosse Kacheln, am Computer vier je Zeile.
+- Tab "Kameras" der Übersicht **immer, auch ohne Kamera** (seit 2.54.0, Wunsch des Nutzers 2027-01-02: "weil sie doch etwas versteckt ist"; bis 2.53.0 nur mit mindestens einer): ohne Kamera steht dort wie beim
+  leeren Plan eine Karte mit "Kameras hinzufügen" (`cameras._noneHtml`). Am Handy grosse Kacheln, am Computer vier je Zeile.
+- **"Kamera-Tab anzeigen" (seit 2.54.0, Wunsch des Nutzers 2027-01-02, Standard ein, auch mit Kameras ausschaltbar):** zuoberst im Reiter "Einstellungen" des Fensters "Kameras", Kapitel "Übersicht", auch ohne Kamera
+  erreichbar. **Eine gemeinsame Einstellung** (`Settings.camera_tab`, `save_display`), nicht je Anlage: die Übersicht zeigt alle Anlagen zugleich und hat nur einen Tab. Sie blendet nur den Tab aus; Kameras, PastVision,
+  Meldungen und Protokoll laufen weiter. Ausgeschaltet gilt "Liste", wenn "Kameras" gewählt war (`list.layout`), und `list.layouts` bietet sie auch im Fenster "Ansicht" nicht an. Nur sie zu speichern lädt keine Anlage neu:
+  PastVision behält seine Bilder (`cameras._setSave`). Jede Liste der Ansichten geht über `list.layouts()`.
+- Vier Tabs kosten keine Zeile (seit 2.54.0): am Computer geben "Alle Arten" und "Gruppiert nach …" Platz ab (sonst so breit wie ihr längster Eintrag), am Handy sind die Spalten so breit wie ihr Text. In "Kameras" stehen weder Suche noch
+  Filter, auch nicht die Auswahlfelder unter dem festen Kopf (`.ag-ov-sels`). Die Suite misst beides.
+- Im Backup sind Zuordnung, Reihenfolge, Schalter je Kamera und alle Einstellungen (je Anlage), Anzeigenamen und Kamera-Tab (gemeinsame Einstellungen), **nie Bilder oder Filme** (Vorgabe des Nutzers 2027-01-02). Eine neue
+  Einstellung der Kameras kommt in `test_everything_set_up_for_cameras_is_part_of_the_backup` dazu.
 - Film: beginnt beim Bild im Moment des Alarms, spielt beim ersten Mal von vorn (mit den Sekunden davor). Farben der Phasen `--ag-film-*`, PastVision türkis.
-- **Kapitel mit zwei Knöpfen (seit 2.49.0, Wunsch des Nutzers 2027-01-01):** "Hinzufügen" und, sobald es eine Kamera gibt, "Einstellungen". Alles andere steht im Fenster
+- **Kapitel mit zwei Knöpfen (seit 2.49.0, Wunsch des Nutzers 2027-01-01):** "Hinzufügen" und "Einstellungen" (seit 2.54.0 auch ohne Kamera, dann nur mit dem Kapitel "Übersicht"). Alles andere steht im Fenster
   `#ag-camlist` mit den zwei Reitern "Kameras" und "Einstellungen"; die Einstellungen haben dort einen eigenen Entwurf mit eigenem "Speichern" (`_setSave`), nie den der Seite.
 - **Eigener Knopf "PastVision" (seit 2.50.0, Vorgabe des Nutzers 2027-01-01: "nicht in der Pause", "Post-Vision"; "Pause" gibt es nicht mehr, das Wort steht nirgends):** unter der Reihe der Kameras.
   Ein Tipp dreht jederzeit die eingestellte Zeit zurück und zeigt sie dort unten als Film (`camfilm.held`, beginnt beim ältesten Bild), zum Abspielen und Herunterladen; das Live-Bild läuft

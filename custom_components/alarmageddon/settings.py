@@ -471,6 +471,9 @@ class Settings:
             "use_display_names": True,
             # Sprache von Panel, Karten und Meldungen (2.42.0): "auto" folgt Home Assistant; für alle Anlagen, Teil des Backups
             "language": LANGUAGE_AUTO,
+            # Tab "Kameras" der Übersicht (2.54.0, Wunsch des Nutzers 2027-01-02): an, auch ohne Kamera, und jeder darf ihn ausblenden. Gemeinsam, weil es
+            # den Tab nur einmal gibt: die Übersicht zeigt alle Anlagen zugleich
+            "camera_tab": True,
             # Automatische Sicherung (1.47.0): an (Standard), wöchentlich; gilt für alle Anlagen, nicht Teil der Sicherung selbst
             "auto_backup": dict(AUTO_BACKUP_DEFAULT),
             # HealthCheck (1.65.0): Lebenszeichen an externe Dienste, für alle Anlagen; Teil des Backups (Entscheid des Nutzers)
@@ -539,6 +542,7 @@ class Settings:
         self.data["display_names"] = valid_display_names(self.data.get("display_names"))
         self.data["use_display_names"] = self.data.get("use_display_names") is not False
         self.data["language"] = valid_language(self.data.get("language"))
+        self.data["camera_tab"] = self.data.get("camera_tab") is not False
         self.data["auto_backup"] = valid_auto_backup(self.data.get("auto_backup"))
         self.data["healthchecks"] = valid_healthchecks(self.data.get("healthchecks"))
         self.data["recipient_groups"] = valid_recipient_groups(self.data.get("recipient_groups"))
@@ -673,6 +677,15 @@ class Settings:
         self.data["use_display_names"] = bool(value)
         await self._async_write()
 
+    @property
+    def camera_tab(self) -> bool:
+        """Zeigt die Übersicht den Tab "Kameras" (2.54.0)? Standard ja, auch ohne Kamera."""
+        return self.data.get("camera_tab") is not False
+
+    async def async_set_camera_tab(self, value: bool) -> None:
+        self.data["camera_tab"] = bool(value)
+        await self._async_write()
+
     async def async_merge_display_names(self, names: Mapping[str, Any], remove: set[str] | frozenset[str] = frozenset()) -> bool:
         """Anzeigenamen setzen und entfernen; geschrieben wird nur bei einer Änderung. Ungültiges fällt weg (valid_display_names)."""
         merged = {key: value for key, value in self.display_names.items() if key not in remove}
@@ -736,7 +749,7 @@ class Settings:
     async def async_reset_shared(self) -> None:
         """
         Die gemeinsamen Einstellungen auf Werkseinstellungen zurücksetzen (1.94.0, Zurücksetzen der einzigen Anlage mit "Gemeinsame Daten zurücksetzen"):
-        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen, die Sprache, die HealthCheck-Dienste und die Empfängergruppen. Die automatische Sicherung, der Stand des
+        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen, die Sprache, der Tab "Kameras", die HealthCheck-Dienste und die Empfängergruppen. Die automatische Sicherung, der Stand des
         Einrichtungsassistenten und die gemerkten Änderungen bleiben (eigene Töne und Backups verwaltet der Aufrufer bzw. nie).
         """
         self.data["presets"] = valid_presets(copy.deepcopy(DEFAULT_PRESETS))
@@ -745,6 +758,7 @@ class Settings:
         self.data["display_names"] = {}
         self.data["use_display_names"] = True
         self.data["language"] = LANGUAGE_AUTO
+        self.data["camera_tab"] = True
         self.data["healthchecks"] = []
         self.data["recipient_groups"] = []
         self.data["delivery"] = {}

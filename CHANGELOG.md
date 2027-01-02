@@ -7,6 +7,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.54.0] - 2027-01-02
+
+Cameras are easier to find, and the camera tab is your choice.
+
+### Added
+
+- **Cameras in the setup wizard:** the list "More features" at the end now has a row "Cameras". The round arrow opens Configuration › Alarm system with the window "Cameras", and closing the window brings you back to the wizard.
+- **Show the camera tab:** new setting under Configuration › Alarm system › Cameras › Settings, on by default. Turned off, the tab "Cameras" is gone from the overview, even with cameras; cameras, PastVision and notifications keep running. The setting applies to all alarm systems and is part of the backup.
+
+### Changed
+
+- **Tab "Cameras" always visible:** the overview now shows it without a camera too. It then says that this alarm system has no cameras yet, with the button "Add cameras".
+- **Button "Settings" of the cameras** is now there without a camera too. Without a camera it only holds the setting for the tab.
+- **"What is in the backup?"** now names the cameras too: assignment to sensors, order, settings and display names. They were already saved before. Images and films of the cameras are not included.
+
+### Fixed
+
+- **Back to the wizard after saving:** if you closed a window from "More features" right after saving, you sometimes did not get back to the wizard, because Home Assistant was still reloading the alarm system. The panel now waits until it is back.
+- **"Layout of the overview" on the phone:** with the tab "Cameras" the texts of this choice in the window "View" ran into each other.
+- **Filters above the cameras:** on the phone the tab "Cameras" showed the fields for alarm system, area and type of the sensors, although they have no effect there. They are now hidden, as on the computer.
+
 ## [2.53.0] - 2027-01-01
 
 PastVision in the live image shows all cameras at once.
@@ -4983,6 +5004,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0
 [2.52.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.52.0
 [2.51.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.51.0

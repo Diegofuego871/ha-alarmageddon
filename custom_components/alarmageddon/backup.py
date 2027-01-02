@@ -103,7 +103,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None) -> 
         if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export(entry.entry_id)) is not None:
             item["plan"] = exported
         systems.append(item)
-    shared = copy.deepcopy({"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "language": settings.language, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery})
+    shared = copy.deepcopy({"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "language": settings.language, "camera_tab": settings.camera_tab, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery})
     shared["custom_sounds"] = await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []
     return {
         "format": FORMAT,
@@ -207,6 +207,8 @@ def _check_options(data: dict[str, Any], hass: HomeAssistant, content: dict[str,
         "use_display_names": settings["use_display_names"] if isinstance(settings.get("use_display_names"), bool) else None,
         # Sprache (2.42.0); ein älteres Backup kennt sie nicht (oder nennt eine unbekannte): dann bleibt sie, wie sie ist
         "language": settings["language"] if settings.get("language") in LANGUAGES else None,
+        # Tab "Kameras" der Übersicht (2.54.0), ebenso
+        "camera_tab": settings["camera_tab"] if isinstance(settings.get("camera_tab"), bool) else None,
         "custom_sounds": content["custom_sounds"],
         # HealthCheck (1.65.0); ältere Backups kennen sie nicht, dann bleiben die Einträge, wie sie sind
         "healthchecks": valid_healthchecks(settings["healthchecks"]) if isinstance(settings.get("healthchecks"), list) else None,
@@ -398,6 +400,8 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
         await settings.async_set_use_display_names(backup["use_display_names"])
     if restore_settings and backup.get("language") is not None:
         await settings.async_set_language(backup["language"])
+    if restore_settings and backup.get("camera_tab") is not None:
+        await settings.async_set_camera_tab(backup["camera_tab"])
     if restore_settings and backup.get("display_names") is not None:
         # Anzeigenamen (1.126.0): die des Backups ersetzen die vorhandenen. Zusatz: ein Fehler darin hält das Wiederherstellen nie auf
         try:

@@ -1573,11 +1573,11 @@ async def ws_save_auto_backup(hass: HomeAssistant, connection, msg: dict[str, An
 
 
 def _display(settings) -> dict[str, Any]:
-    return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names, "language": settings.language}
+    return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names, "language": settings.language, "camera_tab": settings.camera_tab}
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_display", vol.Optional("names_with_device"): bool, vol.Optional("use_display_names"): bool,
-                                  vol.Optional("language"): vol.In(LANGUAGES)})
+                                  vol.Optional("language"): vol.In(LANGUAGES), vol.Optional("camera_tab"): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -1586,6 +1586,7 @@ async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     `use_display_names` (1.126.0): das Panel zeigt den Anzeigenamen eines Sensors statt seines Namens (der Plan zeigt ihn immer).
     Meldungen folgen dem Schalter ebenso (seit 1.138.0).
     `language` (2.42.0): Sprache von Panel, Karten und Meldungen für alle Anlagen; "auto" folgt Home Assistant.
+    `camera_tab` (2.54.0): Tab "Kameras" der Übersicht, auch ohne Kamera.
     """
     settings = await async_get_settings(hass)
     if "names_with_device" in msg:
@@ -1594,6 +1595,8 @@ async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         await settings.async_set_use_display_names(msg["use_display_names"])
     if "language" in msg:
         await settings.async_set_language(msg["language"])
+    if "camera_tab" in msg:
+        await settings.async_set_camera_tab(msg["camera_tab"])
     connection.send_result(msg["id"], {"display": _display(settings)})
 
 

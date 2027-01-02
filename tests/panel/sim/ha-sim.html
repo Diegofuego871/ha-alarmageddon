@@ -647,7 +647,7 @@
           camera_targets: CAMS.targets(),
           camera_used: CAMS.used(),
           instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
-        users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
+        users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto", camera_tab: window.__cameraTab !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
@@ -952,8 +952,9 @@
       if ("names_with_device" in msg) window.__namesWithDevice = msg.names_with_device;
       if ("use_display_names" in msg) window.__useAliases = msg.use_display_names;
       if ("language" in msg) window.__language = msg.language; // Sprache (2.42.0), für alle Anlagen
+      if ("camera_tab" in msg) window.__cameraTab = msg.camera_tab; // Tab "Kameras" der Übersicht (2.54.0), für alle Anlagen
       (window.__displayCalls = window.__displayCalls || []).push(msg);
-      return { display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" } };
+      return { display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto", camera_tab: window.__cameraTab !== false } };
     }
     if (msg.type === "alarmageddon/set_display_name") {
       // Anzeigename eines Sensors (1.126.0): geprüft wie der Server, die Marke des Plans folgt und die Revision zählt weiter
@@ -1320,6 +1321,8 @@
     if (/^(alarmageddon\/(hold_cameras|release_camera)|camera\/.+)$/.test(msg.type)) return CAMS.command(msg);
     if (!sys) throw err("not_found");
     if (msg.type === "alarmageddon/wizard") {
+      // Wie websocket_api._entry: eine Anlage, die gerade neu lädt, gibt es für den Server nicht
+      if (window.__reload?.id === sys.entry_id && Date.now() < window.__reload.until) throw err("not_found", "Unknown alarm system");
       // Wie settings.async_set_wizard
       window.__wzCalls.push({ entry_id: msg.entry_id, action: msg.action, step: msg.step });
       const w = { ...(sys.wizard || { state: "open", until: null, step: "welcome" }) };

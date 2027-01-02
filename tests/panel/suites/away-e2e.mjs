@@ -1,5 +1,5 @@
 // 1.131.0 (ersetzt 1.34.5): Standardansicht. War das Panel länger als 10 Minuten nicht zu sehen, kehrt es zur gewählten Standardansicht zurück:
-// "Letzte Seite merken" (Standard) bleibt immer genau dort, "Übersicht" mit Darstellung (zuletzt gewählt, Liste, Karten, Plan) oder "Protokoll".
+// "Letzte Seite merken" (Standard) bleibt immer genau dort, "Übersicht" mit Darstellung (zuletzt gewählt, Liste, Karten, Plan, Kameras) oder "Protokoll".
 // Beim Start (iframe neu geladen) und wenn das Panel offen blieb (Handy im Hintergrund). Ungespeicherte Änderungen und offene Fenster gehen vor.
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
@@ -84,7 +84,8 @@ for (const lang of ["de", "en"]) {
       await s.waitFor("return !!r.querySelector('#ag-view [data-seg=\"view-homelayout\"]')");
       check(`${tag}: das Fenster rollt von selbst, bis die neue Unterwahl ganz zu sehen ist (1.132.1)`, await s.waitFor("const g=r.querySelector('#ag-view [data-seg=\"view-homelayout\"]'); const box=g.closest('.ag-dlg-body').getBoundingClientRect(); const foot=r.querySelector('#ag-view .ag-dlg-btns').getBoundingClientRect(); const b=g.getBoundingClientRect(); return b.height > 0 && b.top >= box.top - 1 && b.bottom <= Math.min(box.bottom, foot.top) + 1"));
       const sub = await s.ev("const g=r.querySelector('#ag-view [data-seg=\"view-homelayout\"]'); const b=[...g.querySelectorAll('button')]; return { values: b.map((x) => x.dataset.value), first: b[0].textContent.trim(), on: b.find((x) => x.classList.contains('on'))?.dataset.value, fits: g.scrollWidth <= g.clientWidth + 1 }");
-      check(`${tag}: "${t.ov}" zeigt die Unterwahl: ${t.last} (gewählt), Liste, Karten, Plan; nichts läuft über`, J(sub.values) === J(["last", "list", "cards", "plan"]) && sub.first === t.last && sub.on === "last" && sub.fits, J(sub));
+      check(`${tag}: "${t.ov}" zeigt die Unterwahl: ${t.last} (gewählt), Liste, Karten, Plan, Kameras (immer, seit 2.54.0); nichts läuft über`, J(sub.values) === J(["last", "list", "cards", "plan", "cameras"]) && sub.first === t.last && sub.on === "last" && sub.fits, J(sub));
+      check(`${tag}: kein Text der Unterwahl ragt aus seinem Reiter, am Handy steht "${t.last}" allein in der ersten Zeile (2.54.0, vorher liefen sie mit fünf Reitern ineinander)`, await s.ev("const b=[...r.querySelectorAll('#ag-view [data-seg=\"view-homelayout\"] > button')]; const rect=(x) => x.getBoundingClientRect(); const inside=b.every((x) => { const g=document.createRange(); g.selectNodeContents(x); const c=g.getBoundingClientRect(); return c.left >= rect(x).left - 1 && c.right <= rect(x).right + 1; }); const rows=new Set(b.map((x) => Math.round(rect(x).top))).size; return inside && rows === " + (mobile ? 2 : 1)));
       await s.ev("r.querySelector('#ag-view [data-seg=\"view-homelayout\"] [data-value=\"plan\"]').click(); return 1");
       await s.waitFor("return r.querySelector('#ag-view [data-seg=\"view-homelayout\"] .on')?.dataset.value === 'plan'");
       await s.page.screenshot({ path: `${outDir}home-${lang}-${mobile ? "mobile" : "desktop"}.png` });
