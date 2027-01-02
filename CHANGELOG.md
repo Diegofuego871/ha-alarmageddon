@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.58.0] - 2027-01-02
+
+Four images per second, and a clear word when the computer cannot keep up.
+
+### Added
+
+- **Four images per second:** "One image every" now also offers 0.25 s. This needs twice the storage space of 0.5 s; the settings show how much.
+- **Hint when the computer cannot keep up:** to pick single images from a video stream, Home Assistant has to decode every frame of the camera. A small computer cannot do that for several high-resolution cameras: images then arrive seconds late and with gaps. The live window now says so, with what helps: a lower resolution or fewer frames per second in the camera, or PastVision only when armed.
+
 ## [2.57.0] - 2027-01-02
 
 The film of an entry delay can stay, even when you disarm in time.
@@ -5052,6 +5061,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.58.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.58.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0

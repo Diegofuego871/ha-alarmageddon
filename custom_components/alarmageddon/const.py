@@ -81,7 +81,7 @@ CONF_CAMERA_SETTINGS: Final = "camera_settings"
 CAMERA_RE: Final = r"^camera\.[a-z0-9_]{1,200}\Z"
 MAX_CAMERAS: Final = 20
 CAMERA_CHOICES: Final = {
-    "every": (0.5, 1, 2, 5, 10), "past_seconds": (0, 10, 30, 60, 120, 180, 300), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
+    "every": (0.25, 0.5, 1, 2, 5, 10), "past_seconds": (0, 10, 30, 60, 120, 180, 300), "seconds": (30, 60, 120, 300, 600), "keep_days": (7, 14, 30, 90, 365),
     "max_mb": (250, 500, 1024, 2048, 5120, 10240),
     "check_minutes": (15, 30, 60, 180, 360, 720, 1440), "fails": (1, 2, 3, 5, 10),
 }
@@ -120,7 +120,7 @@ CAMERA_PUSH_MAX: Final = 60  # so viele Bilder von Meldungen höchstens zugleich
 CAMERA_URL_VALID: Final = 3600  # Sekunden, die die Adressen der Bilder im Protokoll gelten
 # PastVision (past_vision.py): die letzten Sekunden jeder Kamera, nur im Arbeitsspeicher
 DATA_PAST_VISION: Final = f"{DOMAIN}_past_vision"
-CAMERA_RING_MAX: Final = 192 * 1024 * 1024  # Bilder je Kamera (gemessen an 1080p: 80 KB am Tag, nachts mit Rauschen bis 340 KB; 5 Minuten zu 0.5 s sind 600 Bilder)
+CAMERA_RING_MAX: Final = 192 * 1024 * 1024  # Bilder je Kamera (gemessen an 1080p: 80 KB am Tag, nachts mit Rauschen bis 340 KB; 5 Minuten zu 0.5 s sind 600 Bilder, zu 0.25 s (seit 2.58.0) 1200: dann sinkt die Bildqualität früher)
 CAMERA_RING_TOTAL: Final = 256 * 1024 * 1024  # dasselbe für alle Kameras zusammen, nie mehr als ein Achtel des Arbeitsspeichers (camera_store.ring_total)
 CAMERA_LINGER: Final = 5  # Sekunden, die ein Rad ohne Anmeldung noch dreht (Neuladen einer Anlage)
 CAMERA_RETRY_MAX: Final = 60  # Sekunden: höchstens so lange Pause, solange eine Kamera kein Bild liefert
@@ -187,7 +187,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 635  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 636  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

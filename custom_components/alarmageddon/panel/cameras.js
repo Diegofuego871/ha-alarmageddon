@@ -33,7 +33,7 @@ const shortService = (x) => x.replace(/^notify\.(mobile_app_)?/, "");
 
 // Auswahl je Einstellung, dieselben Werte wie CAMERA_CHOICES auf dem Server (const.py); alles andere lehnt er ab
 export const CAM_CHOICES = {
-  every: [0.5, 1, 2, 5, 10], past_seconds: [0, 10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
+  every: [0.25, 0.5, 1, 2, 5, 10], past_seconds: [0, 10, 30, 60, 120, 180, 300], seconds: [30, 60, 120, 300, 600], keep_days: [7, 14, 30, 90, 365], max_mb: [250, 500, 1024, 2048, 5120, 10240],
   check_minutes: [15, 30, 60, 180, 360, 720, 1440], fails: [1, 2, 3, 5, 10],
 };
 // Die Listen der Aktionen in den Daten einer Anlage
@@ -1066,10 +1066,12 @@ export class CamerasUi {
 
   // Liefert die Kamera selbst langsamer als eingestellt, steht es hier mit dem echten Abstand: daran kann Alarmageddon nichts ändern
   _slowText() {
+    // Kommt der Rechner mit dem Videostrom nicht nach (2.58.0), ist das der Grund für späte Bilder und Lücken: das steht zuerst da
+    if (this._status(this.live).behind) return this._t("camBehind");
     const gap = this._status(this.live).gap;
     const every = Math.min(...this.host._systems().filter((s) => s.cameras?.some((c) => c.entity_id === this.live)).map((s) => s.camera_settings?.every || 1));
     if (!gap || gap < every * 1.5 + 0.3) return "";
-    const sec = (v) => `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: 1 }).format(v)} s`;
+    const sec = (v) => `${new Intl.NumberFormat(this.host._locale, { maximumFractionDigits: v < 0.5 ? 2 : 1 }).format(v)} s`;
     return this._t("camSlow", { gap: sec(gap), every: sec(every) });
   }
 

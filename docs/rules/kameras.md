@@ -55,6 +55,13 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   - **Einzelne Bilder sind auf einem festen Raster fällig (`_still`),** höchstens einen halben Takt zu spät holen sie auf, sonst fallen Rasterfelder aus. Halten sie den Takt nicht sauber (`_ragged`: mittlerer Abstand zu lang oder
     drei von acht Abständen daneben), und zwar `STILL_RAGGED_FOR` Sekunden am Stück und nie während des Starts von Home Assistant (der Film kostet Rechenzeit, ein kurzes Ruckeln darf ihn nicht für immer einschalten), übernimmt der Film; bis er sein erstes Bild bringt, kommen weiter einzelne (`_bridge`). Ein Film, der Bilder gebracht hat, bleibt nach einem Abriss der Weg dieser Kamera (`filmed`).
   - Ein neuer Weg zum Bild oder eine Änderung an Auswahl und Zeitstempeln wird am Messaufbau gemessen, nicht geschätzt (LEARNINGS, "Ankunft ist nicht Aufnahme").
+- **Rückstand ist kein Fehler der Kamera (seit 2.58.0, Meldung des Nutzers 2027-01-02: "immer noch zu ruckelig, teilweise springt das immer noch 3 Sekunden", Raspberry Pi mit zwei Kameras über RTSP):** der Film dekodiert jedes
+  Videobild, um einzelne zu greifen (gemessen: 2304 × 1296, H.265, 20 Bilder/s kosten rund 20 % eines Server-Kerns; nur Vollbilder 2 %, unverändert kopieren fast nichts). Kommt der Rechner nicht nach, kommen alle Bilder immer später, und
+  die Kamera verwirft Daten: Lücken. Das meldet `StreamClock.behind` (alle Bilder der letzten Zeit mehr als `BEHIND` Sekunden später als die schnellsten der Verbindung, bei laufender Zeit im Strom), das Rad gibt es weiter
+  (`PastVision.behind`), der Stand je Kamera nennt es (`behind`), das Live-Fenster sagt es (`camBehind`) mit dem, was hilft. **Nie** als unbrauchbare Uhr der Kamera werten (`bad` nur, wenn die Zeit im Strom zu schnell läuft, steht oder
+  springt): die Ankunft zu zählen hilft gegen Rückstand nicht. Ein schnellerer Takt kostet kaum mehr (dieselbe Dekodierarbeit) und hilft darum auch nicht. Geplant, nicht gebaut: den Strom unverändert mitschneiden und Bilder erst bei
+  Bedarf machen (HANDOVER).
+- **Takt 0,25 s (seit 2.58.0, Wunsch des Nutzers 2027-01-02):** sechs feste Stufen, alle in einer Zeile, auch bei 320 px.
 - **PastVision im Live-Bild (seit 2.50.0, in 2.49.0 hinter "Pause", `camera_hold.py`):** auf einen Tipp hält der Server fest, was das Rad gerade hat, höchstens `CAMERA_HELD_MAX` Ausschnitte zugleich, `CAMERA_HELD_KEEP`
   Sekunden ohne Zugriff, nur im Arbeitsspeicher, nur für Administratoren, die Kennung zufällig. Der Film (`film.mp4`) entsteht erst beim Herunterladen mit ffmpeg aus diesen Bildern,
   ohne Adresse der Kamera, einer nach dem anderen, mit zwei Kernen und höchstens `CAMERA_CLIP_TIMEOUT` lang: daneben läuft eine Alarmanlage. Nur dieser Film liegt dabei kurz in einem
@@ -142,6 +149,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs`, `camlive-e2e.mjs` und `campast-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
+- Rückstand: Tests `test_camera_clock.py -k "cannot_keep_up or stall_of_the_network"`, `test_past_vision.py -k "wheel_says or panel_learns"`, Zeilen "Rückstand (2.58.0)", Suite `camlive-e2e.mjs`. Am Messaufbau nachgestellt mit einer
+  H.265-Kamera und einem Achtel eines Kerns für den Leser (gemeldet nach 28 s, mit genug Leistung nie).
 - Film einer Eingangsverzögerung ohne Alarm: Tests `test_cameras.py -k "disarmed_in_time or while_it_is_written or after_a_restart"`, `test_camera_store.py -k give_way_before`, Zeilen "Film der Eingangsverzögerung (2.57.0)", Suiten
   `cameras-e2e.mjs` (Schalter) und `camfilm-e2e.mjs` (Film am Ereignis "Kein Alarm, rechtzeitig deaktiviert").
 - Nicht an echten Kameras geprüft (Stand 2.56.0): der neue Takt des Films (nur am Messaufbau mit ffmpeg 6.1), Kameras mit unbrauchbarer Uhr, Kameras mit nur einer Verbindung, die Last beim Dekodieren hoch aufgelöster Ströme auf kleinen Rechnern.

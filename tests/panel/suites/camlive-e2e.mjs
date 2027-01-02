@@ -69,6 +69,10 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.tap(`${LIVE} [data-cam="past"]`);
   check(`${tag}: ohne ein Bild: ein klarer Satz`, (await toast(s, "Es gibt noch kein Bild.")) && await live(s));
   // Der eingestellte Takt: 0,5 s heisst 0,5 s (Meldung des Nutzers 2027-01-01)
+  // Kommt der Rechner mit dem Videostrom nicht nach (2.58.0, Meldung des Nutzers 2027-01-02 auf einem Raspberry Pi), steht der Grund beim Knopf
+  await s.sim("window.__camHold = null; window.__camStatus = { ...window.__camStatus, 'camera.eingang': { behind: true, gap: 3 } }");
+  await s.ev("return r.host._fetch()");
+  check(`${tag}: kommt der Rechner mit dem Videostrom nicht nach, sagt es das Live-Fenster, mit dem, was hilft`, await s.waitFor(`const e=r.querySelector('${LIVE} .ag-camslow'); return !!e && e.textContent.startsWith('Home Assistant kommt mit dem Videostrom dieser Kamera nicht nach: die Bilder kommen verspätet und mit Lücken.') && e.textContent.includes('kleinere Auflösung') && e.getBoundingClientRect().right <= r.querySelector('${LIVE}').getBoundingClientRect().right`), await s.ev(`return r.querySelector('${LIVE} .ag-camslow')?.textContent || ''`));
   await s.sim("window.__camHold = null; window.__systems.find((x) => x.entry_id === 'e_haus').camera_settings.every = 0.5; window.__camStatus = { ...window.__camStatus, 'camera.eingang': { gap: 3 } }");
   await s.ev("return r.host._fetch()");
   check(`${tag}: liefert die Kamera selbst langsamer als eingestellt, steht es beim Knopf, mit dem echten Abstand`, await s.waitFor(`return r.querySelector('${LIVE} .ag-camslow')?.textContent === 'Diese Kamera liefert zurzeit nur alle 3 s ein Bild, eingestellt sind 0,5 s.'`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]').innerText`));

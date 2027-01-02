@@ -798,6 +798,15 @@ wer nach der Zeit im Strom wählt, bekommt nach einem Stocken alle Bilder nach. 
 dort nehmen, wo sie entsteht (bei der Kamera), nicht wo sie ankommt; ein Raster statt eines Abstands, wenn sich nichts summieren darf. Der Aufbau liegt nicht im Repository (er braucht einen RTSP-Server); neu
 gebaut ist er in einer Stunde: mediamtx, `ffmpeg -re -f lavfi -i testsrc2 … -f rtsp`, ein asyncio-Proxy, und ein Leser mit Pillow. ffmpeg gibt die Zeit je Bild im Format smjpeg mit (12 Byte Kopf je Bild).
 
+## Der Messaufbau war stärker als der Rechner des Nutzers (2.58.0)
+
+Nach 2.56.0 meldete der Nutzer, es springe "immer noch 3 Sekunden". Der Messaufbau zeigte saubere Zahlen, weil er auf einem schnellen Rechner lief und kleine Testströme in H.264 nahm. Erst die Rückfrage brachte
+es: Raspberry Pi, zwei Kameras über RTSP. Gemessen mit einer nachgebauten Kamera in 2304 × 1296, H.265, 20 Bilder/s: alles dekodieren kostet rund 20 % eines Kerns eines Server-Prozessors, nur Vollbilder 2 %,
+unverändert kopieren fast nichts. Mit einem Achtel eines Kerns für den Leser: 56 von 119 Bildern, bis 25 Sekunden Rückstand, und Löcher, sobald der RTSP-Server Daten verwirft ("write queue is full"). Lehren:
+(1) zuerst fragen, worauf es läuft und wie die Geräte eingebunden sind, dann messen; (2) ein Messaufbau muss auch den schwächsten üblichen Rechner nachstellen (`taskset` und ein paar Endlosschleifen auf
+demselben Kern genügen); (3) wer aus einem Videostrom einzelne Bilder greift, dekodiert trotzdem alle: die Last hängt an Auflösung und Bildrate der Kamera, nicht am eigenen Takt. Der Ausweg für kleine Rechner
+ist, den Strom unverändert mitzuschneiden und erst bei Bedarf zu dekodieren (HANDOVER, offen).
+
 ## Ein Tag prüft noch einmal, und ein Wert von vor dem Warten ist alt (2.56.1)
 
 Der Lauf der CI zum Push von 2.56.0 war grün, der Lauf zum Tag `v2.56.0` rot: derselbe Commit, dieselben Tests, ein anderer Moment. `_still` merkte sich den Takt vor dem Holen des Bilds und rechnete die Pause danach mit diesem Wert.

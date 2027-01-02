@@ -2909,6 +2909,7 @@ export const TEXTS = {
   camNothing: "niente",
   camPastLess: "Con immagini molto grandi la qualità cala un po' per mantenere l'intervallo.",
   camSlow: "In questo momento questa telecamera fornisce un'immagine solo ogni {gap}; è impostato {every}.",
+  camBehind: "Home Assistant non riesce a stare dietro al flusso video di questa telecamera: le immagini arrivano in ritardo e con buchi. Il computer è troppo lento. Aiuta impostare nella telecamera una risoluzione più bassa o meno immagini al secondo, oppure far funzionare PastVision solo a sistema inserito.",
   camPastBack: "Prima dell'allarme",
   camPastWhen: "Attivo",
   camPastAlways: "Sempre",

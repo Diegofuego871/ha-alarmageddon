@@ -15,7 +15,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alarmageddon import camera_fetch as cf, camera_store as store, past_vision as pv
+from custom_components.alarmageddon import camera_clock as cc, camera_fetch as cf, camera_store as store, past_vision as pv
 from custom_components.alarmageddon.const import CAMERA_LIVE_URL, DATA_CAMERA_FFMPEG, DATA_CAMERA_IMAGES, DATA_PAST_VISION, DOMAIN
 from custom_components.alarmageddon.past_vision import PastVision
 
@@ -740,6 +740,33 @@ async def test_a_camera_whose_clock_is_off_counts_the_arrival(hass: HomeAssistan
     await run_for(0.2)
 
 
+async def test_the_wheel_says_when_the_machine_cannot_keep_up(hass: HomeAssistant, monkeypatch) -> None:
+    """Kommen die Bilder des Films immer später (der Rechner dekodiert zu langsam), sagt das Rad es; mit einzelnen Bildern gilt es nie."""
+    vision, _fakes = await vision_of(hass)
+    monkeypatch.setattr(pv, "stills_from_stream", lambda *_args: True)
+    monkeypatch.setattr(cc, "BEHIND", 0.1)
+    slow = [True]
+
+    async def film(*_args):
+        at = 0.0
+        while True:
+            yield cf.Shot(JPEG, at)
+            at += 0.002 if slow[0] else 0.2  # die Zeit im Strom rückt langsamer vor als die echte, danach holt sie auf
+            await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(pv, "async_film", film)
+    assert not vision.behind(HALL)
+    vision.want("a", HALL, 0.01, keep=5)
+    await run_for(0.4, lambda: vision.behind(HALL))
+    assert vision.behind(HALL) and HALL not in vision.wallclock
+    slow[0] = False
+    await run_for(0.4, lambda: not vision.behind(HALL))
+    assert not vision.behind(HALL)
+    vision.release("a")
+    await run_for(0.2)
+    assert not vision.behind(HALL)
+
+
 async def test_single_images_are_due_on_a_fixed_grid(hass: HomeAssistant, monkeypatch) -> None:
     """
     Ein Bild, das länger braucht als der Takt, verschiebt die folgenden nicht: das nächste kommt sofort, danach gilt wieder das Raster (bis 2.55.0 war jedes
@@ -1059,6 +1086,28 @@ async def test_a_reload_keeps_the_wheel_turning(hass: HomeAssistant, monkeypatch
     assert hass.data[DATA_PAST_VISION] is vision and vision.wheels[HALL] is wheel and vision.since(HALL, EPOCH)[0] == oldest
     await hass.config_entries.async_unload(entry.entry_id)
     assert not wheel.wants and vision.listeners == {}
+
+
+async def test_the_panel_learns_when_the_machine_cannot_keep_up(hass: HomeAssistant, monkeypatch) -> None:
+    """Der Stand je Kamera nennt den Rückstand: das Live-Fenster sagt dann, warum die Bilder spät und mit Lücken kommen."""
+    await add_cameras(hass)
+    entry = await setup_cameras(hass)
+    engine = entry.runtime_data.cameras
+    assert [camera["behind"] for camera in engine.public().values()] == [False, False]
+    monkeypatch.setattr(engine.vision, "behind", lambda entity_id: entity_id == HALL)
+    assert {entity_id: camera["behind"] for entity_id, camera in engine.public().items()} == {ENTRANCE: False, HALL: True}
+
+
+def test_four_images_a_second_can_be_chosen() -> None:
+    """Wunsch des Nutzers 2027-01-02: "Bau bitte den 4 Bilder pro Sekunde Takt ebenfalls schon ein"."""
+    from custom_components.alarmageddon import cameras as cam, schemas
+    from custom_components.alarmageddon.const import CAMERA_CHOICES, DEFAULT_CAMERA_SETTINGS
+
+    assert CAMERA_CHOICES["every"][0] == 0.25 and schemas.camera_choice("every", 0.25) == 0.25 and schemas.camera_choice("every", 0.2) is None
+    assert cam.settings_of({"camera_settings": {"every": 0.25}})["every"] == 0.25
+    assert schemas.valid_camera_settings({**DEFAULT_CAMERA_SETTINGS, "every": 0.25})["every"] == 0.25
+    command = cf.film_command("ffmpeg", "rtsp://x", "tcp", 0.25)
+    assert "floor(t/0.250)" in command[command.index("-vf") + 1]
 
 
 async def test_images_of_the_wheel_count_for_the_check(hass: HomeAssistant) -> None:

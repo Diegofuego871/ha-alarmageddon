@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.58.0] - 2027-01-02
+
+Vier Bilder pro Sekunde, und ein klares Wort, wenn der Rechner nicht nachkommt.
+
+### Hinzugefügt
+
+- **Vier Bilder pro Sekunde:** "Ein Bild alle" bietet jetzt auch 0,25 s. Das braucht doppelt so viel Speicherplatz wie 0,5 s; die Einstellungen zeigen, wie viel.
+- **Hinweis, wenn der Rechner nicht nachkommt:** um einzelne Bilder aus einem Videostrom zu greifen, muss Home Assistant jedes Videobild der Kamera dekodieren. Ein kleiner Rechner schafft das für mehrere hoch aufgelöste Kameras nicht: die Bilder kommen dann Sekunden zu spät und mit Lücken. Das Live-Fenster sagt es jetzt, mit dem, was hilft: eine kleinere Auflösung oder weniger Bilder pro Sekunde in der Kamera, oder PastVision nur scharf.
+
 ## [2.57.0] - 2027-01-02
 
 Der Film einer Eingangsverzögerung kann bleiben, auch wenn du rechtzeitig deaktivierst.
@@ -5052,6 +5061,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.58.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.58.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0

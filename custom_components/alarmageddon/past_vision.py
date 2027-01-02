@@ -127,6 +127,7 @@ class _Wheel:
     stills: deque[float] = field(default_factory=lambda: deque(maxlen=STILL_FRAMES + 1))  # Ankunft der letzten einzelnen Bilder
     ragged_since: float | None = None  # seit wann einzelne Bilder den Takt nicht sauber halten
     ragged: bool = False  # ... und zwar lange genug: der Film übernimmt
+    behind: bool = False  # der Rechner kommt mit dem Film dieser Kamera nicht nach (camera_clock.StreamClock.behind)
     watched_until: float = 0.0
     idle_until: float = 0.0  # ohne Anmeldung dreht es noch bis dahin
     quality: int = CAMERA_FILM_QUALITY[0]  # Kompression des Films
@@ -213,6 +214,11 @@ class PastVision:
         """Liefert das Rad dieser Kamera gerade Bilder?"""
         wheel = self.wheels.get(entity_id)
         return wheel is not None and wheel.ok and bool(wheel.wants)
+
+    def behind(self, entity_id: str) -> bool:
+        """Kommt der Rechner mit dem Videostrom dieser Kamera nicht nach? Dann sind die Bilder Sekunden alt und haben Lücken; das Panel sagt es."""
+        wheel = self.wheels.get(entity_id)
+        return wheel is not None and wheel.ok and wheel.behind
 
     def since(self, entity_id: str, after: datetime) -> list[Frame]:
         """Die Bilder nach diesem Zeitpunkt, das älteste zuerst."""
@@ -306,10 +312,12 @@ class PastVision:
         data = await async_still(self.hass, self.images.fetching, wheel.entity_id, last[0] if last else None)
         now = loop.time()
         wheel.slow = wheel.slow + 1 if now - begun > every else 0
+        wheel.behind = False
         self._add(wheel, data)
-        if wheel.every != every:
+        if wheel.every != every or wheel.due is None:
             # Während das Bild unterwegs war, kam jemand mit einem anderen Takt dazu (das Live-Bild, ein Alarm, eine zweite Anlage): ab jetzt gilt der neue.
-            # Sein Anmelden hat das Rad nicht geweckt, weil es nicht schlief; ohne diesen Blick schliefe es jetzt die Pause des alten Takts aus (2.56.0)
+            # Sein Anmelden hat das Rad nicht geweckt, weil es nicht schlief; ohne diesen Blick schliefe es jetzt die Pause des alten Takts aus (2.56.0).
+            # Ebenso, wenn der Film inzwischen sein erstes Bild brachte und das Raster verworfen hat: nach jedem Warten gilt nur, was danach gelesen wird
             every = wheel.every
             wheel.due, wheel.due_every = now, every
             wheel.stills.clear()
@@ -443,6 +451,7 @@ class PastVision:
     def _take(self, wheel: _Wheel, feed: _Feed, shot: Shot, arrived: float) -> None:
         """Ein Bild des Films ins Rad, mit der Zeit seiner Aufnahme: aus der Zeit im Strom und der Uhr der Verbindung; ohne sie zählt die Ankunft."""
         taken = arrived if shot.at is None else feed.clock.taken(shot.at, arrived)
+        wheel.behind = feed.clock.behind
         self._add(wheel, shot.data, dt_util.utcnow() - timedelta(seconds=max(0.0, asyncio.get_running_loop().time() - taken)))
 
     def _outdated(self, wheel: _Wheel, feed: _Feed, sizes: deque[int]) -> bool:

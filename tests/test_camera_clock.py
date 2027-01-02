@@ -59,13 +59,51 @@ def test_a_camera_clock_that_runs_a_little_slow_is_followed() -> None:
     assert all(0.4 < b - a < 0.6 for a, b in zip(taken, taken[1:]))
 
 
-@pytest.mark.parametrize("rate", [0.8, 0.94, 1.06, 1.25, 20.0], ids=["zu-langsam", "etwas-zu-langsam", "etwas-zu-schnell", "zu-schnell", "viel-zu-schnell"])
+@pytest.mark.parametrize("rate", [1.06, 1.25, 20.0], ids=["etwas-zu-schnell", "zu-schnell", "viel-zu-schnell"])
 def test_a_camera_clock_with_a_wrong_rate_is_reported(rate) -> None:
-    """Läuft die Zeit im Strom deutlich schneller oder langsamer als die echte, taugt sie nicht für den Takt: die Uhr meldet es nach kurzer Messung."""
+    """Läuft die Zeit im Strom deutlich schneller als die echte, taugt sie nicht für den Takt: die Uhr meldet es nach kurzer Messung."""
     clock = StreamClock()
     for n in range(cc.WINDOW + cc.RATE_TIMES * cc.RATE_FRAMES + 2):
         clock.taken(n * 0.5 * rate, 10.0 + n * 0.5 + LATENCY)
-    assert clock.bad
+    assert clock.bad and not clock.behind
+
+
+@pytest.mark.parametrize("rate", [0.5, 0.8, 0.94], ids=["halb-so-schnell", "zu-langsam", "etwas-zu-langsam"])
+def test_images_that_arrive_later_and_later_mean_the_machine_cannot_keep_up(rate) -> None:
+    """
+    Meldung des Nutzers 2027-01-02 (Raspberry Pi, zwei Kameras): "immer noch zu ruckelig, teilweise springt das immer noch 3 Sekunden". Kommt der Rechner mit
+    dem Dekodieren nicht nach, rückt die Zeit im Strom langsamer vor als die echte, und jedes Bild ist älter als das vorige. Das meldet die Uhr als Rückstand,
+    nie als unbrauchbare Uhr der Kamera: die Ankunft zu zählen hülfe nichts.
+    """
+    clock = StreamClock()
+    for n in range(cc.WINDOW):
+        clock.taken(n * 0.5, 10.0 + n * 0.5 + LATENCY)
+    assert not clock.behind
+    at, now = cc.WINDOW * 0.5, 10.0 + cc.WINDOW * 0.5 + LATENCY
+    late = 0.0
+    while late < cc.BEHIND + 0.5 * (cc.WINDOW + 2):  # bis auch das älteste Bild der Messung mehr als BEHIND zu spät ist
+        at += 0.5 * rate
+        now += 0.5
+        late += 0.5 * (1 - rate)
+        clock.taken(at, now)
+    assert clock.behind and not clock.bad
+    # Holt er wieder auf (die Last ist weg), endet die Meldung
+    for _ in range(3 * cc.WINDOW):
+        at += 0.5
+        now += 0.5 * 0.2 if late > 0 else 0.5
+        late = max(0.0, late - 0.4)
+        clock.taken(at, now)
+    assert not clock.behind and not clock.bad
+
+
+def test_a_stall_of_the_network_is_not_falling_behind() -> None:
+    """Das Netz stockt fünf Sekunden, dann kommen alle Bilder auf einmal: das holt sich von selbst auf und ist kein Rückstand."""
+    clock = StreamClock()
+    frames = [(n * 0.5, 50.0 + n * 0.5 + LATENCY) for n in range(40)]
+    frames += [(20.0 + n * 0.5, 50.0 + 25.0 + LATENCY + n * 0.001) for n in range(10)]
+    frames += [(25.0 + n * 0.5, 50.0 + 25.0 + n * 0.5 + LATENCY) for n in range(1, 60)]
+    flags = [(clock.taken(at, now), clock.behind)[1] for at, now in frames]
+    assert not any(flags) and not clock.bad
 
 
 @pytest.mark.parametrize("rate", [0.98, 0.999, 1.0, 1.001, 1.02])
@@ -77,12 +115,12 @@ def test_a_camera_clock_that_is_nearly_right_counts(rate) -> None:
 
 
 def test_one_bad_measurement_is_not_enough() -> None:
-    """Eine einzelne Störung (eine Messung lang läuft die Zeit im Strom falsch) reicht nicht, auch nicht zwei weit auseinander: gezählt wird nur am Stück."""
+    """Eine einzelne Störung (eine Messung lang läuft die Zeit im Strom zu schnell) reicht nicht, auch nicht drei weit auseinander: gezählt wird nur am Stück."""
     clock = StreamClock()
     at = now = 0.0
-    for n in range(cc.WINDOW + 12 * cc.RATE_FRAMES + 2):
-        wrong = any(start < n - cc.WINDOW <= start + cc.RATE_FRAMES for start in (0, 6 * cc.RATE_FRAMES))
-        at += 0.5 * (0.9 if wrong else 1.0)
+    for n in range(cc.WINDOW + 14 * cc.RATE_FRAMES + 2):
+        wrong = any(start < n - cc.WINDOW <= start + cc.RATE_FRAMES for start in (0, 4 * cc.RATE_FRAMES, 8 * cc.RATE_FRAMES))
+        at += 0.5 * (1.1 if wrong else 1.0)
         now += 0.5
         clock.taken(at, now)
     assert not clock.bad
