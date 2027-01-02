@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.56.1] - 2027-01-02
+
+### Behoben
+
+- **Kamerabilder kamen verspätet, nachdem ein schnellerer Takt verlangt wurde:** wurde das Live-Bild geöffnet oder begann ein Alarm genau, während eine Kamera ein Bild lieferte, behielt die Kamera noch eine Pause lang ihren langsameren Takt (mit PastVision auf 10 s bis zu 10 Sekunden ohne neues Bild). Der schnellere Takt gilt jetzt sofort. Betroffen waren nur Kameras, die einzelne Standbilder liefern, seit 2.56.0.
+
 ## [2.56.0] - 2027-01-02
 
 Kamerabilder im sauberen Takt, und ein grösseres Live-Fenster am Computer.
@@ -5032,6 +5038,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.56.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.1
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0

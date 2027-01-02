@@ -764,6 +764,34 @@ async def test_single_images_are_due_on_a_fixed_grid(hass: HomeAssistant, monkey
     await run_for(0.1)
 
 
+async def test_a_faster_pace_applies_even_when_asked_during_an_image(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Jemand braucht die Bilder schneller (das Live-Bild öffnet sich, eine zweite Anlage kommt dazu), während gerade ein Bild unterwegs ist: sein Takt gilt gleich
+    danach. In 2.56.0 schlief das Rad zuerst die Pause des alten, langsamen Takts aus (in der CI fiel es auf: ein Bild statt vieler).
+    """
+    vision, _fakes = await vision_of(hass)
+    gate = asyncio.Event()
+    still = pv.async_still
+    begun: list[float] = []
+
+    async def held(*args):
+        begun.append(time.monotonic())
+        if len(begun) == 1:
+            await gate.wait()
+        return await still(*args)
+
+    monkeypatch.setattr(pv, "async_still", held)
+    vision.want("a", HALL, 5, keep=30)
+    await run_for(0.05, lambda: len(begun) == 1)
+    vision.want("b", HALL, 0.02)
+    gate.set()
+    await run_for(0.5)
+    assert len(begun) > 5
+    vision.release("a")
+    vision.release("b")
+    await run_for(0.1)
+
+
 def test_when_single_images_count_as_uneven() -> None:
     def ragged(every: float, *gaps: float) -> bool:
         return PastVision._ragged(pv.deque(accumulate([0.0, *gaps])), every)

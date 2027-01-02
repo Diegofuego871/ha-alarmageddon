@@ -307,6 +307,12 @@ class PastVision:
         now = loop.time()
         wheel.slow = wheel.slow + 1 if now - begun > every else 0
         self._add(wheel, data)
+        if wheel.every != every:
+            # Während das Bild unterwegs war, kam jemand mit einem anderen Takt dazu (das Live-Bild, ein Alarm, eine zweite Anlage): ab jetzt gilt der neue.
+            # Sein Anmelden hat das Rad nicht geweckt, weil es nicht schlief; ohne diesen Blick schliefe es jetzt die Pause des alten Takts aus (2.56.0)
+            every = wheel.every
+            wheel.due, wheel.due_every = now, every
+            wheel.stills.clear()
         wheel.stills.append(now)
         # Nur am Stück und nie während des Starts von Home Assistant (`is_running` gilt schon im Start): dort ruckelt alles kurz, und der Film bliebe
         # danach für jede Kamera

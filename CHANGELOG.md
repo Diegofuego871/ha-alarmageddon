@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.56.1] - 2027-01-02
+
+### Fixed
+
+- **Camera images came late after a faster rhythm was asked for:** if the live image was opened or an alarm began exactly while a camera was delivering an image, the camera kept its slower rhythm for one more pause (with PastVision set to 10 s, up to 10 seconds without a new image). The faster rhythm now applies at once. Only cameras that deliver single still images were affected, since 2.56.0.
+
 ## [2.56.0] - 2027-01-02
 
 Camera images in a clean rhythm, and a bigger live window on the computer.
@@ -5032,6 +5038,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.56.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.1
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0

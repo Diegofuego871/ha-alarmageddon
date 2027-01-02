@@ -45,6 +45,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   - **Eine Verbindung wird nahtlos gewechselt (`_film`):** andere Kompression, schnellerer Takt oder andere Uhr heissen: die neue verbindet, und erst mit ihrem ersten Bild endet die alte. Nie mehr "beenden und neu beginnen", ausser
     die Kamera nimmt keine zweite Verbindung an (`PastVision.solo`, gilt `CAMERA_SWAP_RETRY` Sekunden). Ein Film, der lange lief und abreisst, verbindet sofort neu (`CAMERA_FILM_HEALTHY`); als abgerissen gilt er nach
     `CAMERA_FILM_STALL` Sekunden ohne Bild (bei langsamem Takt nach drei Takten), nicht erst nach der Zeit für das Verbinden.
+  - **Der Takt wird nach jedem Warten neu gelesen, nie vorher gemerkt (seit 2.56.1):** wer sich anmeldet, während das Rad auf ein Bild wartet, weckt es nicht (`changed` gilt nur im Schlaf). `_still` liest `wheel.every` darum nach dem
+    Bild noch einmal; 2.56.0 schlief sonst die Pause des alten Takts aus.
   - **Einzelne Bilder sind auf einem festen Raster fällig (`_still`),** höchstens einen halben Takt zu spät holen sie auf, sonst fallen Rasterfelder aus. Halten sie den Takt nicht sauber (`_ragged`: mittlerer Abstand zu lang oder
     drei von acht Abständen daneben), und zwar `STILL_RAGGED_FOR` Sekunden am Stück und nie während des Starts von Home Assistant (der Film kostet Rechenzeit, ein kurzes Ruckeln darf ihn nicht für immer einschalten), übernimmt der Film; bis er sein erstes Bild bringt, kommen weiter einzelne (`_bridge`). Ein Film, der Bilder gebracht hat, bleibt nach einem Abriss der Weg dieser Kamera (`filmed`).
   - Ein neuer Weg zum Bild oder eine Änderung an Auswahl und Zeitstempeln wird am Messaufbau gemessen, nicht geschätzt (LEARNINGS, "Ankunft ist nicht Aufnahme").

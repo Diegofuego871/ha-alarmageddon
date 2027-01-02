@@ -798,6 +798,14 @@ wer nach der Zeit im Strom wählt, bekommt nach einem Stocken alle Bilder nach. 
 dort nehmen, wo sie entsteht (bei der Kamera), nicht wo sie ankommt; ein Raster statt eines Abstands, wenn sich nichts summieren darf. Der Aufbau liegt nicht im Repository (er braucht einen RTSP-Server); neu
 gebaut ist er in einer Stunde: mediamtx, `ffmpeg -re -f lavfi -i testsrc2 … -f rtsp`, ein asyncio-Proxy, und ein Leser mit Pillow. ffmpeg gibt die Zeit je Bild im Format smjpeg mit (12 Byte Kopf je Bild).
 
+## Ein Tag prüft noch einmal, und ein Wert von vor dem Warten ist alt (2.56.1)
+
+Der Lauf der CI zum Push von 2.56.0 war grün, der Lauf zum Tag `v2.56.0` rot: derselbe Commit, dieselben Tests, ein anderer Moment. `_still` merkte sich den Takt vor dem Holen des Bilds und rechnete die Pause danach mit diesem Wert.
+Meldete sich in der Zwischenzeit jemand mit einem schnelleren Takt an, weckte das niemanden (das Rad schlief nicht, es wartete auf das Bild), und die Pause des alten Takts lief ganz ab. Die alte Fassung las den Takt erst nach dem Bild
+und hatte den Fehler nicht. Lehren: (1) nach jedem `await` gilt nur, was danach gelesen wird; ein Ereignis, das "weckt", hilft nur dem, der schläft. (2) Ein grüner Lauf beweist bei Tests mit echter Zeit wenig: vor dem Melden die
+betroffene Testdatei vollständig und vielfach parallel laufen lassen, nicht nur den neuen Teil (ich hatte beim vielfachen Lauf gerade die Tests "im Alarm" ausgelassen, um Zeit zu sparen). (3) Der Tag löst die Tests noch einmal aus:
+"grün auf `main`" ist nicht "grün am Tag".
+
 ## Bild in Bild: nur mit frischem Tippen, nur mit einem Video am Dokument (2.50.0)
 
 `requestPictureInPicture` und `webkitSetPresentationMode` gelingen nur kurz nach einem Tippen (Chrome rund 5 Sekunden), ein Stream von Home Assistant braucht oft länger: darum erst das Video laden,
