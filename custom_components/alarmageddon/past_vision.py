@@ -89,6 +89,7 @@ STILL_OFF = 3  # so viele davon dürfen nicht danebenliegen
 STILL_SLACK = 0.15  # Sekunden, die ein Abstand immer abweichen darf (darunter sieht es niemand)
 STILL_LATE = 0.05  # Sekunden, die der mittlere Abstand immer über dem Takt liegen darf
 STILL_RAGGED_FOR = 30.0  # Sekunden, die einzelne Bilder am Stück unregelmässig sein müssen, bevor der Film übernimmt (er kostet Rechenzeit)
+TAPE_RATE = 20.0  # Sekunden echter Zeit, über die das Rad misst, wie viel eine Kamera sendet
 TAPE_LOOK = 1.0  # Sekunden: so oft sieht der Mitschnitt nach, ob ihn noch jemand braucht (nicht bei jedem der vielen Stücke von ffmpeg)
 TAPE_MIN = 2  # so viele Bildgruppen bleiben immer: wer den Film eines Alarms schreibt, holt sie erst nach dem nächsten Vollbild ab
 VIEW_AGAIN = 30.0  # Sekunden, bis ein beendeter Dekoder des Live-Bilds wieder beginnt
@@ -169,7 +170,7 @@ class _Wheel:
     key_fails: int = 0  # Vollbilder hintereinander, aus denen kein JPEG wurde
     asked: float = -math.inf  # wann zuletzt jemand auf ein Bild gewartet hat (Prüfung, Testbild, Kachel)
     tape_why: str = ""  # warum der Mitschnitt für diese Kamera nicht läuft (leer: er läuft, oder es ist noch offen)
-    rate: float = 0.0  # Bytes je Sekunde Video
+    rate: float = 0.0  # Bytes je Sekunde Video, gemessen nach der Uhr (TAPE_RATE); 0: noch nicht gemessen
     closed: asyncio.Event = field(default_factory=asyncio.Event)  # eine Bildgruppe ist fertig (danach gilt ein neues Ereignis)
 
     @property
@@ -474,6 +475,10 @@ class PastVision:
             bridge = self.hass.async_create_background_task(self._bridge(wheel), f"alarmageddon PastVision bridge {wheel.entity_id}")
         first: float | None = None
         delivered = False
+        # Was die Kamera sendet, misst sich an der echten Zeit, nie an der Zeit im Strom: eine nach einem Abriss angefangene Bildgruppe dauert dort wenige
+        # Hundertstelsekunden, und ihr Vollbild ergab 25 MB je Sekunde (2.59.0, Meldung des Nutzers 2027-01-02: "Rund 21 GB Video je Kamera und Alarm")
+        metered: float | None = None
+        received = 0
         decoded = looked = -math.inf
         view_after = 0.0
 
@@ -488,6 +493,13 @@ class PastVision:
             async with aclosing(source):
                 async for chunk in source:
                     arrived = loop.time()
+                    if metered is None:
+                        metered = arrived
+                    received += len(chunk)
+                    if arrived - metered >= TAPE_RATE:
+                        measured = received / (arrived - metered)
+                        wheel.rate = 0.7 * wheel.rate + 0.3 * measured if wheel.rate else measured
+                        metered, received = arrived, 0
                     for unit in splitter.feed(chunk):
                         first = arrived if first is None else first
                         taken = clock.taken(unit.at, arrived)
@@ -606,8 +618,6 @@ class PastVision:
         wheel.gops.append(gop._replace(seconds=seconds))
         wheel.gops_size += len(gop.data)
         wheel.parts, wheel.parts_size = [], 0
-        if seconds > 0:
-            wheel.rate = len(gop.data) / seconds if not wheel.rate else 0.8 * wheel.rate + 0.2 * len(gop.data) / seconds
         wheel.closed.set()
         wheel.closed = asyncio.Event()
 

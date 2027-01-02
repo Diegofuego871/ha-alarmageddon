@@ -7,6 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.60.0] - 2027-01-02
+
+PastVision takes the place of the live image, and the notification with the camera image really shows an image.
+
+### Changed
+
+- **PastVision in the live window is a view of its own:** while you turn back, the live image is gone. At the top are the small images of all cameras to switch between, below them the film of the chosen one with all buttons. "Back to live image" takes you back. During that time Home Assistant fetches no live images either, which relieves small computers.
+- **"One image every" only where it applies:** if every camera records video, this choice is gone. If a camera has no video, it is shown below "Record as video" and names that camera. With "Record as video" off it applies to all of them as before.
+- **Texts:** the settings of PastVision and the log speak of recording and film instead of images. The head of an alarm with video says "Film" instead of a number of images, and the choice of the camera names the length of its video.
+- **Memory:** if it is not enough for the chosen time before the alarm, the note now says how long it lasts.
+
+### Fixed
+
+- **Camera image in the notification:** on the iPhone, a long press on the notification opened the stream of the camera with the controls of a video instead of the image that was sent. It now shows the image, for the test image and for the action "Camera images to the phone".
+- **Far too high estimate of the storage space ("About 21 GB of video per camera and alarm"):** a single fragment after a short break of the connection distorted it. What a camera sends is now measured over 20 seconds of real time.
+- **Thumbnails of a video:** a slow interval for single images thinned them out.
+
 ## [2.59.0] - 2027-01-02
 
 The film is now a real video: Alarmageddon records the video stream of the camera unchanged instead of picking single images from it.
@@ -5086,6 +5103,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.60.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.60.0
 [2.59.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.59.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0

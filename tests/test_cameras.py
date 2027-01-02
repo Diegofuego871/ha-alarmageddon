@@ -17,7 +17,7 @@ from custom_components.alarmageddon.camera_fetch import camera_entity
 from custom_components.alarmageddon import camera_store, cameras as cam
 from custom_components.alarmageddon.const import DATA_CAMERA_IMAGES, DEFAULT_CAMERA_SETTINGS, DOMAIN
 
-from .camera_helpers import ENTRANCE, HALL, JPEG, add_cameras, assign, fast, run_for, send_images, setup_cameras
+from .camera_helpers import ENTRANCE, HALL, JPEG, add_cameras, assign, camera_in, fast, run_for, send_images, setup_cameras
 from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
 
@@ -94,7 +94,7 @@ async def test_the_alarm_message_goes_first_and_the_image_is_silent(hass: HomeAs
     assert len(sent) == 3 and {c.data["data"]["tag"] for c in sent} == {f"alarmageddon_{entry.entry_id}_{HALL}"}
     data = sent[0].data["data"]
     assert sent[0].data["title"] == "Camera Flur" and data["tag"] != phone[0].data["data"]["tag"]
-    assert data["push"] == {"sound": "none", "interruption-level": "time-sensitive"} and "ttl" not in data and data["entity_id"] == HALL
+    assert data["push"] == {"sound": "none", "interruption-level": "time-sensitive"} and "ttl" not in data and camera_in(sent[0].data) == HALL
     assert data["url"] == data["clickAction"] == "/alarmageddon?view=log" and data["image"].startswith("/api/alarmageddon/camera_push/")
     # Ein Eintrag je Meldung, nie die Adresse
     notes = [e for e in entry.runtime_data.recorder.current["entries"] if e["kind"] == "camera"]
@@ -257,7 +257,7 @@ async def test_images_of_the_entry_delay_stay_when_the_alarm_goes_off(hass: Home
     on_disk = {"/".join(path.split("/")[-2:]) for path in files(hass)}
     listed = {f"{camera}/{s.ms}.{s.ext}" for camera, found in images(hass).listing(entry.entry_id, record).items() for s in found}
     assert all(s.data is None for s in kept) and listed and listed <= on_disk and len(on_disk - listed) <= 2
-    assert {c.data["data"]["entity_id"] for c in pictures(phone)} == {ENTRANCE, HALL}
+    assert {camera_in(c.data) for c in pictures(phone)} == {ENTRANCE, HALL}
     await call(hass, "alarm_disarm")
 
 
@@ -391,7 +391,7 @@ async def test_a_camera_without_an_image_only_misses_its_own(hass: HomeAssistant
     await alarm(hass)
     await run_for()
     assert set(shots(hass, entry, entry.runtime_data.recorder.current["id"])) == {"eingang"}
-    assert {c.data["data"]["entity_id"] for c in pictures(phone)} == {ENTRANCE}
+    assert {camera_in(c.data) for c in pictures(phone)} == {ENTRANCE}
     await call(hass, "alarm_disarm")
 
 
@@ -550,6 +550,6 @@ async def test_sensors_are_matched_by_the_choice(hass: HomeAssistant, phone) -> 
     await alarm(hass, MOTION)
     await run_for(0.3)
     assert fakes[ENTRANCE].calls and fakes[HALL].calls
-    assert {c.data["data"]["entity_id"] for c in pictures(phone)} == {ENTRANCE, HALL}
+    assert {camera_in(c.data) for c in pictures(phone)} == {ENTRANCE, HALL}
     await call(hass, "alarm_disarm")
     await asyncio.sleep(0)

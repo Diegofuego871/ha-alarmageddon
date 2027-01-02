@@ -1087,8 +1087,10 @@ class Notifier:
         tag = f"{self._tag()}_{camera}{'' if phase in ('alarm', 'test') else f'_{phase}'}{f'_{when.timestamp():.3f}' if single else ''}"
         payload = build_payload(self.cfg, "triggered", camera_label(self.hass, camera), self._t(text, time=dt_util.as_local(when).strftime("%H:%M:%S")),
                                 tag=tag, critical=False, url="/alarmageddon" if phase in ("arming", "armed", "disarmed") else "/alarmageddon?view=log")
-        # `image`: beide Apps hängen es an; `entity_id`: iOS zeigt beim Gedrückthalten das Live-Bild. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
-        payload["data"].update({"image": url, "entity_id": camera, "push": {"sound": "none", "interruption-level": "time-sensitive"},
+        # `image`: beide Apps hängen es an. Nie `entity_id` (bis 2.59.0): die App auf dem iPhone öffnet sonst beim Gedrückthalten den Stream der Kamera statt des
+        # Bilds (Meldung des Nutzers 2027-01-02: "irgendwie kommt das als Video an"; geprüft im Quelltext der App, NotificationViewController.swift: die
+        # Kamera kommt vor dem Anhang). Gesendet wird ein Bild, also geht ein Bild auf. iOS: `push` ohne Ton, Android: eigener, leiser Kanal
+        payload["data"].update({"image": url, "push": {"sound": "none", "interruption-level": "time-sensitive"},
                                 "channel": "alarmageddon_camera", "importance": "low", "alert_once": True})
         return async_send(self.hass, targets, payload)
 

@@ -24,7 +24,7 @@ from custom_components.alarmageddon.schemas import MONITOR_STEP, camera_push_to_
 from custom_components.alarmageddon.settings import async_get_settings
 from custom_components.alarmageddon.testrun import valid_phases
 
-from .camera_helpers import ENTRANCE, HALL, add_cameras, assign, fast, run_for, send_images, setup_cameras
+from .camera_helpers import ENTRANCE, HALL, add_cameras, assign, camera_in, fast, run_for, send_images, setup_cameras
 from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
 from .test_camera_check import ws
@@ -44,7 +44,7 @@ async def phone(hass: HomeAssistant) -> list:
 
 
 def shown(calls: list) -> list[str]:
-    return [c.data["data"]["entity_id"] for c in pictures(calls)]
+    return [camera_in(c.data) for c in pictures(calls)]
 
 
 def _notes(entry) -> list[tuple[int | None, int]]:
@@ -257,7 +257,7 @@ async def test_phases_without_a_sensor_use_every_camera(hass: HomeAssistant, pho
         data = message.data["data"]
         assert message.data["message"].startswith("Camera image, ") and data["url"] == url
         assert data["push"] == {"sound": "none", "interruption-level": "time-sensitive"}  # nie kritisch, auch neben dem Alarm
-        assert data["tag"] != f"alarmageddon_{entry.entry_id}_{data['entity_id']}"
+        assert data["tag"] != f"alarmageddon_{entry.entry_id}_{camera_in(message.data)}"
     await call(hass, "alarm_disarm")
 
 

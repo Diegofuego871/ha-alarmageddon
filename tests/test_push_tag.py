@@ -51,7 +51,7 @@ async def test_the_image_of_a_camera_with_a_long_name_reaches_an_iphone(hass: Ho
     hass.states.async_set(WINDOW, "on")
     await settle(hass)
     await run_for()
-    assert [c.data["data"]["entity_id"] for c in phone if "image" in c.data["data"]] == [camera]
+    assert [c.data["title"] for c in phone if "image" in c.data["data"]] == ["Aussenkamera Einfahrt hohe Aufloesung"]
     assert len(set(_tags(phone))) == 2 and all(len(t.encode()) <= PUSH_TAG_MAX for t in _tags(phone))
     await call(hass, "alarm_disarm")
 

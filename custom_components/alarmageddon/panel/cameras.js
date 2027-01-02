@@ -25,6 +25,7 @@ const SLEEPY_MS = 60000; // Kamera ohne Überwachung und ohne PastVision (Batter
 const TILES_AT_ONCE = 2; // so viele kleine Bilder von PastVision laden zugleich
 const SRC_KEEP_MS = 4000; // so lange bleibt das vorige Bild abrufbar, bis das neue gezeichnet ist
 const AVERAGE = 90 * 1024; // mittleres Bild, solange noch keines gespeichert ist (gemessen: 1080p)
+const STREAM = 2; // CameraEntityFeature.STREAM von Home Assistant: nur solche Kameras haben einen Videostrom
 const VIDEO_OFF = ["ffmpeg", "codec", "keyframes", "image", "timeout", "failed"]; // Gründe des Servers, warum eine Kamera nicht mitgeschnitten wird
 const VIDEO_RATE = 300 * 1024; // Bytes je Sekunde Video, solange der Server noch keines gemessen hat (rund 2,4 Mbit/s)
 const MAX_CAMERAS = 20;
@@ -445,19 +446,26 @@ export class CamerasUi {
     const images = c.past_seconds / c.every;
     const room = Math.min(usage.ring || RING, (usage.memory || RING) / Math.max(1, this.list(this.set?.entry).filter((x) => x.past !== false).length));
     const tight = c.video ? (c.past_seconds * rate > room ? "camPastShort" : "") : images * SMALL > room ? "camPastThin" : images * LARGE > room ? "camPastLess" : "";
+    // So weit reicht der Arbeitsspeicher mit Video zurück: unter einer Minute auf 10 Sekunden, darüber auf halbe Minuten abgerundet
+    const reach = room / rate;
+    const reachText = reach < 60 ? this._unit(Math.max(10, Math.floor(reach / 10) * 10), "second", "long") : this._unit(Math.floor(reach / 30) / 2, "minute", "long");
     const memory = c.video ? Math.min(c.past_seconds * rate, room) : Math.min(images * LARGE, room);
     // Alles zu PastVision ist ein Block ohne Striche und Zwischentitel, die Erklärung zuletzt (2.52.0, Wunsch des Nutzers 2027-01-01: "all diese
     // Einstellungen gehören zusammen"; 2.50.0 und 2.51.0 waren es zwei Teile, "Aufnahme" und "Speicher")
-    const past = this._lineHtml(c, select) + opts(seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
-      c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), ["shieldOff", "shield"]], [false, t("camPastArmed"), "shield"]]))
+    // Der Takt gilt nur für einzelne Bilder (2.60.0, Meldung des Nutzers 2027-01-02: "ist doch alles auf Video umgestellt"): mit Video steht er nur da, wenn
+    // eine Kamera keines hat, und nennt sie; ohne Video immer. Darum steht er unter dem Schalter, der darüber entscheidet
+    const plain = c.video ? this.list(this.set?.entry).filter((x) => this._noVideo(x.entity_id)).map((x) => this.name(x.entity_id)) : [];
+    const pace = !c.video || plain.length ? opts(seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])))
+      + (plain.length ? `<small class="ag-t2 ag-campace">${esc(t("camEveryOnly", { names: plain.join(", ") }))}</small>` : "") : "";
+    const past = this._lineHtml(c, select) + opts(c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), ["shieldOff", "shield"]], [false, t("camPastArmed"), "shield"]]))
       // Echtes Video (2.59.0, Entscheid des Nutzers 2027-01-02, Standard ein): der Film ist der unveränderte Mitschnitt der Kamera
-      + `<div class="ag-camsub" data-cam-row="video">${tog("video", t("camVideo"))}<div><b>${esc(t("camVideo"))}</b><small>${txt(t("camVideoHint"))}</small></div></div>`
+      + `<div class="ag-camsub" data-cam-row="video">${tog("video", t("camVideo"))}<div><b>${esc(t("camVideo"))}</b><small>${txt(t("camVideoHint"))}</small></div></div>${pace}`
       + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(`${t("camEntryHint")}${c.keep_entry ? "" : ` ${t("camEntryGone")}`}`)}</small></div></div>`
       // Auch behalten, wenn rechtzeitig deaktiviert wird (2.57.0, Wunsch und Entscheid des Nutzers 2027-01-02, Standard aus): nur mit Bildern ab der Eingangsverzögerung
       + (c.from_entry ? `<div class="ag-camsub" data-cam-row="keep_entry">${tog("keep_entry", t("camKeepEntry"))}<div><b>${esc(t("camKeepEntry"))}</b><small>${txt(t("camKeepEntryHint"))}</small></div></div>` : "")
       + opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
       + note(films < 1 ? "alert" : "disk", `${t(c.video ? "camNoteVideo" : "camNote", { count, size: mb(film), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
-      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(memory) })}${tight ? ` ${t(tight)}` : ""}`) : "")
+      + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(memory) })}${tight ? ` ${t(tight, { time: reachText })}` : ""}`) : "")
       + this._filmHtml(c, films, mb(max));
     const chap = (title, body) => chapter(title, `<div class="ag-setlist ag-camset">${body}</div>`);
     // Zuoberst der Tab der Übersicht (2.54.0, Wunsch des Nutzers 2027-01-02). Ohne Kamera steht nur er da: alles andere hätte noch keine Wirkung
@@ -970,7 +978,7 @@ export class CamerasUi {
       dlg.__agCams = true;
       dlg.addEventListener("close", () => {
         this.live = null;
-        this._pastDrop();
+        this._pastDrop(); // beim nächsten Öffnen steht wieder das Live-Bild da
         pip.cancel();
         this.host.full.sync(); // ohne Live-Fenster gibt es auch sein Vollbild nicht mehr
         this.kick();
@@ -989,8 +997,10 @@ export class CamerasUi {
     const body = dlg.querySelector(".ag-dlg-body");
     const strip = body.querySelector("[data-cam-strip]");
     const top = dlg.open && body.scrollTop > 0 ? strip.getBoundingClientRect().top : null;
-    this._part("title", this._titleIn(this.live));
-    this._part("big", this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` }));
+    // Entweder live oder PastVision, nie beides (2.60.0, Vorgabe des Nutzers 2027-01-02: "das Live-Bild bitte in diesem Moment entfernen, das ist nur
+    // verwirrend"; 2.50.0 bis 2.59.0 lief es über dem Film weiter). Mit PastVision stehen zuoberst die kleinen Bilder zum Umschalten, darunter der Film
+    this._part("title", this.past ? this._titlePast() : this._titleIn(this.live));
+    this._part("big", this.past ? "" : this.box(this.live, { live: true, cls: "big", over: `<span class="ag-cam-b tl live" data-cam-ok hidden>${esc(t("camLiveBadge"))}</span><span class="ag-cam-b bl" data-cam-ok data-cam-clock hidden></span>${fullBtn(t("camFull"), 'data-cam="full"')}` }));
     this._paintCtl();
     this._paintStrip();
     this._paintPast();
@@ -999,13 +1009,20 @@ export class CamerasUi {
     this.host.full.sync();
   }
 
+  _titlePast() {
+    return `<span class="ag-oav ag-ttl-av ${CAM_TINT}" aria-hidden="true">${ic("pastVision", 24)}</span><span class="ag-camttl-tx"><span class="ag-camttl-n"><span>PastVision</span></span><small>${esc(this.name(this.live))}</small></span>`;
+  }
+
   // "Alle Kameras": kleine Bilder von jetzt. Ist darunter der Film von PastVision, zeigen sie denselben Moment wie er (2.53.0, Wunsch des Nutzers 2027-01-01:
   // "klein läuft es aber parallel auch bei den anderen Kameras mit") und tragen sein Zeichen: niemand hält sie für das Bild von jetzt
   _paintStrip() {
     const cams = this.all();
     const name = (c) => `<span class="ag-camth-n">${esc(this.name(c.id))}</span>`;
     const then = (c) => `<span class="ag-cam" data-past-box="${esc(c.id)}"><img alt="" hidden><span class="ag-cam-b tl past" title="PastVision">${ic("pastVision", 15)}</span>${name(c)}<span class="ag-cam-msg" hidden>${ic("cctvOff", 26)}<b>${esc(this._t("camNone"))}</b></span></span>`;
-    const el = this._part("strip", cams.length < 2 ? "" : `<div class="ag-label">${esc(this._t("camAllCams"))}</div><div class="ag-camstrip">${cams.map((c) => `<button type="button" class="ag-camth" data-cam="live" data-id="${esc(c.id)}">${this.past ? then(c) : this.box(c.id, { over: name(c) })}</button>`).join("")}</div>`);
+    // Mit PastVision steht in der Zeile darüber der Weg zurück zum Live-Bild: dort sucht ihn, wer ihn braucht, nicht unter dem Film
+    const back = this.past ? `<button type="button" class="ag-btn" data-cam="past-close">${ic("cctv", 18)}${esc(this._t("camPastLive"))}</button>` : "";
+    const head = back ? `<div class="ag-camstrip-h">${cams.length < 2 ? "" : `<div class="ag-label">${esc(this._t("camAllCams"))}</div>`}${back}</div>` : `<div class="ag-label">${esc(this._t("camAllCams"))}</div>`;
+    const el = this._part("strip", cams.length < 2 ? back && head : `${head}<div class="ag-camstrip">${cams.map((c) => `<button type="button" class="ag-camth" data-cam="live" data-id="${esc(c.id)}">${this.past ? then(c) : this.box(c.id, { over: name(c) })}</button>`).join("")}</div>`);
     for (const b of el?.querySelectorAll(".ag-camth") || []) {
       b.classList.toggle("on", b.dataset.id === this.live);
       b.setAttribute("aria-pressed", String(b.dataset.id === this.live));
@@ -1023,6 +1040,7 @@ export class CamerasUi {
 
   // Knöpfe unter dem Live-Bild
   _paintCtl() {
+    if (this.past) return void this._part("ctl", "");
     const t = (k) => this._t(k);
     const state = pip.state(this.live);
     const [label, hint] = { wait: ["camPipWait", "camPipWaitHint"], ready: ["camPipGo", "camPipReady"], on: ["camPipOff", "camPipOn"] }[state] || ["camPip", ""];
@@ -1063,8 +1081,14 @@ export class CamerasUi {
     this.host._toast(this._t(why === "none" ? "camPipNone" : "camPipLost"));
   }
 
-  // ----- PastVision im Live-Fenster (2.50.0, Vorgabe des Nutzers 2027-01-01: ein Knopf "PastVision", der "die eingestellte Zeit zurückdreht"; der Film läuft
-  // "da unten" und lässt sich herunterladen). Das Live-Bild oben läuft weiter. In 2.49.0 steckte das hinter "Pause": das sucht dort niemand -----
+  // ----- PastVision im Live-Fenster (2.50.0, Vorgabe des Nutzers 2027-01-01: ein Knopf "PastVision", der "die eingestellte Zeit zurückdreht"; der Film lässt
+  // sich herunterladen). Seit 2.60.0 tritt er an die Stelle des Live-Bilds. In 2.49.0 steckte das hinter "Pause": das sucht dort niemand -----
+
+  // Nimmt diese Kamera einzelne Bilder auf, auch wenn Video eingestellt ist? Sie hat keinen Videostrom, oder der Server kann ihn nicht mitschneiden
+  _noVideo(id) {
+    const ha = this.host._state(id);
+    return Boolean(this._status(id).video_off) || (Boolean(ha) && !GONE.has(ha.state) && !(ha.attributes?.supported_features & STREAM));
+  }
 
   // So weit geht es zurück: die grösste eingestellte Zeit der Anlagen dieser Kamera
   _pastTime() {
@@ -1094,11 +1118,10 @@ export class CamerasUi {
     const { past } = this;
     const on = this._status(this.live).past;
     const many = this.all().length > 1;
-    const el = this._part("past", past ? `<section class="ag-campast"><div class="ag-film-h">${ic("pastVision", 22)}<b>PastVision</b><span class="ag-t2 ag-campast-n"></span></div><div class="ag-filmslot" data-film="${esc(past.hold)}"></div></section>`
+    const el = this._part("past", past ? `<section class="ag-campast"><div class="ag-filmslot" data-film="${esc(past.hold)}"></div></section>`
       : `<button type="button" class="ag-campast ag-campastgo" data-cam="past" ${on && !this.pasting ? "" : "disabled"}><span class="ag-oav ${CAM_TINT}" aria-hidden="true">${ic("pastVision", 24)}</span><span class="ag-grow"><b>PastVision</b><small class="ag-t2">${esc(on ? t(many ? "camPastTextAll" : "camPastText", { time: this._pastTime() }) : t("camPastOff"))}</small>${on && this._slowText() ? `<small class="ag-camslow">${esc(this._slowText())}</small>` : ""}</span></button>`);
     const film = past && el && this.host.film.held(past, this.live);
     const slot = film && el.querySelector(".ag-filmslot");
-    if (slot) el.querySelector(".ag-campast-n").textContent = many ? this.name(this.live) : ""; // welche Kamera das grosse Bild zeigt: diese wird auch heruntergeladen
     if (!slot || this.host.full.film === past.hold) return; // im Vollbild bleibt er dort
     if (film.parentElement !== slot) slot.appendChild(film);
     this.host._placePills();
@@ -1113,6 +1136,7 @@ export class CamerasUi {
   // bis jetzt
   async pastGet() {
     if (!this.live || this.pasting) return;
+    const entering = !this.past;
     this.pasting = true;
     this._paintPast();
     try {
@@ -1120,24 +1144,19 @@ export class CamerasUi {
       if (!this.live) return void this._release(held.hold); // inzwischen geschlossen; eine andere Kamera stört nicht, der Ausschnitt hat alle
       this._pastDrop();
       this.past = held;
-      this._paintStrip();
+      pip.cancel(); // ein kleines Fenster, das erst noch kommt, braucht seinen Knopf unter dem Live-Bild; ein laufendes bleibt
     } catch (err) {
       this.host._toast(err?.code === "camera_empty" ? this._t("camHoldNone") : this._t("errGeneric", { message: errText(err) }));
     } finally {
       this.pasting = false;
-      if (this.live) this._paintPast();
+      if (this.live) this._renderLive();
     }
-    if (this.past && this.live) this._pastShow();
+    if (entering && this.past && this.live) this._toTop();
   }
 
-  // Der Film steht unter den Kameras: ins Bild holen, sonst sieht niemand, dass er da ist. Haben die kleinen Bilder darüber auch Platz, bis und mit den Knöpfen
-  // zum Herunterladen, stehen sie zuoberst: dann ist alles zu sehen, was läuft
-  _pastShow() {
-    const dlg = this._dlg("ag-camlive");
-    const [strip, past] = ["strip", "past"].map((x) => dlg.querySelector(`[data-cam-${x}]`));
-    const last = past.querySelector(".ag-film-btns") || past;
-    const fits = strip.offsetHeight > 0 && last.getBoundingClientRect().bottom - strip.getBoundingClientRect().top <= dlg.querySelector(".ag-dlg-body").clientHeight - 36; // dazu der Abstand oben (scroll-margin-top): der Knopf zum Schliessen verdeckt kein Bild
-    (fits ? strip : past).scrollIntoView({ block: fits ? "start" : "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  // Live und PastVision sind zwei Ansichten desselben Fensters: jede beginnt oben
+  _toTop() {
+    this._dlg("ag-camlive").querySelector(".ag-dlg-body").scrollTop = 0;
   }
 
   // ----- Die kleinen Bilder zum Film -----
@@ -1220,8 +1239,8 @@ export class CamerasUi {
     this.host.full.sync(); // lief er gerade im Vollbild, geht es zu
     if (gone) this.host._toast(this._t("camPastGone"));
     if (!this.live) return;
-    this._paintStrip();
-    this._paintPast();
+    this._renderLive();
+    this._toTop();
     this.kick();
   }
 
@@ -1245,7 +1264,7 @@ export class CamerasUi {
       "to-actions": () => this.host.openPlace("actions", this.host._system()?.entry_id), add: () => this.openAdd(), // "Einstellungen" ohne Kamera: gleich dorthin, "Hinzufügen" steht daneben
       open: () => this.openList(this.list(this.host._system()?.entry_id).length ? "cams" : "set"), close: () => this._listClose(), "set-save": () => this._setSave(), live: () => this.openLive(id), edit: () => this.openEdit(id), del: () => this._remove(id),
       grip: () => {}, pick: () => this._pick(el), "add-go": () => this._addGo(), "add-close": () => this.host._closeDialog("ag-camadd"), cancel: () => this._editClose(), save: () => this._editSave(), test: () => this.openTest(),
-      "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
+      "test-pick": () => this._testPick(el), "test-go": () => this._testGo(), "test-close": () => this._testClose(), alias: () => this.host.sensors.openAlias(id), past: () => this.pastGet(), "past-close": () => this.pastClose(), pip: () => this._pip(), full: () => this.host.full.show(), "full-close": () => this.host.full.close(), "zoom-out": () => this.host.full.zoomOut(), "live-save": () => this._liveSave(),
       sensor: () => this._toggleSensor(el), "sen-tog": () => this._sensorToggle(el),
       "tab-hide": () => void this._showTab(false),
       tab: () => {

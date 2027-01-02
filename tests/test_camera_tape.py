@@ -39,6 +39,7 @@ def quick(monkeypatch) -> None:
     monkeypatch.setattr(pv, "TAPE_LOOK", 0.02)
     monkeypatch.setattr(pv, "CAMERA_TAPE_KEY_EVERY", 0.0)
     monkeypatch.setattr(pv, "CAMERA_TAPE_KEY_IDLE", 0.0)
+    monkeypatch.setattr(pv, "TAPE_RATE", 0.3)
 
 
 @pytest.fixture
@@ -320,7 +321,44 @@ async def test_the_wheel_tapes_the_video_and_keeps_the_last_seconds(hass: HomeAs
     assert len(frames) >= 4 and len(decoded) >= len(frames) and all(d.startswith(PAT + pmt()) and ct.scan(d).units == 1 for d in decoded)
     assert {f.when for f in frames} <= {g.when for g in gops} | {wheel.opened}
     assert vision.gap(HALL) is None  # der Takt der Bilder sagt nichts mehr: der Film ist ein Video
-    assert 10_000 < wheel.rate < 40_000 and vision.video_rate() == wheel.rate
+    assert 10_000 < wheel.rate < 40_000 and vision.video_rate() == wheel.rate  # so viel sendet die nachgebaute Kamera: 50 Bilder zu 376 Bytes je Sekunde
+
+
+async def test_a_broken_piece_never_counts_as_what_the_camera_sends(hass: HomeAssistant, taped, monkeypatch) -> None:
+    """
+    Meldung des Nutzers 2027-01-02: "Rund 21 GB Video je Kamera und Alarm". Nach einem Abriss bleibt eine angefangene Bildgruppe: ein grosses Vollbild, im
+    Strom wenige Hundertstelsekunden lang. Gemessen wird darum nach der Uhr, über eine ganze Weile, und vorher gar nicht.
+    """
+    monkeypatch.setattr(pv, "TAPE_RATE", 0.5)
+    vision, _fakes = await vision_of(hass)
+    big = 400_000
+
+    async def tape(hass, entity_id: str, wallclock: bool = False):
+        yield PAT + pmt() + video(10.0, key=True, size=big)
+        await asyncio.sleep(0.01)
+        yield video(10.017, size=300) + video(10.034, size=300)
+        await asyncio.sleep(0.05)
+        raise cf.CameraError("failed")
+
+    monkeypatch.setattr(pv, "async_tape", tape)
+    vision.want("a", HALL, 0.02, keep=5, video=True, urgent=True)
+    await run_for(0.1, lambda: len(vision.wheels[HALL].gops) >= 1)
+    wheel = vision.wheels[HALL]
+    (first, *_rest) = wheel.gops
+    assert len(first.data) / first.seconds > 20_000_000 and wheel.rate == 0 and vision.video_rate() == 0  # so viel ergäbe das Bruchstück für sich
+    taped()
+    await run_for(1.3, lambda: wheel.rate > 0)
+    assert 0 < wheel.rate < 40_000
+
+
+def test_only_real_films_tell_how_much_space_video_needs(hass: HomeAssistant) -> None:
+    """Die Schätzung im Panel nimmt die Filme, die es gibt, aber nie ein Bruchstück von Sekundenbruchteilen."""
+    found = store.CameraImages(hass)
+    piece, film = store.Clip(0, "mp4", 400_000, None, 34, "hevc"), store.Clip(5000, "mp4", 3_000_000, None, 10_000, "hevc")
+    found.clips = {"E": {KEY: {"flur": [piece]}}}
+    assert found.usage()["video"] == 0
+    found.clips["E"][KEY]["flur"].append(film)
+    assert found.usage()["video"] == 300_000
 
 
 async def test_while_only_pastvision_waits_few_images_are_made(hass: HomeAssistant, taped, monkeypatch) -> None:
@@ -886,6 +924,19 @@ async def test_an_alarm_stores_the_video_with_the_seconds_before(hass: HomeAssis
     # Nichts kommt mehr dazu
     await run_for(0.3)
     assert clips(hass, entry, record) == [film]
+
+
+async def test_the_pace_of_single_images_does_not_thin_out_the_previews(hass: HomeAssistant, taped, writer, monkeypatch) -> None:
+    """Mit Video zeigt das Panel den Takt nicht mehr: ein langsamer von früher darf dann auch die Vorschaubilder nicht ausdünnen."""
+    monkeypatch.setattr(cams, "PREVIEW_EVERY", 0.05)
+    await add_cameras(hass)
+    taped()
+    entry = await setup_cameras(hass, cameras=[assign(HALL)])
+    entry.runtime_data.cameras.settings["every"] = 10
+    await alarm(hass)
+    record = entry.runtime_data.recorder.current["id"]
+    await run_for(0.8, lambda: len(images(hass).listing(entry.entry_id, record).get("flur", [])) >= 4)
+    assert len(images(hass).listing(entry.entry_id, record)["flur"]) >= 4
 
 
 async def test_while_the_alarm_runs_pieces_of_the_film_are_ready(hass: HomeAssistant, taped, writer, monkeypatch) -> None:

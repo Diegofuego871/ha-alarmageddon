@@ -7,6 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.60.0] - 2027-01-02
+
+PastVision tritt an die Stelle des Live-Bilds, und die Meldung mit dem Kamerabild zeigt wirklich ein Bild.
+
+### Geändert
+
+- **PastVision im Live-Fenster ist eine eigene Ansicht:** Solange du zurückdrehst, ist das Live-Bild weg. Zuoberst stehen die kleinen Bilder aller Kameras zum Umschalten, darunter der Film der gewählten mit allen Knöpfen. "Zum Live-Bild" bringt dich zurück. In dieser Zeit holt Home Assistant auch keine Live-Bilder, das entlastet kleine Rechner.
+- **"Ein Bild alle" nur noch, wo es gilt:** Nimmt jede Kamera Video auf, gibt es diese Auswahl nicht mehr. Hat eine Kamera kein Video, steht sie unter "Als Video aufnehmen" und nennt diese Kamera. Ist "Als Video aufnehmen" aus, gilt sie wie bisher für alle.
+- **Texte:** Die Einstellungen von PastVision und das Protokoll sprechen von Aufnahme und Film statt von Bildern. Im Kopf eines Alarms mit Video steht "Film" statt einer Zahl von Bildern, und die Auswahl der Kamera nennt die Länge ihres Videos.
+- **Arbeitsspeicher:** Reicht er für die eingestellte Zeit vor dem Alarm nicht, sagt die Notiz jetzt, für wie lange er reicht.
+
+### Behoben
+
+- **Kamerabild in der Meldung:** Auf dem iPhone öffnete langes Drücken auf die Meldung den Stream der Kamera mit Bedienelementen eines Videos statt des gesendeten Bilds. Jetzt zeigt sie das Bild, beim Testbild und bei der Aktion "Kamerabilder ans Handy".
+- **Viel zu hohe Schätzung des Speicherplatzes ("Rund 21 GB Video je Kamera und Alarm"):** Ein einziges Bruchstück nach einem kurzen Abriss der Verbindung verfälschte sie. Gemessen wird jetzt über 20 Sekunden echter Zeit, was die Kamera sendet.
+- **Vorschaubilder eines Videos:** Ein langsamer Takt für einzelne Bilder dünnte sie aus.
+
 ## [2.59.0] - 2027-01-02
 
 Der Film ist jetzt ein echtes Video: Alarmageddon schneidet den Videostrom der Kamera unverändert mit, statt einzelne Bilder daraus zu greifen.
@@ -5086,6 +5103,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.60.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.60.0
 [2.59.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.59.0
 [2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0

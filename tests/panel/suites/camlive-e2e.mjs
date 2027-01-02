@@ -19,18 +19,18 @@ await Promise.all([false, true].map(async (mobile) => {
   // ----- PastVision -----
   await s.tap('.ag-camtile[data-id="camera.eingang"]');
   await live(s);
-  const box = () => s.ev(`const d=r.querySelector('${LIVE} .ag-dlg-body'); const b=d.querySelector('.ag-cam.big').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top - d.getBoundingClientRect().top + d.scrollTop), Math.round(b.width), Math.round(b.height)].join()`);
-  const before = await box(); // im Fenster gemessen: am Desktop wächst es mit dem Film und bleibt in der Mitte
   check(`${tag}: unter dem Live-Bild steht "Bild herunterladen"${mobile ? ' und "Bild in Bild"' : ", am Computer ohne \"Bild in Bild\""}, nirgends "Pause"`, await s.ev(`const d=r.querySelector('${LIVE}'); return [...d.querySelectorAll('.ag-camctl button')].map((b) => b.textContent.trim()).join() === ${JSON.stringify(mobile ? "Bild herunterladen,Bild in Bild" : "Bild herunterladen")} && !/Pause|Angehalten/.test(d.innerHTML)`));
-  check(`${tag}: unter den Kameras der Knopf "PastVision" mit der eingestellten Zeit, ganz zu sehen ohne zu scrollen`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="past"]'); const q=b.getBoundingClientRect(); return b.innerText.replace(/\\s+/g,' ').trim() === 'PastVision 30 Sekunden zurückdrehen, bei allen Kameras zugleich, und hier als Film ansehen. Das Live-Bild läuft weiter.' && q.top >= r.querySelector('${LIVE} .ag-camstrip').getBoundingClientRect().bottom && q.bottom <= innerHeight && q.height >= 44`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]')?.innerText + ' ' + r.querySelector('${LIVE} [data-cam="past"]').getBoundingClientRect().bottom`));
+  check(`${tag}: unter den Kameras der Knopf "PastVision" mit der eingestellten Zeit, ganz zu sehen ohne zu scrollen`, await s.ev(`const b=r.querySelector('${LIVE} [data-cam="past"]'); const q=b.getBoundingClientRect(); return b.innerText.replace(/\\s+/g,' ').trim() === 'PastVision 30 Sekunden zurückdrehen, bei allen Kameras zugleich, und hier als Film ansehen.' && q.top >= r.querySelector('${LIVE} .ag-camstrip').getBoundingClientRect().bottom && q.bottom <= innerHeight && q.height >= 44`), await s.ev(`return r.querySelector('${LIVE} [data-cam="past"]')?.innerText + ' ' + r.querySelector('${LIVE} [data-cam="past"]').getBoundingClientRect().bottom`));
   const first = await download(s, `${LIVE} [data-cam="live-save"]`);
   check(`${tag}: "Bild herunterladen" im Live-Bild`, first.startsWith("eingang-"), first);
-  check(`${tag}: ein Tippen holt den Film, er steht darunter und beginnt 30 Sekunden zurück`, (await past(s)) && await s.waitFor(`const f=r.querySelector('${LIVE} .ag-film.held'); return f.querySelector('.ag-film-range').value === '0' && f.querySelector('.ag-film-ph').textContent.trim() === 'PastVision' && f.querySelector('.ag-film-at').textContent.endsWith('· −30 s')`));
+  check(`${tag}: ein Tippen holt den Film, er beginnt 30 Sekunden zurück`, (await past(s)) && await s.waitFor(`const f=r.querySelector('${LIVE} .ag-film.held'); return f.querySelector('.ag-film-range').value === '0' && f.querySelector('.ag-film-ph').textContent.trim() === 'PastVision' && f.querySelector('.ag-film-at').textContent.endsWith('· −30 s')`));
   check(`${tag}: die Knöpfe zum Abspielen und Herunterladen sind zu sehen, ohne zu scrollen`, await s.waitFor(`return ['play', 'load', 'film'].every((a) => { const q=r.querySelector('${LIVE} [data-film-act="' + a + '"]').getBoundingClientRect(); return q.height > 0 && q.top >= 0 && q.bottom <= innerHeight; })`));
-  check(`${tag}: das Live-Bild bleibt an seiner Stelle und gleich gross`, (await box()) === before, `${before} → ${await box()}`);
-  await s.ev(`r.querySelector('${LIVE} .ag-dlg-body').scrollTop = 0; r.querySelector('${LIVE}').scrollTop = 0`);
+  // Entweder live oder PastVision (2.60.0, Vorgabe des Nutzers 2027-01-02: "das Live-Bild bitte in diesem Moment entfernen, das ist nur verwirrend")
+  check(`${tag}: das Live-Bild und seine Knöpfe sind weg, der Titel heisst "PastVision" und nennt die Kamera`, await s.ev(`const d=r.querySelector('${LIVE}'); return !d.querySelector('.ag-cam.big') && !d.querySelector('[data-cam="live-save"], [data-cam="pip"], [data-cam="past"]') && !/Live/.test(d.querySelector('.ag-film.held').textContent) && d.querySelector('h3').innerText.replace(/\\s+/g,' ').trim() === 'PastVision Eingang'`));
+  check(`${tag}: zuoberst die kleinen Kameras, darunter der Film, alles vom Anfang des Fensters an`, await s.ev(`const d=r.querySelector('${LIVE}'); const y=(x) => d.querySelector(x).getBoundingClientRect(); return d.querySelector('.ag-dlg-body').scrollTop === 0 && y('h3').bottom <= y('.ag-camstrip').top && y('.ag-camstrip').bottom <= y('.ag-film-img').top && y('.ag-camstrip').height < y('.ag-film-img').height`));
+  check(`${tag}: "Zum Live-Bild" steht über den kleinen Bildern, rechts, ohne sie oder den Knopf zum Schliessen zu berühren`, await s.ev(`const d=r.querySelector('${LIVE}'); const b=d.querySelector('[data-cam="past-close"]'), q=b.getBoundingClientRect(), x=d.querySelector('.ag-dlg-x button, button.ag-dlg-x, .ag-dlg-x').getBoundingClientRect(), g=d.querySelector('.ag-camstrip').getBoundingClientRect(); return b.textContent.trim() === 'Zum Live-Bild' && q.bottom <= g.top && Math.abs(q.right - g.right) <= 1 && (q.top >= x.bottom || q.right <= x.left)`));
   await s.sim("window.__camFetches = []");
-  check(`${tag}: und es läuft weiter: neue Live-Bilder, während der Film da ist`, await s.page.waitForTimeout(2600).then(() => s.sim("return window.__camFetches.filter((f) => f.query.startsWith('?after=') && f.id === 'camera.eingang').length")) >= 2);
+  check(`${tag}: solange der Film da ist, holt niemand ein Live-Bild (der Rechner muss dafür nichts dekodieren)`, await s.page.waitForTimeout(2000).then(() => s.sim("return window.__camFetches.length")) === 0);
   check(`${tag}: kein Löschen und keine Kamerawahl`, await s.ev(`return !r.querySelector('${LIVE} [data-film-act="del"]') && !r.querySelector('${LIVE} [data-film-act="cam"]')`));
   for (let k = 0; k < 2; k += 1) await s.tap(`${LIVE} [data-film-act="next"]`);
   check(`${tag}: zweimal vor: zwei Sekunden später`, (await at(s)) === 2 && await s.ev(`return r.querySelector('${LIVE} .ag-film-at').textContent.endsWith('−28 s')`));
@@ -52,8 +52,9 @@ await Promise.all([false, true].map(async (mobile) => {
   // Jederzeit nochmals, bis jetzt
   await s.tap(`${LIVE} [data-film-act="again"]`);
   check(`${tag}: "Neu holen": ein neuer Film bis jetzt, der alte ist freigegeben`, await s.waitFor(`return Number(r.querySelector('${LIVE} .ag-film-range')?.value) === 0`) && (await calls(s, "hold_cameras")).length === 2 && (await calls(s, "release_camera")).map((c) => c.hold).join() === "hold1");
-  await s.tap(`${LIVE} [data-film-act="close"]`);
-  check(`${tag}: geschlossen: der Knopf steht wieder da, der Server gibt die Bilder frei`, (await live(s)) && !!(await s.el(`${LIVE} [data-cam="past"]`)) && (await calls(s, "release_camera")).length === 2 && (await s.ev("return ![...r.host.film.films.values()].some((f) => f.record.held)")));
+  await s.tap(`${LIVE} [data-cam="past-close"]`);
+  check(`${tag}: "Zum Live-Bild": das Live-Bild läuft wieder, mit Namen und Stift im Titel`, (await live(s)) && await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('h3').innerText.trim() === 'Eingang' && !!d.querySelector('[data-cam="alias"]') && !!d.querySelector('[data-cam="live-save"]') && !d.querySelector('[data-cam="past-close"]')`));
+  check(`${tag}: der Knopf "PastVision" steht wieder da, der Server gibt die Bilder frei`, (await live(s)) && !!(await s.el(`${LIVE} [data-cam="past"]`)) && (await calls(s, "release_camera")).length === 2 && (await s.ev("return ![...r.host.film.films.values()].some((f) => f.record.held)")));
   // Schliessen gibt ebenso frei; eine andere Kamera nicht (alle Kameras sind im Ausschnitt, seit 2.53.0: campast-e2e.mjs)
   await past(s);
   await s.ev(`r.querySelector('${LIVE}').close()`);
@@ -98,6 +99,8 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.ev("return r.host._fetch()");
   await s.tap(`${LIVE} [data-film-act="again"]`);
   await s.waitFor(`return r.querySelector('${LIVE} .ag-film-n')?.textContent === 'Bild 1 von 31'`);
+  await s.tap(`${LIVE} [data-cam="past-close"]`);
+  await live(s);
 
   // ----- Vollbild im Querformat -----
   const F = "#ag-camfull";
@@ -109,7 +112,7 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.waitFor(`return !!r.querySelector('${F} [data-cam-ok].live:not([hidden])')`);
   if (!mobile) await s.waitFor("return !!r.fullscreenElement");
   let w = await wide();
-  check(`${tag}: das Live-Bild füllt den Bildschirm im Querformat${mobile ? ", um 90 Grad gedreht" : ", als echtes Vollbild des Browsers"}, auch wenn darunter ein Film steht`, w.fills && w.across && w.turned === mobile && w.native === !mobile && await s.ev(`return !r.querySelector('${F} .ag-film')`), JSON.stringify(w));
+  check(`${tag}: das Live-Bild füllt den Bildschirm im Querformat${mobile ? ", um 90 Grad gedreht" : ", als echtes Vollbild des Browsers"}`, w.fills && w.across && w.turned === mobile && w.native === !mobile && await s.ev(`return !r.querySelector('${F} .ag-film')`), JSON.stringify(w));
   check(`${tag}: im Vollbild nur "Vollbild beenden", ganz im Bild`, (await inside()) && (await seen()) === "Vollbild beenden", await seen());
   await s.sim("window.__camFetches = []");
   check(`${tag}: es kommen weiter neue Live-Bilder, nur für dieses`, await s.page.waitForTimeout(2600).then(() => s.sim("return window.__camFetches.length > 0 && window.__camFetches.every((f) => f.id === 'camera.eingang')")), JSON.stringify(await s.sim("return window.__camFetches.slice(0, 3)")));
@@ -183,8 +186,9 @@ await Promise.all([false, true].map(async (mobile) => {
   await s.waitFor(`return !r.querySelector('${F}').open && !r.fullscreenElement`);
 
   // Der Film von PastVision im Vollbild
+  await past(s);
   await s.tap(`${LIVE} [data-film-act="full"]`);
-  check(`${tag}: der Film von PastVision im Vollbild, mit Abspielen und Schieber, das Live-Bild bleibt dahinter`, await s.waitFor(`return !!r.querySelector('${F} .ag-film.held .ag-film-img > img')?.src`) && (await inside()) && await s.ev(`return !r.querySelector('${F} [data-cam-ok].live') && !!r.querySelector('${LIVE} .ag-cam.big')`));
+  check(`${tag}: der Film von PastVision im Vollbild, mit Abspielen und Schieber, ohne Live-Bild`, await s.waitFor(`return !!r.querySelector('${F} .ag-film.held .ag-film-img > img')?.src`) && (await inside()) && await s.ev(`return !r.querySelector('${F} [data-cam-ok].live') && !r.querySelector('${LIVE} .ag-cam.big')`));
   if (!mobile) await s.waitFor("return !!r.fullscreenElement");
   const bar = await s.ev(`const q=r.querySelector('${F} .ag-film-scrub').getBoundingClientRect(); return [q.left, q.top, q.width, q.height]`);
   const at2 = () => s.ev(`return Number(r.querySelector('${F} .ag-film-range').value)`);
@@ -206,6 +210,8 @@ await Promise.all([false, true].map(async (mobile) => {
   check(`${tag}: eine Meldung steht im Vollbild, nicht auf dem Schieber`, await s.ev(`const q=r.querySelector('${F} .ag-fs > .ag-toast').getBoundingClientRect(); const b=r.querySelector('${F} .ag-film-scrub').getBoundingClientRect(); return q.width > 0 && (q.right < b.left || q.left > b.right || q.bottom < b.top || q.top > b.bottom)`));
   await s.tap(`${F} [data-cam="full-close"]`);
   check(`${tag}: beendet: der Film steht wieder im Live-Fenster, am selben Bild`, await s.waitFor(`return !r.querySelector('${F}').open && !r.fullscreenElement && !!r.querySelector('${LIVE} .ag-campast .ag-film.held') && Number(r.querySelector('${LIVE} .ag-film-range').value) >= 2`));
+  await s.tap(`${LIVE} [data-cam="past-close"]`);
+  await live(s);
   await s.tap(`${LIVE} .ag-cam.big [data-cam="full"]`);
   await s.waitFor(`return r.querySelector('${F}').open`);
   if (mobile) {

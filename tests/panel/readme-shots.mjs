@@ -286,6 +286,8 @@ for (const lang of ["en", "de"]) {
     await page.waitForTimeout(700);
   } });
   await shot(lang, "cameras-config", { tab: "config", height: 1150, query: "&cams=1", prepare: async ({ page, frame }) => {
+    // Alle Kameras mit Videostrom: der Takt für einzelne Bilder (2.60.0) ist der Sonderfall, nicht das Bild für die README
+    await frame.evaluate(() => { for (const s of Object.values(document.querySelector("alarmageddon-panel").hass?.states || document.querySelector("alarmageddon-panel")._hass.states)) if (s.entity_id.startsWith("camera.")) s.attributes.supported_features = 2; });
     await click('[data-sub="system"]')({ frame });
     await page.waitForTimeout(500);
     await click('.ag-cams [data-cam="open"]')({ frame });
@@ -302,7 +304,7 @@ for (const lang of ["en", "de"]) {
     await frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.activeElement?.blur());
     await page.waitForTimeout(900);
   } });
-  // PastVision im Live-Bild (2.50.0): oben läuft es weiter, darunter der Film der letzten 30 Sekunden
+  // PastVision im Live-Fenster (2.50.0; seit 2.60.0 statt des Live-Bilds): oben die kleinen Bilder aller Kameras, darunter der Film der letzten 30 Sekunden
   await shot(lang, "camera-pastvision", { mobile: true, tab: "config", query: "&cams=1", prepare: async ({ page, frame }) => {
     await click('[data-sub="system"]')({ frame });
     await page.waitForTimeout(500);

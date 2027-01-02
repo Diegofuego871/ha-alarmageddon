@@ -3935,6 +3935,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 /* Die Glocke braucht nur oben Platz: darunter liegt zwischen den beiden Feldern derselbe Abstand wie zwischen zwei Knöpfen */
 .ag-camline > label > select { width: auto; } .ag-camline > .past > select { margin-right: -8px; } .ag-camline > .main > select { margin-left: -8px; } .ag-camline > .main > small { margin-left: -8px; }
 .ag-camline + .ag-camopts, .ag-camsub + .ag-camopts { margin-top: 16px; }
+.ag-campace { display: block; margin-top: 8px; font-size: 13px; line-height: 1.45; }
 .ag-camline-bell { width: 24px; height: 24px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; flex: none; }
 :host([narrow]) .ag-camfilm, :host([narrow]) .ag-camline { flex: 1 1 100%; min-width: 0; }
 :host([narrow]) .ag-camline > label > select { padding-left: 11px; padding-right: 30px; background-position: right 10px center; }
@@ -4032,8 +4033,14 @@ dialog.ag-dlg#ag-camlive { --ag-card: #0c0c0c; --ag-bg: #0c0c0c; --ag-text: #f2f
 :host(:not([narrow])) dialog.ag-dlg#ag-camlive { width: min(1960px, calc(100vw - 32px), calc((100dvh - 400px) * 16 / 9)); min-width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
 /* PastVision im Live-Fenster (2.50.0): ein Knopf über die ganze Breite, danach an derselben Stelle der Film. Knöpfe unter dem Live-Bild */
 .ag-campast { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ag-divider); border-radius: 18px; padding: 14px; background: rgba(255,255,255,.05); color: var(--ag-text); }
-.ag-campast > .ag-film-h { margin-bottom: 12px; }
-section.ag-campast { border: 0; border-radius: 0; padding: 4px 0 0; background: none; } /* der Film: so breit wie das Live-Bild, ohne Rahmen */
+section.ag-campast { border: 0; border-radius: 0; padding: 0; background: none; } /* der Film: an der Stelle des Live-Bilds und so breit wie es, ohne Rahmen */
+#ag-camlive [data-cam-big]:empty, #ag-camlive [data-cam-ctl]:empty { display: none; }
+/* PastVision statt Live-Bild (2.60.0): über den kleinen Bildern links "Alle Kameras", rechts der Weg zurück. Am Handy drei je Zeile: sie schalten nur um */
+.ag-camstrip-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ag-camstrip-h > .ag-btn { margin-left: auto; }
+:host([narrow]) .ag-camstrip-h + .ag-camstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+:host([narrow]) .ag-camstrip-h + .ag-camstrip .ag-cam-b.past { left: 4px; top: 4px; width: 20px; height: 20px; } :host([narrow]) .ag-camstrip-h + .ag-camstrip .ag-cam-b.past > svg { width: 13px; height: 13px; }
+:host([narrow]) .ag-camstrip-h + .ag-camstrip .ag-camth-n { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 6px; font-size: 11px; }
+#ag-camlive .ag-iconbtn:hover { background: rgba(255,255,255,.12); } #ag-camlive .ag-film-ctl > .ag-film-play:hover { background: var(--ag-primary); } #ag-camlive .ag-film-ctl > .ag-film-play.ag-running:hover { background: var(--ag-error); }
 .ag-campastgo { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
 .ag-campastgo b { display: block; font-weight: 500; font-size: 16px; }
 .ag-campastgo small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; }
@@ -4059,7 +4066,6 @@ section.ag-campast { border: 0; border-radius: 0; padding: 4px 0 0; background: 
 .ag-camth .ag-cam-b.past { left: 6px; top: 6px; width: 26px; height: 26px; padding: 0; justify-content: center; background: #00727d; }
 .ag-cam.none { background: #1a1d20; } .ag-cam.none > img { visibility: hidden; } .ag-cam.none > .ag-cam-msg { color: #cfd8dc; }
 .ag-film-void { border: 1px solid var(--ag-divider); box-sizing: border-box; } .ag-film-void > .ag-cam-msg { padding: 0 24px; color: var(--ag-text2); line-height: 1.45; } .ag-film.held .ag-film-void + .ag-film-btns { margin: 12px 0 0; }
-.ag-campast-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-camth { padding: 0; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: transparent; cursor: pointer; display: block; min-width: 0; }
 .ag-camth.on { border-color: var(--ag-primary); }
 .ag-camth > .ag-cam { border-radius: 0; }

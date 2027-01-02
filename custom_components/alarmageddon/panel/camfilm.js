@@ -376,6 +376,12 @@ export class FilmUi {
     el.hidden = !el.textContent;
   }
 
+  // Wie viel es von einer Kamera gibt: die Länge ihres Videos, sonst die Zahl ihrer Bilder
+  _sizeOf(cam) {
+    const videos = cam.videos || [];
+    return videos.length ? this._mmss(videos.reduce((sum, v) => sum + v.len, 0)) : String(cam.images.length);
+  }
+
   // Zeit im Video als Minuten und Sekunden
   _mmss(ms) {
     const s = Math.max(0, Math.round(ms / 1000));
@@ -441,10 +447,10 @@ export class FilmUi {
   _render(film) {
     const t = (k, v) => this._t(k, v);
     const { held } = film.record;
-    const title = held ? "" : `<div class="ag-film-h">${ic("imgs", 22)}<b>${esc(t("camImagesTitle"))}</b>${film.cams?.length ? this.host._segHtml(`film-${film.record.id}`, film.cams.map((c) => [c.camera, `${this.host.cameras.nameThen(c.camera, c.name)} · ${c.images.length}`, "cctv"]), film.cam, `data-film-act="cam" data-v`, "small ag-filmcams") : ""}</div>`;
+    const title = held ? "" : `<div class="ag-film-h">${ic("imgs", 22)}<b>${esc(t("camImagesTitle"))}</b>${film.cams?.length ? this.host._segHtml(`film-${film.record.id}`, film.cams.map((c) => [c.camera, `${this.host.cameras.nameThen(c.camera, c.name)} · ${this._sizeOf(c)}`, "cctv"]), film.cam, `data-film-act="cam" data-v`, "small ag-filmcams") : ""}</div>`;
     const shots = this._shots(film);
     const btn = (act, icon, label, off = false) => `<button type="button" class="ag-btn" data-film-act="${act}" ${off ? "disabled" : ""}>${ic(icon, 18)}${esc(label)}</button>`;
-    const heldBtns = held ? btn("again", "refresh", t("camPastAgain")) + btn("close", "close", t("close")) : "";
+    const heldBtns = held ? btn("again", "refresh", t("camPastAgain")) : ""; // zurück zum Live-Bild geht es über den kleinen Bildern (cameras.js)
     if (!shots.length && held) {
       // Diese Kamera hat keine Bilder (PastVision ist für sie aus), die anderen schon: der Ausschnitt bleibt, ein Tipp auf eine andere zeigt ihn wieder
       film.el.innerHTML = `<div class="ag-cam ag-film-void"><span class="ag-cam-msg">${ic("cctvOff", 26)}<span>${esc(this.host.cameras.pastNone())}</span></span></div><div class="ag-btnrow ag-film-btns">${heldBtns}</div>`;
@@ -675,7 +681,6 @@ export class FilmUi {
     else if (act === "film") this._saveFilm(film);
     else if (act === "video") this._saveVideo(film);
     else if (act === "again") this.host.cameras.pastGet();
-    else if (act === "close") this.host.cameras.pastClose();
     else if (act === "full") this.host.full.show(film.record.id);
     else if (act === "del") this._delete(film);
     return true;

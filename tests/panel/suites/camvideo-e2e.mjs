@@ -13,6 +13,7 @@ async function alarm(s, video, more = "") {
   await s.tap('[data-tab="log"]');
   await s.waitFor("return !!r.querySelector('.ag-inc .ag-tag.cam')");
   await s.sim(`window.__camVideo = { rec: { "camera.eingang": ${JSON.stringify(video)} } }; const id = Object.keys(window.__camStore)[0]; window.__camStore[id]["camera.eingang"] = ${sparse}; ${more} return 1`);
+  await s.ev("return r.host.log.load()"); // der Server sagt jetzt, dass es ein Video gibt
   await s.tap('.ag-inc:has(.ag-tag.cam) .ag-inc-head');
   await s.waitFor("return !!r.querySelector('.ag-film .ag-film-range')");
 }
@@ -26,6 +27,7 @@ for (const mobile of [false, true]) {
   check(`${tag}: er beginnt im Moment des Alarms, mitten im Video; Schieber und Anzeige zählen die Zeit, nicht die Bilder`, now.ms === 0 && now.seg === 0 && now.t === 0 && now.max === "1000" && now.range === 500 && now.n === "Video · 0:10 von 0:20" && now.at.endsWith("+0 s"), JSON.stringify(now));
   check(`${tag}: der Schieber trägt die Farben der Phasen nach der Zeit`, await s.ev("const t=r.querySelector('.ag-film-range').style.getPropertyValue('--track'); return t.includes('--ag-film-past) 0.00% 50.00%') && t.includes('--ag-film-entry')"));
   check(`${tag}: die Vorschaubilder bleiben (die Vollbilder der Kamera), und der Film lässt sich herunterladen`, await s.ev(`return r.querySelectorAll('.ag-film-th').length === ${mobile ? 8 : 16} && [...r.querySelectorAll('.ag-film-btns .ag-btn')].map((b) => b.dataset.filmAct).join() === 'load,video,del'`));
+  check(`${tag}: im Kopf des Alarms steht "Film" statt einer Zahl von Bildern, und der Reiter der Kamera nennt die Länge ihres Videos (die andere die Zahl ihrer Bilder)`, await s.ev("return r.querySelector('.ag-inc .ag-tag.cam').textContent.trim() === 'Film' && [...r.querySelectorAll('.ag-film-h [data-film-act=\"cam\"]')].map((b) => b.textContent.trim()).join() === 'Eingang · 0:20,Flur · 100'"), await s.ev("return r.querySelector('.ag-inc .ag-tag.cam').textContent + [...r.querySelectorAll('.ag-film-h [data-film-act=\"cam\"]')].map((b) => b.textContent.trim()).join()"));
   check(`${tag}: nichts ragt aus dem Bereich`, await s.ev("const f=r.querySelector('.ag-film'); const c=f.getBoundingClientRect(); return [...f.querySelectorAll('*')].every((e) => { const b=e.getBoundingClientRect(); return !b.width || (b.left >= c.left - 1 && b.right <= c.right + 1); })"));
   // Abspielen: von vorn, über die Grenze der beiden Stücke, bis zum Ende
   await s.tap('[data-film-act="speed"][data-v="4"]');

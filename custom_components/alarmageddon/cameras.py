@@ -78,6 +78,7 @@ PUSH_LATE = timedelta(minutes=10)
 TEST_WAIT = 8  # Sekunden, die eine Kamera in einem Test Zeit hat: weniger als ein Schritt im Testlauf (testrun.TEST_STEP_MAX), damit der Grund stimmt
 # Was von einer Aktion "Kamerabilder ans Handy" zählt, mit dem Standard; so steht es auch in der Aufzeichnung (workflow._record)
 ORDER = {"cameras": [], "images": 3, "gap": 3, "keep": False, "targets": []}
+PREVIEW_EVERY = 2.0  # Sekunden: weiter als nötig liegen die Vorschaubilder eines Videos nie auseinander, auch wenn für einzelne Bilder ein langsamer Takt gilt
 FILM_IMAGES_EVERY = 0.5  # Sekunden: weiter liegen die Bilder nie auseinander, die ein Gerät anstelle des Videos bekommt
 SENSOR_PHASES = ("pending", "report")  # Phasen neben dem Alarm, die ein Sensor ausgelöst hat: nur seine Kameras, sonst alle der Anlage
 
@@ -533,7 +534,9 @@ class CameraEngine:
                     if run.stopped:
                         break
                     seen = frame.when
-                    if kept is not None and (frame.when - kept).total_seconds() < every * 0.8:
+                    # Mit Video gilt der Takt nicht (das Panel zeigt ihn dann auch nicht): die Bilder sind nur die Vorschau
+                    gap = min(every, PREVIEW_EVERY) if self.vision.taping(camera.entity_id) else every
+                    if kept is not None and (frame.when - kept).total_seconds() < gap * 0.8:
                         continue  # das Rad dreht für jemand anderen schneller
                     if frame.when - camera.since < limit:
                         await self._keep(run, camera, *frame)

@@ -34,7 +34,7 @@ await Promise.all([false, true].map(async (mobile) => {
   check(`${tag}: jedes kleine Bild trägt das Zeichen von PastVision, keines gilt als Bild von jetzt`, await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelectorAll('.ag-camth .ag-cam-b.past svg').length === 4 && !d.querySelector('.ag-camth [data-cam-box]')`));
   check(`${tag}: kleine Bilder, grosses Bild und Knöpfe zum Herunterladen sind zusammen zu sehen, ohne zu scrollen`, await s.waitFor(`const d=r.querySelector('${LIVE}'); return ['.ag-camstrip', '.ag-film-img', '[data-film-act="play"]', '[data-film-act="film"]'].every((x) => { const q=d.querySelector(x).getBoundingClientRect(); return q.height > 0 && q.top >= 0 && q.bottom <= innerHeight; })`));
   check(`${tag}: der Knopf zum Schliessen des Fensters verdeckt kein kleines Bild`, await s.waitFor(`const d=r.querySelector('${LIVE}'); const x=d.querySelector('.ag-dlg-x button, button.ag-dlg-x, .ag-dlg-x').getBoundingClientRect(); return [...d.querySelectorAll('.ag-camth')].every((b) => { const q=b.getBoundingClientRect(); return q.right <= x.left || q.left >= x.right || q.bottom <= x.top || q.top >= x.bottom; })`));
-  check(`${tag}: über dem Film steht, welche Kamera er zeigt`, await s.ev(`return r.querySelector('${LIVE} .ag-campast-n').textContent === 'Eingang'`));
+  check(`${tag}: der Titel nennt die Kamera, die der Film zeigt`, await s.ev(`return r.querySelector('${LIVE} h3').innerText.replace(/\\s+/g,' ').trim() === 'PastVision Eingang'`));
   await s.sim("window.__camFetches = []");
   for (let k = 0; k < 3; k += 1) await s.tap(`${LIVE} [data-film-act="next"]`);
   t = await settled(s, ALL);
@@ -57,14 +57,14 @@ await Promise.all([false, true].map(async (mobile) => {
   const [y, before] = [await spot(), (await tiles(s)).big];
   await s.tap(`${LIVE} .ag-camth[data-id="camera.garten"]`);
   t = await tiles(s);
-  check(`${tag}: eine andere antippen: das grosse Bild zeigt sie, zum selben Zeitpunkt, und läuft weiter`, t.cam === "camera.garten" && t.big >= before && t.big - before <= 2000 && await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('[data-film-act="play"]').classList.contains('ag-running') && d.querySelector('.ag-campast-n').textContent === 'Garten' && d.querySelector('.ag-camth.on').dataset.id === 'camera.garten' && d.querySelectorAll('.ag-camth.on').length === 1`), J([before, t]));
-  check(`${tag}: auch das Live-Bild und der Titel wechseln`, await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('h3').textContent.trim() === 'Garten' && d.querySelector('.big').dataset.camBox === 'camera.garten'`));
+  check(`${tag}: eine andere antippen: das grosse Bild zeigt sie, zum selben Zeitpunkt, und läuft weiter`, t.cam === "camera.garten" && t.big >= before && t.big - before <= 2000 && await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('[data-film-act="play"]').classList.contains('ag-running') && d.querySelector('.ag-camth.on').dataset.id === 'camera.garten' && d.querySelectorAll('.ag-camth.on').length === 1`), J([before, t]));
+  check(`${tag}: der Titel wechselt mit, ein Live-Bild gibt es nicht`, await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('h3').innerText.replace(/\\s+/g,' ').trim() === 'PastVision Garten' && !d.querySelector('.big')`));
   check(`${tag}: nichts springt, die kleinen Bilder bleiben dieselben (kein Blitzen)`, Math.abs((await spot()) - y) <= 1 && await s.ev(`return window.__strip === r.querySelector('${LIVE} .ag-camstrip')`), `${y} → ${await spot()}`);
   check(`${tag}: der Ausschnitt bleibt: kein zweites Holen, nichts freigegeben`, (await calls(s, "hold_cameras")).length === 1 && !(await calls(s, "release_camera")).length);
   await s.page.waitForTimeout(700);
   check(`${tag}: danach läuft er wirklich weiter`, (await tiles(s)).big > t.big);
   await s.tap(`${LIVE} [data-film-act="play"]`);
-  check(`${tag}: solange der Film da ist, fragt niemand nach den kleinen Bildern von jetzt, das grosse läuft weiter`, await s.sim("return window.__camFetches.length > 0 && window.__camFetches.every((f) => f.query.startsWith('?after='))"), J((await s.sim("return window.__camFetches")).slice(0, 4)));
+  check(`${tag}: solange der Film da ist, fragt niemand nach einem Bild von jetzt, weder klein noch gross`, await s.sim("return window.__camFetches.length === 0"), J((await s.sim("return window.__camFetches")).slice(0, 4)));
 
   // ----- Herunterladen: immer die gewählte -----
   await s.sim("window.__camFilms = []");
@@ -88,7 +88,7 @@ await Promise.all([false, true].map(async (mobile) => {
   t = await settled(s, ["eingang", "garten", "flur"]);
   check(`${tag}: sobald sie lief, ist ihr Bild da`, t.big === -9000 && same(t, ["eingang", "garten", "flur"]) && t.small.einfahrt === null, J(t));
   await s.tap(`${LIVE} .ag-camth[data-id="camera.einfahrt"]`);
-  check(`${tag}: eine Kamera ohne PastVision: es steht da, warum, und "Neu holen" und "Schliessen" bleiben`, await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('.ag-film.held').textContent.includes('Merkt sich gerade nichts von dieser Kamera.') && [...d.querySelectorAll('.ag-film.held button')].map((b) => b.dataset.filmAct).join() === 'again,close' && !d.querySelector('.ag-film-img')`));
+  check(`${tag}: eine Kamera ohne PastVision: es steht da, warum, und "Neu holen" und "Zum Live-Bild" bleiben`, await s.ev(`const d=r.querySelector('${LIVE}'); return d.querySelector('.ag-film.held').textContent.includes('Merkt sich gerade nichts von dieser Kamera.') && [...d.querySelectorAll('.ag-film.held button')].map((b) => b.dataset.filmAct).join() === 'again' && !!d.querySelector('[data-cam="past-close"]') && !d.querySelector('.ag-film-img')`));
   check(`${tag}: die anderen bleiben, wo sie sind`, same(t = await settled(s, ["eingang", "garten", "flur"]), ["eingang", "garten", "flur"]) && t.big === -9000, J(t));
   await s.tap(`${LIVE} .ag-camth[data-id="camera.garten"]`);
   check(`${tag}: zurück zu einer mit Film: derselbe Zeitpunkt`, (await tiles(s)).big === -9000 && await s.ev(`return r.querySelector('${LIVE} .ag-film-at').textContent.endsWith('−9 s')`));
@@ -96,11 +96,11 @@ await Promise.all([false, true].map(async (mobile) => {
   check(`${tag}: höchstens zwei kleine Bilder laden zugleich`, (await s.ev(`r.host.cameras.pastAt(-4000); return [...r.querySelectorAll('${LIVE} [data-past-box]')].filter((b) => b.__load).length`)) === 2);
 
   // ----- Zu -----
-  await s.tap(`${LIVE} [data-film-act="close"]`);
+  await s.tap(`${LIVE} [data-cam="past-close"]`);
   check(`${tag}: geschlossen: die kleinen Bilder sind wieder die von jetzt, alles ist freigegeben`, await s.waitFor(`const d=r.querySelector('${LIVE}'); return d.querySelectorAll('.ag-camth [data-cam-box] > img:not([hidden])').length === 4 && !d.querySelector('[data-past-box]')`) && (await calls(s, "release_camera")).map((c) => c.hold).join() === "hold1,hold2");
   // Beim Holen die Kamera gewechselt: der Ausschnitt gilt trotzdem, mit der neuen Kamera
   await s.ev(`r.host.cameras.pastGet(); r.host.cameras.openLive('camera.flur'); return 1`);
-  check(`${tag}: während des Holens eine andere gewählt: der Film zeigt sie`, await s.waitFor(`return r.querySelector('${LIVE} .ag-campast-n')?.textContent === 'Flur'`) && (await tiles(s)).cam === "camera.flur");
+  check(`${tag}: während des Holens eine andere gewählt: der Film zeigt sie`, await s.waitFor(`return !!r.querySelector('${LIVE} .ag-film.held') && r.querySelector('${LIVE} h3').innerText.includes('Flur')`) && (await tiles(s)).cam === "camera.flur");
   await s.ev(`r.querySelector('${LIVE}').close()`);
   check(`${tag}: Fenster zu: freigegeben`, await s.waitFor("return !r.host.cameras.past") && (await calls(s, "release_camera")).length === 3);
   check(`${tag}: keine Fehler`, !s.errors.length, s.errors.join("\n"));

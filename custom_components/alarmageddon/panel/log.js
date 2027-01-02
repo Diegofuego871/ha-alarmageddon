@@ -1090,7 +1090,7 @@ export class LogUi {
         <span class="ag-wf-icon k-notify ${alarm ? "" : "ag-inc-early"}">${ic(alarm ? "alert" : "timer", 20)}</span>
         <span class="ag-inc-text"><b>${dot}${esc(title)}</b>
           <span class="ag-t2 ag-small">${txt(system + this._day(record.start))} · ${txt(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
-        <span class="ag-inc-tags">${record.images ? `<span class="ag-tag cam" title="${esc(this.host.cameras._n("camImagesN", record.images))}">${ic("imgs", 14)}${esc(record.images)}</span>` : ""}${tag}</span><span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
+        <span class="ag-inc-tags">${record.images ? `<span class="ag-tag cam" title="${esc(record.films ? this._t("camImagesTitle") : this.host.cameras._n("camImagesN", record.images))}">${ic(record.films ? "pastVision" : "imgs", 14)}${esc(record.films ? this._t("camFilmTag") : record.images)}</span>` : ""}${tag}</span><span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
       ${expanded ? `<div class="ag-inc-body">${this._chart(record, phases)}${this.host.film.slot(record)}${this._sequence(record, phases)}<div class="ag-inc-foot">${this._replayBtn(record)}${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
   }
 

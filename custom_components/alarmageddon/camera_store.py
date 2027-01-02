@@ -72,7 +72,7 @@ _CAMERA = re.compile(r"\A[a-z0-9_]{1,200}\Z")
 _FILE = re.compile(r"\A(-?[0-9]{1,9})\.(jpg|png|webp|gif)\Z")  # mit Minus: vor dem Alarm (PastVision)
 _CLIP = re.compile(r"\A(-?[0-9]{1,9})(?:_([0-9]{1,9})\.(avc|hevc)\.mp4|\.ts)\Z")  # ein Stück Video: Bildgruppe oder fertiger Film
 _TIME = re.compile(r"\A[0-9]{1,13}\Z")  # Millisekunden
-_TMP = "tmp.mp4"  # hier schreibt ffmpeg einen Film, bevor er seinen Namen bekommt
+FILM_TELLS = 5000  # Millisekunden: so lang muss ein Film sein, damit seine Grösse etwas über den Platzbedarf sagt
 # Nie ausführbar, nie geraten (auch wenn jemand die Adresse direkt öffnet), wie die Planbilder
 HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"}
 
@@ -239,7 +239,7 @@ class CameraImages:
     def usage(self) -> dict[str, int]:
         """Für die Schätzung im Panel: die mittlere Grösse eines Bilds und der Arbeitsspeicher, den PastVision höchstens nimmt (für alle Kameras, je Kamera)."""
         sizes = [s.size for s in self._shots() if s.data is None]
-        films = [c for c in self._clips() if c.ext == "mp4" and c.length > 0]
+        films = [c for c in self._clips() if c.ext == "mp4" and c.length >= FILM_TELLS]  # ein Bruchstück sagt nichts: sein Vollbild zählte wie eine ganze Sekunde
         # `video`: Bytes je Sekunde der Filme, die es schon gibt (0: noch keiner); daraus schätzt das Panel den Platz für einen Alarm
         return {"average": round(sum(sizes) / len(sizes)) if sizes else 0, "memory": ring_total(), "ring": CAMERA_RING_MAX,
                 "video": round(sum(c.size for c in films) * 1000 / sum(c.length for c in films)) if films else 0}

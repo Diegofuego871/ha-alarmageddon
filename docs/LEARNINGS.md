@@ -798,6 +798,13 @@ wer nach der Zeit im Strom wählt, bekommt nach einem Stocken alle Bilder nach. 
 dort nehmen, wo sie entsteht (bei der Kamera), nicht wo sie ankommt; ein Raster statt eines Abstands, wenn sich nichts summieren darf. Der Aufbau liegt nicht im Repository (er braucht einen RTSP-Server); neu
 gebaut ist er in einer Stunde: mediamtx, `ffmpeg -re -f lavfi -i testsrc2 … -f rtsp`, ein asyncio-Proxy, und ein Leser mit Pillow. ffmpeg gibt die Zeit je Bild im Format smjpeg mit (12 Byte Kopf je Bild).
 
+## Eine Rate braucht eine Uhr, und ein Anhang ist nicht allein (2.60.0)
+
+(1) Die Schätzung "Rund 21 GB Video je Kamera und Alarm" kam aus Bytes geteilt durch die Zeit im Strom: eine nach einem Abriss angefangene Bildgruppe (Vollbild und ein Bild, 17 ms) ergab 24,7 MB/s, und der gleitende
+Mittelwert brauchte 20 Bildgruppen, um das zu vergessen. Am Messaufbau war die Zahl immer richtig, weil dort nie etwas abriss. Eine Rate gehört über eine Zeitspanne der eigenen Uhr gemessen; und eine Zahl, die der Nutzer
+sieht, gehört auch mit einem Abriss geprüft. (2) Die Bildmeldung trug `entity_id`, damit das iPhone beim langen Drücken live zeigt: gut gemeint, nie am Gerät geprüft (stand als offen in den Regeln), und für den Nutzer ein
+schwarzes Videofenster statt des Bilds. Was eine fremde App aus einem Feld macht, steht in ihrem Quelltext (`home-assistant/iOS`): nachlesen, bevor ein Feld dazukommt.
+
 ## Kopieren statt dekodieren, und was ffmpeg dabei verschweigt (2.59.0)
 
 Der Mitschnitt (`camera_tape.py`) kam aus einer Messung, nicht aus einer Idee: alles dekodieren rund 20 % eines Kerns, unverändert kopieren fast nichts. Was sich erst am Messaufbau zeigte: (1) **Ein dauernder

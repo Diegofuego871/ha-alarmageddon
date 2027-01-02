@@ -18,6 +18,12 @@ JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 60
 ENTRANCE, HALL = "camera.eingang", "camera.flur"
 
 
+def camera_in(message: dict[str, Any]) -> str:
+    """Von welcher Kamera ist diese Bildmeldung? Das sagt ihr Titel: eine Entität nennt sie nie (sonst öffnet das iPhone den Stream statt des Bilds)."""
+    assert "entity_id" not in message["data"]
+    return {"Eingang": ENTRANCE, "Flur": HALL}[message["title"].split()[-1]]
+
+
 class FakeCamera(Camera):
     """Eine Kamera mit wählbarem Verhalten: liefert ein Bild, keines, einen Fehler oder hängt (auch nach einem Abbruch)."""
 
