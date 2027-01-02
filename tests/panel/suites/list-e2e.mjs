@@ -57,7 +57,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Hinweis, für welches Gerät die Ansicht gilt`, await s.ev(`return r.querySelector('#ag-view').innerText.includes('${mobile ? (lang === "de" ? "Handy" : "phone") : (lang === "de" ? "Desktop" : "desktop")}')`));
     const hide = mobile ? "signal" : "firmware";
     const hideRe = mobile ? /empfang|signal/i : /firmware/i;
-    check(`${tag}: Fenster "Ansicht": Sortierfeld so hoch wie die Auswahlleisten`, await s.ev("const q=r.querySelector('#ag-view select[data-list=\"vsort\"]').getBoundingClientRect().height; return q >= 40 && Math.abs(q - r.querySelector('#ag-view .ag-seg').getBoundingClientRect().height) <= 8"));
+    check(`${tag}: Fenster "Ansicht": Sortierfeld so hoch wie die einzeilige Auswahlleiste darunter (die Leisten mit vier Einträgen stehen am Handy 2 × 2, seit 2.54.0 auch "Darstellung")`, await s.ev("const h=(x) => r.querySelector('#ag-view ' + x).getBoundingClientRect().height; const q=h('select[data-list=\"vsort\"]'); return q >= 40 && Math.abs(q - h('[data-seg=\"view-dir\"]')) <= 8 && Math.abs(h('[data-seg=\"view-layout\"]') - h('[data-seg=\"view-group\"]')) <= 1"));
     // Scrollposition des Fensters "Ansicht": ein Klick auf einen Schalter darf sie nicht ändern
     await s.ev(`const b=r.querySelector('#ag-view .ag-dlg-body'); b.scrollTop = 90; r.querySelector('#ag-view [data-list="col"][data-key="${hide}"]').scrollIntoView({ block: 'center' });`);
     const before = await s.ev("return Math.round(r.querySelector('#ag-view .ag-dlg-body').scrollTop)");

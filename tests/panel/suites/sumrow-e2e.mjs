@@ -121,6 +121,7 @@ const HALF = `const box = arg ? r.querySelector(arg) : r.querySelector('.ag-view
     if (Math.abs(b[0].r.left - w.left) > 1 || b.some((x) => Math.abs(x.r.width - half) > 1 || !x.fits || x.r.height < 38) || (b.length === 2 && (Math.abs(b[0].r.top - b[1].r.top) > 1 || Math.abs(b[0].r.height - b[1].r.height) > 1))) bad.push(b.map((x) => x.t + ' ' + Math.round(x.r.width) + '/' + Math.round(half) + ' x ' + Math.round(x.r.height) + (x.fits ? '' : ' ragt hinaus'))); }
   const wide = [...box.querySelectorAll('.ag-card .ag-btn')].filter((e) => vis(e) && !e.closest('dialog') && e.getBoundingClientRect().width > e.closest('.ag-card').clientWidth * 0.56).map((e) => e.textContent.trim());
   return { rows, single, bad, wide }`;
+// Mindestens fünf Zeilen mit nur einem Knopf: "Kameras" hat seit 2.54.0 auch ohne Kamera zwei ("Hinzufügen", "Einstellungen"), vorher waren es dort sechs
 for (const [lang, width, query] of [["de", 390, ""], ["de", 488, ""], ["de", 488, "&cams=1&sounds=1&groups=sample&hc=sample"], ["de", 320, "&cams=1"], ["en", 390, "&cams=1"], ["fr", 390, "&cams=1"], ["it", 390, "&cams=1"], ["es", 390, "&cams=1"], ["ru", 390, "&cams=1"]]) {
   for (const sub of ["system", "notify"]) {
     const s = await open(browser, { mobile: true, lang, tab: "config", prefs: { sub }, query, size: { width, height: 844 } });
@@ -128,7 +129,7 @@ for (const [lang, width, query] of [["de", 390, ""], ["de", 488, ""], ["de", 488
     await s.page.waitForTimeout(400);
     const m = await s.ev(HALF, "");
     check(`${lang}/Handy ${width} px${query ? " (gefüllt)" : ""}: ${sub}: jeder Knopf genau die halbe Zeile, linksbündig, auch ein einzelner; keiner breiter`,
-      m.rows >= (sub === "system" ? 12 : 1) && (sub !== "system" || m.single >= (query ? 5 : 6)) && !m.bad.length && !m.wide.length, JSON.stringify(m));
+      m.rows >= (sub === "system" ? 12 : 1) && (sub !== "system" || m.single >= 5) && !m.bad.length && !m.wide.length, JSON.stringify(m));
     await s.ctx.close();
   }
 }
