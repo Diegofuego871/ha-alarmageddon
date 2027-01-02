@@ -95,5 +95,31 @@ for (const [late, known, tabs, shown] of [[0, ["camera.flur", "camera.eingang"],
   await s.page.close();
 }
 
+// Rechtzeitig deaktiviert, und der Film bleibt trotzdem (2.57.0, Wunsch des Nutzers 2027-01-02: "bereits bei einem Voralarm … dort möchte ich das PastVision
+// auch schon haben"): das Ereignis "Kein Alarm, rechtzeitig deaktiviert" trägt seinen Film, mit der Zeit davor und der Eingangsverzögerung, ohne Phase "Alarm"
+{
+  const s = await open(browser, { mobile: true, query: "&cams=1" });
+  await s.sim(`const start = Date.now() - 20 * 60e3, at = (x) => new Date(start + x * 1000).toISOString(), id = at(0);
+    window.__camStore[id] = { "camera.eingang": Array.from({ length: 43 }, (_x, i) => (i - 30) * 1000), "camera.flur": Array.from({ length: 43 }, (_x, i) => (i - 30) * 1000) };
+    window.__moreRecordings = [{ id, start: at(0), end: at(12), ended_by: "Leo", mode: "away", sensor: "binary_sensor.haustuer", entries: [
+      { t: at(0), kind: "sensor", sensor: "binary_sensor.haustuer", to: "on" }, { t: at(0.2), kind: "state", state: "pending", sensor: "binary_sensor.haustuer" }, { t: at(12), kind: "state", state: "disarmed", by: "Leo" }] }];
+    window.__entryOnly = id; return 1`);
+  await s.tap('[data-tab="log"]');
+  const INC = ".ag-inc:has(.ag-tag.cam)";
+  await s.waitFor(`return [...r.querySelectorAll('${INC}')].some((x) => x.textContent.includes('Kein Alarm, rechtzeitig deaktiviert'))`);
+  const nth = await s.ev(`return [...r.querySelectorAll('.ag-inc')].findIndex((x) => x.textContent.includes('Kein Alarm, rechtzeitig deaktiviert') && x.querySelector('.ag-tag.cam'))`);
+  check("Voralarm: das Ereignis \"Kein Alarm, rechtzeitig deaktiviert\" nennt die Zahl seiner Bilder", nth >= 0 && await s.ev(`return r.querySelectorAll('.ag-inc')[${nth}].querySelector('.ag-tag.cam').textContent.trim() === '86'`));
+  await s.ev(`r.querySelectorAll('.ag-inc')[${nth}].querySelector('.ag-inc-head').click(); return 1`);
+  const F = `r.querySelectorAll('.ag-inc')[${nth}].querySelector('.ag-film')`;
+  check("Voralarm: aufgeklappt läuft der Film, er beginnt mit dem Anfang der Eingangsverzögerung, die Zeit davor ist da", await s.waitFor(`const f=${F}; return !!f?.querySelector('.ag-film-range') && Number(f.querySelector('.ag-film-range').value) === 30 && f.querySelector('.ag-film-at').textContent.endsWith('+0 s') && f.querySelector('.ag-film-n').textContent === 'Bild 31 von 43'`));
+  check("Voralarm: der Schieber trägt PastVision und die Eingangsverzögerung, nie die Farbe des Alarms", await s.ev(`const t=${F}.querySelector('.ag-film-range').style.getPropertyValue('--track'); return t.includes('--ag-film-past') && t.includes('--ag-film-entry') && !t.includes('--ag-film-main') && t.indexOf('past') < t.indexOf('entry')`));
+  await s.ev(`${F}.querySelector('.ag-film-th:last-child').click(); return 1`);
+  await s.waitFor(`return Number(${F}.querySelector('.ag-film-range').value) === 42`);
+  await s.ev(`${F}.querySelector('[data-film-act="prev"]').click(); return 1`);
+  check("Voralarm: ein Bild kurz vor dem Deaktivieren trägt die Marke der Eingangsverzögerung", await s.waitFor(`const f=${F}; return Number(f.querySelector('.ag-film-range').value) === 41 && f.querySelector('.ag-film-ph').textContent.trim() === 'Eingangsverzögerung'`), await s.ev(`return ${F}.querySelector('.ag-film-ph').textContent.trim()`));
+  check("Voralarm: keine Fehler", !s.errors.length, s.errors.join(" | "));
+  await s.page.close();
+}
+
 await browser.close();
 done();

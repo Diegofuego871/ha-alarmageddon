@@ -991,6 +991,28 @@ async def test_disarmed_in_time_leaves_nothing_of_the_seconds_before(hass: HomeA
     assert entry.runtime_data.cameras.vision.turning(HALL)  # PastVision dreht weiter
 
 
+async def test_disarmed_in_time_keeps_the_seconds_before_when_asked(hass: HomeAssistant) -> None:
+    """Mit "Film behalten, wenn rechtzeitig deaktiviert wird" (2.57.0, Wunsch des Nutzers 2027-01-02) bleibt auch die Zeit davor, genau wie eingestellt."""
+    await add_cameras(hass)
+    entry = await setup_cameras(hass, settings={"past_seconds": 30, "keep_entry": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    past(entry)
+    await run_for(0.2)
+    await call(hass, "alarm_arm_away")
+    hass.states.async_set(FRONT_DOOR, "on")
+    await settle(hass)
+    await run_for(0.1)
+    images = hass.data[DATA_CAMERA_IMAGES]
+    record = entry.runtime_data.recorder.current["id"]
+    assert images.count(entry.entry_id, record) > 3 and not images.dir.exists()
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    await run_for(0.05, lambda: not images.running)
+    found = times(hass, entry)
+    assert found[0] < -100 and found == sorted(found) and len([ms for ms in found if ms < 0]) > 3 and len([ms for ms in found if ms >= 0]) > 1
+    assert all(s.data is None for s in images.listing(entry.entry_id, record)["flur"]) and images.dir.exists()
+    assert entry.runtime_data.cameras.vision.turning(HALL)  # PastVision dreht weiter
+
+
 async def test_only_while_armed(hass: HomeAssistant) -> None:
     fakes = await add_cameras(hass)
     entry = await setup_cameras(hass, settings={"past_seconds": 30, "past_always": False})

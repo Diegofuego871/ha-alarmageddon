@@ -7,7 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.57.0] - 2027-01-02
+
+Der Film einer Eingangsverzögerung kann bleiben, auch wenn du rechtzeitig deaktivierst.
+
+### Hinzugefügt
+
+- **Film behalten, wenn rechtzeitig deaktiviert wird:** neuer Schalter unter Konfiguration › Anlage › Kameras › Einstellungen, gleich unter "Schon ab der Eingangsverzögerung", standardmässig aus. Eingeschaltet behält das Ereignis "Kein Alarm, rechtzeitig deaktiviert" im Protokoll seinen Film: die Zeit davor (PastVision, wie eingestellt) und die Eingangsverzögerung. Bedenke: so wird jedes Heimkommen mit Eingangsverzögerung gespeichert.
+
+### Geändert
+
+- **Voller Speicherplatz:** Filme von Eingangsverzögerungen, aus denen kein Alarm wurde, fallen zuerst weg, der älteste zuerst. Erst wenn keiner mehr da ist, weichen die Filme der ältesten Alarme. Häufiges Heimkommen verdrängt so nie den Film eines echten Alarms.
+
 ## [2.56.1] - 2027-01-02
+
+Nicht veröffentlicht; enthalten in 2.57.0.
 
 ### Behoben
 
@@ -5038,7 +5052,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.56.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.1
+[2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0

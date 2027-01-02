@@ -406,7 +406,7 @@ export class CamerasUi {
   // "Wie lang wird der Film?": nur der Text dazu, zum Aufklappen; offen bleibt es auch beim Neuzeichnen. `films`: so viele passen in die Obergrenze
   _filmHtml(c, films, max) {
     const t = (k, v) => this._t(k, v);
-    const text = [c.past_seconds && t("camFilmBefore"), c.past_seconds && c.from_entry && t("camFilmEntry"), t("camFilmAfter"), t("camFilmSpace", { max, films: this._n("camFilms", Math.max(1, films)) })].filter(Boolean).join("\n");
+    const text = [c.past_seconds && t("camFilmBefore"), c.past_seconds && c.from_entry && `${t("camFilmEntry")}${c.keep_entry ? ` ${t("camFilmKept")}` : ""}`, t("camFilmAfter"), t("camFilmSpace", { max, films: this._n("camFilms", Math.max(1, films)) })].filter(Boolean).join("\n");
     return `<details class="ag-st-about ag-camfilm" ${this.filmOpen ? "open" : ""}><summary data-cam="film-about">${ic("info", 16)}<span>${esc(t("camFilmAbout"))}</span></summary>${bkAboutBody(text)}</details>`;
   }
 
@@ -444,7 +444,9 @@ export class CamerasUi {
     // Einstellungen gehören zusammen"; 2.50.0 und 2.51.0 waren es zwei Teile, "Aufnahme" und "Speicher")
     const past = this._lineHtml(c, select) + opts(seg("every", t("camEvery"), CAM_CHOICES.every.map((v) => [v, sec(v)])),
       c.past_seconds && seg("past_always", t("camPastWhen"), [[true, t("camPastAlways"), ["shieldOff", "shield"]], [false, t("camPastArmed"), "shield"]]))
-      + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(t("camEntryHint"))}</small></div></div>`
+      + `<div class="ag-camsub" data-cam-row="from_entry">${tog("from_entry", t("camEntry"))}<div><b>${esc(t("camEntry"))}</b><small>${txt(`${t("camEntryHint")}${c.keep_entry ? "" : ` ${t("camEntryGone")}`}`)}</small></div></div>`
+      // Auch behalten, wenn rechtzeitig deaktiviert wird (2.57.0, Wunsch und Entscheid des Nutzers 2027-01-02, Standard aus): nur mit Bildern ab der Eingangsverzögerung
+      + (c.from_entry ? `<div class="ag-camsub" data-cam-row="keep_entry">${tog("keep_entry", t("camKeepEntry"))}<div><b>${esc(t("camKeepEntry"))}</b><small>${txt(t("camKeepEntryHint"))}</small></div></div>` : "")
       + opts(sel("keep_days", t("camKeep"), (v) => (v === 365 ? long(1, "year") : long(v, "day"))), sel("max_mb", t("camSpace"), (v) => mb(v * 1048576)))
       + note(films < 1 ? "alert" : "disk", `${t("camNote", { count, size: mb(count * size), used: used ? mb(used) : "0 MB", max: mb(max) })}${films < 1 ? ` ${t("camNoteFull")}` : ""}`)
       + (c.past_seconds ? note("chip", `${t("camPastNote", { size: mb(Math.min(images * LARGE, room)) })}${tight ? ` ${t(tight)}` : ""}`) : "")

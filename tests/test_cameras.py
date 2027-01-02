@@ -162,6 +162,82 @@ async def test_images_of_the_entry_delay_disappear_when_disarmed_in_time(hass: H
     assert entry.runtime_data.recorder.public()[0]["images"] == 0
 
 
+async def disarmed_in_time(hass: HomeAssistant, entry) -> tuple[str, tuple[str, str]]:
+    """Die Haustür löst die Eingangsverzögerung aus, danach wird rechtzeitig deaktiviert. Zurück: der Alarm und sein Schlüssel in der Ablage."""
+    await alarm(hass, FRONT_DOOR)
+    assert state(hass) == AlarmControlPanelState.PENDING
+    await run_for()
+    record = entry.runtime_data.recorder.current["id"]
+    key = (entry.entry_id, camera_store.record_key(record))
+    assert shots(hass, entry, record)["eingang"] >= 3 and files(hass) == []  # bis hierher nur im Speicher
+    await call(hass, "alarm_disarm")
+    await run_for(0.05, lambda: key not in images(hass).running)
+    return record, key
+
+
+async def test_disarmed_in_time_keeps_the_film_when_asked(hass: HomeAssistant, phone) -> None:
+    """
+    Wunsch des Nutzers 2027-01-02: "bereits bei einem Voralarm … dort möchte ich das PastVision auch schon haben". Mit dem Schalter bleibt der Film einer
+    Eingangsverzögerung, auch wenn rechtzeitig deaktiviert wird: auf dem Datenträger, im Protokoll gezählt, und danach kommt kein Bild mehr dazu.
+    """
+    fakes = await add_cameras(hass)
+    entry = await setup_cameras(hass, push={}, settings={"keep_entry": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    record, key = await disarmed_in_time(hass, entry)
+    kept = images(hass).listing(entry.entry_id, record)
+    assert kept["eingang"] and all(s.data is None for found in kept.values() for s in found)
+    assert len(files(hass)) == sum(len(found) for found in kept.values()) >= 3
+    assert entry.runtime_data.recorder.public()[0]["images"] == len(files(hass))
+    assert key in images(hass).entry_only and not pictures(phone)
+    await run_for(0.05)
+    count, calls = len(files(hass)), fakes[ENTRANCE].calls
+    await run_for()
+    assert len(files(hass)) == count and fakes[ENTRANCE].calls == calls
+
+
+async def test_without_images_from_the_entry_delay_there_is_nothing_to_keep(hass: HomeAssistant) -> None:
+    """Der Schalter gilt "genau wie eingestellt": ohne "Schon ab der Eingangsverzögerung" nimmt dort keine Kamera auf, also bleibt auch nichts."""
+    fakes = await add_cameras(hass)
+    await setup_cameras(hass, settings={"from_entry": False, "keep_entry": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    await alarm(hass, FRONT_DOOR)
+    await run_for()
+    await call(hass, "alarm_disarm")
+    await run_for()
+    assert files(hass) == [] and images(hass).index == {} and not fakes[ENTRANCE].calls and not images(hass).entry_only
+
+
+async def test_the_kept_film_is_not_cleared_away_while_it_is_written(hass: HomeAssistant) -> None:
+    """
+    Die Obergrenze räumt zuerst die Filme der Eingangsverzögerungen weg. Der Film, der gerade auf den Datenträger kommt, gilt so lange als laufend: was Platz
+    hat, bleibt, statt dass er sich selbst wegräumt.
+    """
+    await add_cameras(hass)
+    entry = await setup_cameras(hass, settings={"keep_entry": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    size = len(JPEG) + 4  # ein Bild der nachgebauten Kamera
+    images(hass).limits[entry.entry_id] = 3 * size
+    _record, key = await disarmed_in_time(hass, entry)
+    assert len(files(hass)) == 3 and key in images(hass).entry_only and key not in images(hass).running
+
+
+async def test_after_a_restart_the_log_tells_which_films_never_triggered(hass: HomeAssistant) -> None:
+    """Die Ablage kennt nur Ordner und Bilder. Welcher Film zu einer Eingangsverzögerung ohne Alarm gehört (und zuerst Platz macht), steht im Protokoll."""
+    await add_cameras(hass)
+    entry = await setup_cameras(hass, settings={"keep_entry": True}, entry_delay_away=30, entry_sensors=[FRONT_DOOR])
+    _record, key = await disarmed_in_time(hass, entry)
+    hass.states.async_set(FRONT_DOOR, "off")
+    await settle(hass)
+    await alarm(hass, WINDOW)  # danach ein echter Alarm
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    await run_for()
+    real = (entry.entry_id, camera_store.record_key(entry.runtime_data.recorder.current["id"]))
+    await call(hass, "alarm_disarm")
+    await run_for(0.05)
+    assert images(hass).entry_only == {key} and real[1] in images(hass).index[entry.entry_id]
+    images(hass).entry_only.clear()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert images(hass).entry_only == {key}
+
+
 async def test_images_of_the_entry_delay_stay_when_the_alarm_goes_off(hass: HomeAssistant, phone) -> None:
     """Löst der Alarm aus, kommen die Bilder der Eingangsverzögerung auf den Datenträger und das Bild geht hinaus."""
     await add_cameras(hass)

@@ -33,7 +33,7 @@ window.__camSim = ({ params, states, iso, now }) => {
       registry[id] = { entity_id: id, area_id: AREAS[id] };
     }
   }
-  const DEFAULTS = { every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
+  const DEFAULTS = { every: 1, seconds: 120, keep_days: 30, max_mb: 500, from_entry: true, keep_entry: false, check: true, check_minutes: 60, fails: 3, past: true, past_always: true, past_seconds: 30 };
   for (const sys of window.__systems) {
     sys.camera_settings = { ...DEFAULTS, ...(sys.camera_settings || {}) };
     sys.cameras = sys.entry_id === "e_haus" && on === "1" ? [

@@ -7,7 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.57.0] - 2027-01-02
+
+The film of an entry delay can stay, even when you disarm in time.
+
+### Added
+
+- **Keep the film when disarmed in time:** new switch under Configuration › Alarm system › Cameras › Settings, right below "From the entry delay on", off by default. Turned on, the event "No alarm, disarmed in time" in the log keeps its film: the time before it (PastVision, as set) and the entry delay. Keep in mind that every coming home with an entry delay is saved this way.
+
+### Changed
+
+- **Full storage space:** films of entry delays that never became an alarm are removed first, the oldest first. Only when none of them is left do the films of the oldest alarms go. Frequent coming home therefore never pushes out the film of a real alarm.
+
 ## [2.56.1] - 2027-01-02
+
+Not released; included in 2.57.0.
 
 ### Fixed
 
@@ -5038,7 +5052,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.56.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.1
+[2.57.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.57.0
 [2.56.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.56.0
 [2.54.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.54.0
 [2.53.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.53.0

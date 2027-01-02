@@ -105,6 +105,28 @@ async def test_the_limit_drops_the_oldest_alarm_never_the_running_one(hass: Home
     assert store.count("anlage1", latest) == 1
 
 
+async def test_films_of_an_entry_delay_give_way_before_those_of_alarms(hass: HomeAssistant) -> None:
+    """
+    Entscheid des Nutzers 2027-01-02: wird der Platz knapp, fallen zuerst die Filme der Eingangsverzögerungen weg, die nie auslösten (der älteste zuerst), auch
+    wenn ein Alarm älter ist. Häufiges Heimkommen verdrängt so nie den Film eines echten Alarms, solange es noch einen anderen gibt.
+    """
+    await setup_cameras(hass, cameras=[])
+    store = await store_of(hass)
+    store.limits["anlage1"] = 3 * len(JPEG)
+    old_alarm, home_early, home_late = record_id(5), record_id(2), record_id(1)
+    for record in (old_alarm, home_early, home_late):
+        assert await store.async_add("anlage1", record, HALL, 0, JPEG)
+    store.entry_only |= {("anlage1", cs.record_key(record)) for record in (home_early, home_late)}
+    assert await store.async_add("anlage1", record_id(), HALL, 0, JPEG)
+    assert [store.count("anlage1", record) for record in (old_alarm, home_early, home_late)] == [1, 0, 1]
+    assert store.entry_only == {("anlage1", cs.record_key(home_late))}  # was weg ist, steht auch nicht mehr in der Liste
+    assert await store.async_add("anlage1", record_id(), HALL, 0, JPEG)
+    assert [store.count("anlage1", record) for record in (old_alarm, home_late)] == [1, 0]
+    # Erst wenn keine mehr da ist, macht der älteste Alarm Platz
+    assert await store.async_add("anlage1", record_id(), HALL, 0, JPEG)
+    assert store.count("anlage1", old_alarm) == 0
+
+
 async def test_a_smaller_limit_counts_at_once(hass: HomeAssistant) -> None:
     """Der Nutzer stellt weniger Speicherplatz ein (2.49.0): beim Laden gehen die ältesten Alarme, nicht erst beim nächsten Alarm."""
     await setup_cameras(hass, cameras=[])

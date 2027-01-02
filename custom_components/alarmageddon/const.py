@@ -85,9 +85,11 @@ CAMERA_CHOICES: Final = {
     "max_mb": (250, 500, 1024, 2048, 5120, 10240),
     "check_minutes": (15, 30, 60, 180, 360, 720, 1440), "fails": (1, 2, 3, 5, 10),
 }
-CAMERA_SWITCHES: Final = ("from_entry", "check", "past", "past_always")  # "past": PastVision speichert jeden Alarm (bis 2.49.0 mit eigenem Schalter "save")
+# "past": PastVision speichert jeden Alarm (bis 2.49.0 mit eigenem Schalter "save"). "keep_entry" (2.57.0, Wunsch und Entscheid des Nutzers 2027-01-02): der Film
+# bleibt auch, wenn während der Eingangsverzögerung rechtzeitig deaktiviert wird; Standard aus, weil so jedes Heimkommen gespeichert wird
+CAMERA_SWITCHES: Final = ("from_entry", "keep_entry", "check", "past", "past_always")
 DEFAULT_CAMERA_SETTINGS: Final = {
-    "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True,
+    "every": 1, "seconds": 120, "keep_days": 30, "max_mb": 500, "from_entry": True, "keep_entry": False,
     "check": True, "check_minutes": 60, "fails": 3, "past": True, "past_always": True, "past_seconds": 30,
 }
 # Aktion "Kamerabilder ans Handy" (2.51.0, Vorgabe des Nutzers 2027-01-01; bis 2.50.0 eine Einstellung der Kameras): Schritt `camera` in jeder Liste der
@@ -185,7 +187,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 634  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 635  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

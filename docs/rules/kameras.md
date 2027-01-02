@@ -29,6 +29,11 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   `past_seconds` 0 heisst "Vor dem Alarm: nichts". Eine Kamera, bei der PastVision einzeln aus ist (Batterie), nimmt ab dem Alarm auf. Alte Einstellungen und Backups übersetzt
   `schemas.camera_settings_from_2_49`: Speichern aus wird PastVision aus, nur Speichern an wird PastVision an mit 0 Sekunden.
   Grenzen `CAMERA_RING_MAX` je Kamera und `CAMERA_RING_TOTAL` für alle. Standard: an, "Immer", 30 Sekunden, ein Bild je Sekunde.
+- **Film behalten, wenn rechtzeitig deaktiviert wird (`keep_entry`, seit 2.57.0, Wunsch des Nutzers 2027-01-02: "bereits bei einem Voralarm … dort möchte ich das PastVision auch schon haben, genau wie es eingestellt ist"; seine
+  Entscheide: ein Schalter, **Standard aus**, und ist der Speicher voll, fallen diese Filme zuerst weg):** Ausnahme zu "wer in der Eingangsverzögerung deaktiviert, hinterlässt nichts". Nur mit dem Schalter kommen beim Deaktivieren die Zeit
+  davor und die Eingangsverzögerung auf den Datenträger (`cameras._end_run`, `_store_entry`); bis sie geschrieben sind, gilt der Alarm als laufend. Ohne "Schon ab der Eingangsverzögerung" nimmt dort keine Kamera auf, also bleibt auch
+  nichts. Der Standard bleibt aus: sonst würde nach einem Update jedes Heimkommen gespeichert, ohne dass jemand es gewählt hat. Welche Filme nie auslösten, führt `CameraImages.entry_only` (nach jedem Laden aus dem Protokoll,
+  `_mark_entry_only`); `camera_store._old` nennt sie vor den Alarmen. Ein neuer Weg, Bilder ohne Alarm zu behalten, braucht ebenso einen Schalter mit Standard aus.
 - **Bis zu 5 Minuten zurück (seit 2.49.0, Wunsch des Nutzers 2027-01-01, Stufen 10 s, 30 s, 1, 2, 3, 5 Minuten):** wird der Speicher knapp, fällt nie Zeit weg, sondern es
   gibt von früher weniger Bilder (`_thin`), die letzten Sekunden bleiben dicht. Alle Kameras zusammen nehmen nie mehr als ein Achtel des Arbeitsspeichers
   (`camera_store.ring_total`): Home Assistant darf nie am Speicher scheitern, sonst gibt es gar keinen Alarm. Das Panel nennt die Grenze, sobald sie greift.
@@ -137,6 +142,8 @@ Arbeit an diesem Thema ganz lesen; die Vorgaben im Kern (`CLAUDE.md`) gelten dan
   Suiten `cameras-e2e.mjs`, `camsort-e2e.mjs`, `camaction-e2e.mjs`, `camfilm-e2e.mjs`, `camlive-e2e.mjs` und `campast-e2e.mjs`, Nachbau `tests/panel/sim/cameras.js` (`&cams=1`, `&cams=new`).
 - In diesen Tests nie die Zeit einfrieren, während ein Rad dreht: es läuft auf der Uhr der Ereignisschleife.
 - Bild in Bild prüft die Suite mit echtem WebRTC im Nachbau (`window.__camStream`, `window.__camRtc`) und echtem `requestPictureInPicture`, HLS und Safari nicht.
+- Film einer Eingangsverzögerung ohne Alarm: Tests `test_cameras.py -k "disarmed_in_time or while_it_is_written or after_a_restart"`, `test_camera_store.py -k give_way_before`, Zeilen "Film der Eingangsverzögerung (2.57.0)", Suiten
+  `cameras-e2e.mjs` (Schalter) und `camfilm-e2e.mjs` (Film am Ereignis "Kein Alarm, rechtzeitig deaktiviert").
 - Nicht an echten Kameras geprüft (Stand 2.56.0): der neue Takt des Films (nur am Messaufbau mit ffmpeg 6.1), Kameras mit unbrauchbarer Uhr, Kameras mit nur einer Verbindung, die Last beim Dekodieren hoch aufgelöster Ströme auf kleinen Rechnern.
 - Nicht am echten Gerät geprüft (Stand 2.51.0): Bild in Bild auf dem iPhone (in Alarmageddon, länger als fünf Minuten im Hintergrund, gesperrter Bildschirm, zurück in die App), der Zoom mit zwei Fingern auf
   dem iPhone, der Fokusrahmen der Textfelder; dazu Herunterladen von Bild und Film in der Companion App, die Dauer der Umwandlung auf einem kleinen Rechner, das gedrehte Vollbild auf dem iPhone,

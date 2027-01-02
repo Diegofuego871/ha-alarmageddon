@@ -137,6 +137,8 @@ class CameraImages:
         self.on_change: dict[str, Callable[[], None]] = {}
         self.limits: dict[str, int] = {}  # Obergrenze je Anlage in Bytes (Einstellung "max_mb"); ohne Eintrag der Standard
         self.running: set[tuple[str, str]] = set()  # laufende Alarme: sie räumt die Obergrenze nie weg
+        # Filme einer Eingangsverzögerung, die nie auslöste (2.57.0): wird der Platz knapp, fallen sie vor denen der Alarme weg (cameras.py führt die Liste)
+        self.entry_only: set[tuple[str, str]] = set()
         self.fetching: dict[str, asyncio.Task] = {}  # laufende Anfrage je Kamera, für alle Anlagen gemeinsam (cameras.py)
         self._mutex = threading.Lock()  # eine Dateiaktion nach der anderen: nie ein Bild nach dem Löschen seines Alarms
         self._dropped: set[tuple[str, str]] = set()
@@ -256,9 +258,13 @@ class CameraImages:
         return missing == 0
 
     def _old(self, entry_id: str) -> list[tuple[str, int]]:
-        """Die Alarme einer Anlage mit ihrer Grösse, der älteste zuerst, nie ein laufender."""
+        """
+        Die Alarme einer Anlage mit ihrer Grösse, in der Reihenfolge, in der sie Platz machen: zuerst die Eingangsverzögerungen, die nie auslösten (2.57.0,
+        Entscheid des Nutzers: häufiges Heimkommen verdrängt nie den Film eines echten Alarms), dann die Alarme; je der älteste zuerst, nie ein laufender.
+        """
         records = self.index.get(entry_id, {})
-        return [(key, sum(s.size for shots in records[key].values() for s in shots if s.data is None)) for key in sorted(records) if (entry_id, key) not in self.running]
+        keys = sorted(records, key=lambda key: ((entry_id, key) not in self.entry_only, key))
+        return [(key, sum(s.size for shots in records[key].values() for s in shots if s.data is None)) for key in keys if (entry_id, key) not in self.running]
 
     def _write(self, entry_id: str, key: str, name: str, file: str, data: bytes) -> int:
         """0: geschrieben, -1: nicht (gelöscht oder ein Fehler), sonst so viele Bytes fehlen auf dem Datenträger."""
@@ -312,6 +318,7 @@ class CameraImages:
             (done := self.hass.loop.create_future()).set_result(None)
             return done
         self._dropped.add((entry_id, key))
+        self.entry_only.discard((entry_id, key))
         cameras = self.index.get(entry_id, {}).pop(key, None)
         if not self.index.get(entry_id):
             self.index.pop(entry_id, None)

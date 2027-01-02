@@ -252,6 +252,7 @@ class CameraEngine:
             self._recorder.on_removed = lambda record_id: self.images.async_drop_recording(entry_id, record_id)
             self.images.on_change[entry_id] = self._recorder.images_changed
             self.prune()
+            self._mark_entry_only()
         running = self._ctl.state in _RUNNING and self._recorder is not None and self._recorder.current
         self.images.async_drop_memory(entry_id, record_key(running.get("id")) if running else None)
         if not self.cameras:
@@ -298,6 +299,20 @@ class CameraEngine:
         if self._recorder is not None and self._recorder.loaded:
             known = {str(r.get("id")) for r in self._recorder.recordings}
             self.images.async_prune(self.entry.entry_id, known, self.settings["keep_days"], dt_util.utcnow())
+
+    @callback
+    def _mark_entry_only(self) -> None:
+        """
+        Welche Filme gehören zu einer Eingangsverzögerung, die nie auslöste? Sie machen zuerst Platz (camera_store._old). Die Ablage kennt nur Ordner und Bilder,
+        darum nach jedem Laden aus dem Protokoll; ohne lesbares Protokoll gilt nur das Alter.
+        """
+        if self._recorder is None or not self._recorder.loaded:
+            return
+        for record in self._recorder.recordings:
+            entries = record.get("entries") or []
+            triggered = any(isinstance(e, dict) and e.get("kind") == "state" and e.get("state") == AlarmControlPanelState.TRIGGERED for e in entries)
+            if record.get("end") is not None and not triggered and (key := record_key(record.get("id"))):
+                self.images.entry_only.add((self.entry.entry_id, key))
 
     # ----- PastVision -----
 
@@ -417,7 +432,10 @@ class CameraEngine:
 
     @callback
     def _end_run(self, unloading: bool = False) -> None:
-        """Der Alarm ist vorbei (oder die Anlage entlädt): kein Bild mehr. Hat er nie ausgelöst, verschwinden seine Bilder (sie liegen nur im Speicher)."""
+        """
+        Der Alarm ist vorbei (oder die Anlage entlädt): kein Bild mehr. Hat er nie ausgelöst, verschwinden seine Bilder (sie liegen nur im Speicher), ausser
+        der Film soll auch dann bleiben (`keep_entry`, 2.57.0): dann kommen sie jetzt auf den Datenträger.
+        """
         if self._unsub_sensors is not None:
             self._unsub_sensors()
             self._unsub_sensors = None
@@ -428,11 +446,27 @@ class CameraEngine:
         key = record_key(run.record.get("id")) if run.record is not None else None
         if key is None or unloading:
             return
+        if run.triggered is None and self.settings["keep_entry"]:
+            self.images.entry_only.add((self.entry.entry_id, key))
+            self._spawn(partial(self._store_entry, run, key), "storing the images of the entry delay")
+            return
         self.images.running.discard((self.entry.entry_id, key))
         if run.triggered is None:
             self.images.async_drop(self.entry.entry_id, key)
         elif self._recorder is not None:
             self._recorder.images_changed()
+
+    async def _store_entry(self, run: _Run, key: str) -> None:
+        """
+        Rechtzeitig deaktiviert, und der Film soll bleiben: die Zeit davor und die Eingangsverzögerung kommen auf den Datenträger. Bis dahin gilt der Alarm als
+        laufend, damit die Obergrenze ihn nicht wegräumt, während er geschrieben wird. Danach kommt nichts mehr dazu.
+        """
+        try:
+            await self.images.async_flush(self.entry.entry_id, run.record["id"])
+        finally:
+            self.images.running.discard((self.entry.entry_id, key))
+            if self._recorder is not None:
+                self._recorder.images_changed()
 
     @callback
     def _spawn(self, job: Callable[[], Coroutine[Any, Any, None]], what: str) -> None:
